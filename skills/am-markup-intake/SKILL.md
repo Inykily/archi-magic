@@ -53,6 +53,7 @@ Use this section for a narrated screen recording. Run the commands in a terminal
    - If the script prints `LARGE SET`, ask with AskUserQuestion: **All, in batches of 10 pages (Recommended)** / **Only some files** (the user names them) / **First 10 pages as a test**.
 2. **Data warning.** Say this before you read any markup: "The markup text and page images go to the AI provider. Use this only if your project allows AI tools." Ask with AskUserQuestion: **Yes, the project allows it (Recommended)** / **Stop**. Do not continue without a yes.
 3. **Check Python.** Run `python "<skill dir>\scripts\pdf_annots.py" --check`. It prints the PDF library it will use.
+   - Run the scripts of this skill without `-I` and `-s`. These flags hide the per-user packages folder, where `pip install --user` puts PyMuPDF and pypdf. Give file paths as arguments, and do not run a script from the folder that holds the PDF files. If `--check` prints `ISOLATED-MODE`, run it again without these flags.
    - If it exits 3 (no PDF library), ask with AskUserQuestion: **Install PyMuPDF for this user (Recommended)** runs `python -m pip install --user pymupdf` (no admin rights) / **Continue without it** reads the pages visually only. Never install without a yes.
    - If there is no Python, continue without the scripts. See "No Python" below.
 4. **Extract.**
