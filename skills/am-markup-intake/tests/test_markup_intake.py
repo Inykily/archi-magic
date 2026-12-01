@@ -96,6 +96,36 @@ def test_pdf_annots_check_flag():
             "runpy.run_path(%r,run_name='__main__')" % script)
     p = subprocess.run([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     eq(p.returncode, 3, "--check exits 3 when no library")
+    check(b"ISOLATED-MODE" not in p.stdout, "no isolated-mode hint in a normal run")
+
+
+def test_isolated_hint_unit(tmp_path):
+    """Issue #254: -I hides --user packages. The hint names the cause only when it applies."""
+    eq(P.isolated_hint(no_user_site=False, user_site=str(tmp_path)), "", "no hint without -I or -s")
+    eq(P.isolated_hint(no_user_site=True, user_site=str(tmp_path)), "", "no hint when no PDF library is there")
+    eq(P.isolated_hint(no_user_site=True, user_site=str(tmp_path / "missing")), "", "no hint for a missing folder")
+    (tmp_path / "pypdf").mkdir()
+    hint = P.isolated_hint(no_user_site=True, user_site=str(tmp_path))
+    check(hint.startswith("ISOLATED-MODE: pypdf is installed"), "hint names the package: %r" % hint)
+    check(str(tmp_path) in hint and "without -I" in hint, "hint names the folder and the fix")
+
+
+def test_check_names_isolated_mode_end_to_end(tmp_path):
+    """Run --check with a real -s flag and a per-user folder (PYTHONUSERBASE) that holds pypdf.
+    The libraries are blocked in sys.modules, so the run is the same on every test host."""
+    env = dict(os.environ, PYTHONUSERBASE=str(tmp_path))
+    q = subprocess.run([sys.executable, "-s", "-c", "import site;print(site.getusersitepackages())"],
+                       stdout=subprocess.PIPE, env=env, universal_newlines=True)
+    user_site = q.stdout.strip()
+    os.makedirs(os.path.join(user_site, "pypdf"))
+    code = ("import sys,runpy;sys.modules['pymupdf']=None;sys.modules['fitz']=None;"
+            "sys.modules['pypdf']=None;sys.argv=['pdf_annots.py','--check'];"
+            "runpy.run_path(%r,run_name='__main__')" % os.path.join(SCRIPTS, "pdf_annots.py"))
+    p = subprocess.run([sys.executable, "-s", "-c", code], stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, env=env, universal_newlines=True)
+    eq(p.returncode, 3, "--check exits 3 when no library is visible")
+    check("NO-PDF-LIBRARY" in p.stdout and "ISOLATED-MODE: pypdf" in p.stdout,
+          "--check names isolated mode as the cause: %r" % p.stdout)
 
 
 def test_consolidate_cli_wildcard_and_unicode_pipe():
