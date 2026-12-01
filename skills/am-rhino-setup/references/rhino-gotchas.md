@@ -10,6 +10,25 @@ A **slot** is one Rhino window that the rhino-mcp router controls. `spawn_slot` 
 - Use the slot id that `list_slots` shows. Do not keep the name that `spawn_slot` returned. The router can rename a slot later (same pid, same port, new name).
 - The error `rhino_not_installed: the default Rhino couldn't be auto-spawned` after the slot worked before usually means a stale slot name. Run `list_slots` and use the current id. Do not reinstall anything.
 - With more than one slot, pass `slot` on every call. Check the document name with `get_context` before a change.
+- The same stale name can also give `slot_not_found`. Do the same: run `list_slots`, find the slot by its process id (pid), and use its current id.
+- Write down the pid of each slot that you start with `spawn_slot`. The pid is the stable key. The name is not.
+
+### A slot that you started shows `adopted: true` (#293)
+
+After a rename, `list_slots` can show the slot that you started with `adopted: true`. Then `close_slot` refuses with `cannot_close_adopted` and tells you to ask the user to close the Rhino window. That message is wrong for this slot: the user did not open it.
+
+1. Compare the pid in `list_slots` with the pid that you wrote down after `spawn_slot`.
+2. Same pid: the slot is yours. Do not tell the user that they opened it. Tell the user: "The Rhino window that I started is still open. The connection now calls it '<new id>' and does not let me close it. Please save if needed, then close that window." Give the window title from `get_context`.
+3. Different pid: the slot is a Rhino that the user started. Leave it open.
+4. Run `list_slots` again after the user closes the window. Check that the pid is gone.
+
+### The user's own Rhino is not in `list_slots` (#293)
+
+A Rhino that the user started can be missing from `list_slots`. Then you cannot edit the user's open file live. Possible causes (not verified): the rhino-mcp plugin is not loaded in that Rhino, or that Rhino started before the router.
+
+- Do not guess which window is the user's. Ask the user.
+- Ask the user to check that the rhino-mcp plugin is loaded in that Rhino (see `am-rhino-setup`). Then run `list_slots` again.
+- If it is still missing, work in a slot that you start, and give the result as a file that the user brings in with `Import` (or `Insert`). Tell the user that the change is not in their open file until they import it.
 
 ## After a timeout or a dropped call (#293, #292)
 
@@ -47,6 +66,8 @@ src.Dispose()
 - If the units differ and the document held nothing but the imported file, scale it back: `doc.AdjustModelUnitSystem(<source unit>, True)`. Then set `doc.ModelAbsoluteTolerance` and `doc.ModelAngleToleranceRadians` to the source values. Compare one bounding box with the source again.
 - If the document held other geometry before the import, do not scale. Ask the user.
 - Not verified: setting the empty document to the source units first (`doc.AdjustModelUnitSystem(<unit>, False)`) and then importing avoids the scale step.
+- To work on one existing file, you can open it instead of importing it. An open keeps the file's own units and tolerance, so there is no scale step. Run `run_command` with `-_Open "<full path of the .3dm>"` in a new slot, then do the unit check above. Not verified live with rhino-mcp: the command can show a dialog (for example "save changes?"), and the call then waits.
+- `Rhino.RhinoDoc.OpenHeadless(<path>)` also keeps the file's units, but the headless document is not the document in the window. Commands such as `-_SaveAs` act on the window document only, so the save rule in `texture-repath.md` (`-_SaveAs SaveTextures=No`) cannot save it. Use it only to read. Call `Dispose()` on it when you are done. Not verified live.
 - `clearFirst` deletes objects only. Materials (and their textures) from the previous file stay in the document. Before an import, check `doc.Objects.Count` and `doc.Materials.Count`. Both must be 0 for a clean start.
 - A new Rhino can open an old crash-recovery file ("Recovered model"). Then it is not empty. Ask the user to close that model and start a new empty one.
 - After each save of a new file, read the saved file with `File3dm.Read` and check its units and absolute tolerance again. Report both files' values.
