@@ -101,6 +101,8 @@ Optional add-ons, installed only when the user needs them:
 | Schedule viewer mod | `/plugin install am-schedule-view@archi-magic` | Claude Code 2.1.299 or later |
 | Rhino MCP (McNeel, official) | Run `am-rhino-setup` first; it tells you when to run `/plugin install rhino-mcp@archi-magic` | Rhino 8, Node.js |
 
+**The 3D viewer mod has a new name.** It was `am-bim-viewer`. It is now `am-model-viewer`. If you installed the old mod, run `/plugin install am-model-viewer@archi-magic` one time. If `/plugin` still lists `am-bim-viewer` after that, remove it there. The `/bim-view` command still works as a second name for `/model-view`. `am-doctor` shows `MOD_RENAMED` while the old mod is installed.
+
 **Node.js without admin rights.** A fresh machine has no `node`. Do **not** run `winget install OpenJS.NodeJS.LTS`: its installer asks for administrator rights (a UAC prompt), and it fails with exit code 1602 when the user cancels. Use the portable zip instead: download `node-v<version>-win-x64.zip` from `https://nodejs.org/dist/v<version>/`, check its SHA-256 against `SHASUMS256.txt` in the same folder, and extract it to `%LOCALAPPDATA%\nodejs-portable`. Then call `%LOCALAPPDATA%\nodejs-portable\node-v<version>-win-x64\node.exe` by its full path. Do not change the system PATH. Ask the user before you download.
 
 ### Route the user's request to a skill

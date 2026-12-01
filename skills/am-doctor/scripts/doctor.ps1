@@ -326,6 +326,9 @@ function Test-PythonModules([string]$exe, [string[]]$pre) {
     return @{ Known = $true; Pip = ($m.Groups[1].Value -eq '1'); Pytest = ($m.Groups[2].Value -eq '1') }
 }
 
+# Renamed mods: old plugin name -> new plugin name (MOD_RENAMED).
+$RenamedMods = @{ 'am-bim-viewer' = 'am-model-viewer' }
+
 $FixMap = @{
     PY7_MISSING          = @{ Kind = 'setup'; Args = @('-Install', '-Repoint', '-EnableAgent', '-Verify'); Text = 'am-pyrevit7-setup: run setup (Install, Repoint, EnableAgent, Verify).' }
     REPOINT_NEEDED       = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify' }
@@ -342,6 +345,8 @@ $FixMap = @{
     DOCS_OFFLINE         = @{ Kind = 'manual'; Text = 'No action needed. The cached docs copy is in use. Check the network later.' }
     HEADLESS_OLD_PYREVIT = @{ Kind = 'manual'; Text = 'Interactive Revit and the archi-magic skills are not affected. For your own pyrevit run scripts (batch, CI): ask IT to uninstall the machine-wide pyRevit in Program Files.' }
     DEPS_MISSING         = @{ Kind = 'deps'; Text = 'claude plugin install <name>@archi-magic for each missing one named in the evidence (in a session: /reload-plugins first, it installs missing dependencies), then quit and restart the Claude app.' }
+    # Plan 2026-12-01-model-viewer-rename: am-bim-viewer is now am-model-viewer.
+    MOD_RENAMED          = @{ Kind = 'manual'; Text = 'User: run /plugin install am-model-viewer@archi-magic one time. If /plugin still lists am-bim-viewer after that, remove it there. /bim-view keeps working as a second name for /model-view.' }
     # Issue #258: the per-user manifest needs its own file name and the machine-wide AddInId.
     ADDIN_NAME_CLASH     = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify (writes pyRevit7.addin and removes the clashing per-user manifest; the undo journal keeps a copy), then restart Revit.' }
     ADDIN_DUPLICATE      = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify (keeps one per-user pyRevit manifest; the undo journal keeps a copy of the others), then restart Revit.' }
@@ -696,6 +701,23 @@ if (Test-Want 'deps') {
             default        { Add-Finding 'DEPS' 'unchecked' $d.Evidence 'Run: claude plugin list' }
         }
     } catch { Add-Finding 'DEPS' 'unchecked' "could not check plugin dependencies: $($_.Exception.Message)" 'Run: claude plugin list' }
+    # Renamed mods: the old plugin stays installed until the user installs the new name.
+    # Read installed_plugins.json directly: the old mod is a separate plugin, so this does not
+    # depend on archi-magic itself being installed. No finding when the file is missing or unreadable
+    # (the DEPS line above already reports that).
+    try {
+        if ($script:AmPluginsLoaded) {
+            $inst = Read-AmInstalledPlugins $InstalledPluginsJson
+            if ($inst.Ok) {
+                foreach ($old in $RenamedMods.Keys) {
+                    $keys = @($inst.Entries.Keys | Where-Object { $_ -like "$old@*" })
+                    if ($keys.Count -gt 0) {
+                        Add-Finding 'MOD_RENAMED' 'warn' "the mod $($keys -join ', ') is installed. It has a new name: $($RenamedMods[$old]). The old mod gets no updates" $FixMap.MOD_RENAMED.Text
+                    }
+                }
+            }
+        }
+    } catch { Add-Finding 'MOD_RENAMED' 'unchecked' "could not check for renamed mods: $($_.Exception.Message)" 'Run: claude plugin list' }
 }
 
 if (Test-Want 'config') {
