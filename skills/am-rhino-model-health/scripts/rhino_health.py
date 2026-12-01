@@ -5,6 +5,12 @@ Run with the rhino-mcp tool run_python (CPython 3 inside Rhino). The tool inject
 this script never uses scriptcontext.doc or rhinoscriptsyntax. It prints ONE JSON object to stdout;
 run_python returns stdout (a pure-JSON stdout comes back parsed). It changes nothing.
 
+Before an export to a mesh-only file (issue #317) it also finds, on visible layers only:
+  - polysurfaces and extrusions with no render mesh (NO_RENDER_MESH). Rhino makes render meshes
+    only when a shaded view draws the object, and an exporter without Rhino cannot make them.
+  - open surfaces whose flat faces all point down (GROUND_FACES_DOWN), for example a lawn drawn
+    upside down. A viewer shows them as pits.
+
 Optional inputs: put a line `INPUTS = {...}` before this script.
   max_items  cap on listed ids per finding (default 50)
 
@@ -87,6 +93,73 @@ def is_small(diagonal, abs_tol):
     return 0 <= diagonal < 10 * abs_tol
 
 
+def visible_layers(layers):
+    """layers: list of dicts {index, parent, visible}. Returns the set of layer indexes that are
+    visible AND have every ancestor layer visible. A child layer can be on while its parent is off;
+    Rhino then hides it, and an exporter that follows layer visibility skips it."""
+    by_index = dict((l["index"], l) for l in layers)
+    memo = {}
+
+    def vis(i, seen):
+        if i in memo:
+            return memo[i]
+        l = by_index.get(i)
+        if l is None or i in seen or not l.get("visible", True):
+            memo[i] = False
+            return False
+        seen.add(i)
+        p = l.get("parent")
+        r = True if p is None or p not in by_index else vis(p, seen)
+        memo[i] = r
+        return r
+
+    return set(i for i in by_index if vis(i, set()))
+
+
+def missing_render_meshes(rows, visible):
+    """rows: list of {"id", "layer_index", "layer", "render_meshes": int} for breps and extrusions.
+    visible: set of visible layer indexes (see visible_layers).
+    Returns (ids, {layer path: count}) of objects on visible layers with no render mesh."""
+    ids, by_layer = [], {}
+    for r in rows:
+        if r["layer_index"] in visible and r["render_meshes"] == 0:
+            ids.append(r["id"])
+            by_layer[r["layer"]] = by_layer.get(r["layer"], 0) + 1
+    return ids, by_layer
+
+
+# A face is near-horizontal when its unit normal Z is at least this (about 11 degrees off vertical).
+FLAT_NORMAL_Z = 0.98
+
+
+def face_normal_z(raw_nz, reversed_face):
+    """Unit normal Z of a brep face as Rhino shows it. raw_nz comes from the underlying surface.
+    The Flip and Dir commands toggle the face's OrientationIsReversed flag, not the surface,
+    so the flag must be applied here."""
+    return -raw_nz if reversed_face else raw_nz
+
+
+def faces_down(faces, is_solid, limit=FLAT_NORMAL_Z):
+    """faces: list of {"nz": raw surface normal Z (unit), "reversed": bool} of one brep.
+    True when the brep is open, has at least one near-horizontal face, and every near-horizontal
+    face points down. A closed solid is never flagged: its bottom face points down on purpose.
+    Sloped faces are ignored. An open shell with faces up and faces down (for example a canopy
+    with a top and a soffit) is not flagged."""
+    if is_solid:
+        return False
+    flat = [face_normal_z(f["nz"], f["reversed"]) for f in faces]
+    flat = [z for z in flat if abs(z) >= limit]
+    return bool(flat) and all(z < 0 for z in flat)
+
+
+def count_by_layer(rows):
+    """rows: list of {"layer": path}. Returns {layer path: count}."""
+    out = {}
+    for r in rows:
+        out[r["layer"]] = out.get(r["layer"], 0) + 1
+    return out
+
+
 def rank(findings):
     """Errors first, then warnings, then info; stable inside each level."""
     return sorted(findings, key=lambda f: SEVERITY_ORDER.get(f["severity"], 9))
@@ -114,12 +187,25 @@ def main(doc):
         if l.IsDeleted:
             continue
         parent = doc.Layers.FindId(l.ParentLayerId)
-        layers.append({"index": l.Index, "path": l.FullPath,
+        layers.append({"index": l.Index, "path": l.FullPath, "visible": bool(l.IsVisible),
                        "parent": parent.Index if parent is not None else None})
     path_by_index = dict((l["index"], l["path"]) for l in layers)
+    visible = visible_layers(layers)
+
+    def face_rows(brep):
+        rows = []
+        for face in brep.Faces:
+            u = face.Domain(0).Mid
+            v = face.Domain(1).Mid
+            n = face.NormalAt(u, v)
+            if n.Length == 0:
+                continue
+            rows.append({"nz": n.Z / n.Length, "reversed": bool(face.OrientationIsReversed)})
+        return rows
 
     by_type, by_layer, counts = {}, {}, {}
     invalid, small, open_polys, default_objs = [], [], [], []
+    mesh_rows, down_rows = [], []
     hidden = locked = 0
     top_refs = set()
     for o in objs:
@@ -144,6 +230,13 @@ def main(doc):
                 small.append(str(o.Id))
         if isinstance(g, G.Brep) and g.Faces.Count > 1 and not g.IsSolid:
             open_polys.append(str(o.Id))
+        # Render meshes: GetMeshes only reads the meshes Rhino already has. It never makes new ones.
+        if isinstance(g, (G.Brep, G.Extrusion)):
+            mesh_rows.append({"id": str(o.Id), "layer_index": li, "layer": lp,
+                              "render_meshes": len(o.GetMeshes(G.MeshType.Render) or [])})
+        if isinstance(g, G.Brep) and li in visible and not g.IsSolid:
+            if faces_down(face_rows(g), False):
+                down_rows.append({"id": str(o.Id), "layer": lp})
         if isinstance(o, D.InstanceObject):
             top_refs.add(o.InstanceDefinition.Index)
 
@@ -163,6 +256,17 @@ def main(doc):
     add("SMALL_OBJECTS", "warn", small, "Objects smaller than 10 x tolerance. Often strays: SelSmall to review.")
     add("OPEN_POLYSURFACES", "info", open_polys, "Polysurfaces that are not closed solids. Fine for surfaces; a problem if a solid was meant (ShowEdges > Naked).")
     add("DEFAULT_LAYER_OBJECTS", "info", default_objs, "Objects on the Default layer. am-rhino-layer-cleanup can move them.")
+    no_mesh, no_mesh_layers = missing_render_meshes(mesh_rows, visible)
+    if no_mesh:
+        findings.append({"code": "NO_RENDER_MESH", "severity": "error", "count": len(no_mesh),
+                         "ids": no_mesh[:max_items], "by_layer": no_mesh_layers,
+                         "message": "Polysurfaces and extrusions on visible layers with no render mesh (objects hidden with Hide are included). "
+                                    "A mesh-only export drops them. Fix: show them in a shaded view, then save (not Save Small)."})
+    if down_rows:
+        findings.append({"code": "GROUND_FACES_DOWN", "severity": "warn", "count": len(down_rows),
+                         "ids": [r["id"] for r in down_rows][:max_items], "by_layer": count_by_layer(down_rows),
+                         "message": "Open surfaces on visible layers whose flat faces all point down. A web viewer shows them as pits. "
+                                    "Check each one with Dir, then use Flip. A soffit can point down on purpose."})
     if empties:
         findings.append({"code": "EMPTY_LAYERS", "severity": "info", "count": len(empties),
                          "paths": empties[:max_items], "message": "Layers with no objects. am-rhino-layer-cleanup can delete them."})

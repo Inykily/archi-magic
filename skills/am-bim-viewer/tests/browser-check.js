@@ -272,5 +272,12 @@
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(500);
   results.walkEscRestores = !__bim.walk.active() && camSnap() === before0 && !document.getElementById('walkinfo').classList.contains('on');  results.noFooter = !document.querySelector('footer');
   results.oneViewLabel = document.querySelectorAll('#viewname *').length === 0 && document.getElementById('viewname').textContent !== '';
+  // Adaptive resolution (#319): two slow GPU windows lower the pixel ratio; the timer state is info only.
+  __bim.perf.reset();
+  const pr0 = __bim.perf.get().pixelRatio;
+  for (let k = 0; k < 2; k++) { for (let i = 0; i < 8; i++) __bim.perf.gpu(30); await wait(1050); __bim.setView('perspective'); await wait(50); }
+  results.adaptiveLowersPixelRatio = __bim.perf.get().pixelRatio < pr0 || pr0 <= 0.75;
+  results.gpuTimer = { isInfo: true, timer: __bim.perf.get().timer };
+  __bim.perf.reset();
   return { pass: Object.entries(results).every(([k, v]) => v && (v === true || v.isInfo)), results };
 })();
