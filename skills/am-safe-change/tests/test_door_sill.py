@@ -230,5 +230,57 @@ def test_duplicate_step_for_one_door_is_refused(fake):
         fake(Document(doors()))(preview)
 
 
+# --- the recipe's terminal steps around the apply script -------------------
+
+
+def ownership_read(statuses):
+    return {"workshared": True, "user": "user-a",
+            "elements": [{"id": i, "exists": True, "status": s, "owner": "user-b" if s == "OwnedByOtherUser" else "",
+                          "updates": "CurrentWithCentral", "category": "Doors", "name": "Door"}
+                         for i, s in statuses]}
+
+
+def annotated(statuses):
+    sys.path.insert(0, os.path.join(SCRIPTS, "lib"))
+    import ownership as ow
+    preview = plan()
+    assert sorted(ow.target_ids(preview)) == [1, 2]
+    return ow.annotate(preview, ow.check(ownership_read(statuses)))
+
+
+def test_apply_accepts_the_preview_after_a_clean_ownership_check(fake):
+    doc = Document(doors(), workshared=True)
+    result = fake(doc)(annotated([(1, "NotOwned"), (2, "OwnedByCurrentUser")]))
+    assert result["rows"] == [[1, "5/A-501"], [2, "6/A-501"]]
+
+
+def test_apply_refuses_the_preview_when_the_ownership_check_found_a_borrowed_door(fake):
+    doc = Document(doors(), workshared=True)
+    with pytest.raises(ValueError) as err:
+        fake(doc)(annotated([(1, "NotOwned"), (2, "OwnedByOtherUser")]))
+    assert "BLOCKED" in str(err.value)
+    assert doc.transactions == []
+
+
+def test_verify_commit_reads_the_preview_columns(tmp_path):
+    import json
+    import subprocess
+    preview = tmp_path / "preview.json"
+    preview.write_text(json.dumps(plan()), encoding="utf-8")
+    reread = tmp_path / "reread.json"
+
+    def verify(rows):
+        reread.write_text(json.dumps({"columns": ["ElementId", "Mark", "SILL"], "rows": rows, "missing": []}),
+                          encoding="utf-8")
+        return subprocess.run([sys.executable, os.path.join(SCRIPTS, "verify_commit.py"),
+                               "--preview", str(preview), "--reread", str(reread)],
+                              capture_output=True, text=True)
+    good = verify([[1, "D1", "5/A-501"], [2, "D2", "6/A-501"]])
+    assert good.returncode == 0, good.stdout + good.stderr
+    assert "Verified by re-read: 2 of 2" in good.stdout
+    bad = verify([[1, "D1", "5/A-501"], [2, "D2", ""]])
+    assert bad.returncode == 1
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

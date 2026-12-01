@@ -58,7 +58,7 @@ Only Doors may change. Stop on any other category.
 
 ## 6. Real run with Keep or Discard
 
-Run the same script with the same inputs and `dry_run: false`. Revit shows Keep or Discard. Follow am-safe-change step 7. Under policy `auto`, get the second approval after the dry run.
+Run the same script with the same inputs and `dry_run: false`. Save the full run record as `run.json`. Revit shows Keep or Discard. Follow am-safe-change step 7. Under policy `auto`, get the second approval after the dry run.
 
 ## 7. Verify
 
