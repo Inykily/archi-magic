@@ -10,7 +10,7 @@ Files (paths relative to the am-modeling-helpers skill folder):
 |---|---|---|
 | Read | `scripts/read_door_thresholds.py` | Revit, `run_query` |
 | Report and preview | `scripts/door_threshold_plan.py` (uses `scripts/lib/door_thresholds.py`) | Terminal |
-| Write | `am-safe-change`, 8 steps, a change with no recipe yet | Revit, `run_modify` |
+| Write | `am-safe-change` [door-sill.md](../../am-safe-change/recipes/door-sill.md), `scripts/apply_door_sill.py` | Revit, `run_modify` |
 
 ## 1. Ask
 
@@ -75,14 +75,28 @@ The preview has one row per clear match: `ElementId`, `Mark`, and the sill param
 
 ## 6. Write with am-safe-change
 
-Give `preview.json` to `am-safe-change`. Follow its 8 steps for a change with no recipe yet: ownership check, preview, confirm, dry run, Keep/Discard, verify.
+Give `preview.json` to `am-safe-change` and follow its [door-sill.md](../../am-safe-change/recipes/door-sill.md) recipe: ownership check, preview, confirm, dry run, Keep/Discard, verify.
 
 - Each step is `{"op": "set_parameter", "element_id", "parameter", "value", "expect_before"}`.
-- Stale-state guard for the apply script: read the parameter again and stop when its value is not `expect_before` (empty). Someone else may have filled it since the read.
-- Set the value with `element.LookupParameter(parameter).Set(value)` in one transaction.
+- The apply script is am-safe-change `scripts/apply_door_sill.py`. It reads each sill again and stops when its value is not `expect_before` (empty). Someone else may have filled it since the read.
+- It finds the sill with `Element.GetParameters(name)` and stops when there is not exactly one. `LookupParameter` picks one of two same-name parameters without a warning.
 - Verify with `am-safe-change` `scripts/read_values_by_id.py` and `scripts/verify_commit.py`. The preview columns are parameter names, so the re-read compares them directly.
+
+## Assumptions
+
+This recipe comes from an idea (issue #299) and one field session that stopped before any write. It assumes:
+
+- Room floor finish values hold finish codes, and the user can confirm one word list for each code.
+- Transition detail view names show the two finishes in words. When a name does not, the map holds a manual pair for that detail.
+- The sill value is the detail reference in one format for the whole project, `<detail>/<sheet>` by default.
+- From Room and To Room in one phase give the two sides of the door.
+- A door with the same finish on both sides, a mixed finish, or no room on one side needs a person to decide. The plan never guesses these.
+- A sill that has a value is correct. The plan never overwrites it.
+
+Tell the user these assumptions before the first read. Ask about each one that does not fit their project.
 
 ## Not verified
 
 - The scripts are tested with stand-ins, not in Revit. The field session stopped before any write.
+- Not verified live: the apply script `apply_door_sill.py` in am-safe-change.
 - How other offices name their transition details. Use the map words and the manual pairs to fit them.

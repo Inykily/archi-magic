@@ -94,11 +94,15 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\skills\am-doctor\tests\test-mcp.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\skills\am-doctor\tests\test-policy.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Issue #258: ADDIN_NAME_CLASH, ADDIN_DUPLICATE, ADDIN_OTHER_ID and ADDIN_SHARED_ID findings.
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\skills\am-doctor\tests\test-addin-clash.ps1
           exit $LASTEXITCODE
       # The setup tests use stub pyrevit/claude programs and temp roots. They need no real pyRevit or Claude.
       - name: am-pyrevit7-setup tests (hermetic stubs, temp roots)
         run: |
-          foreach ($t in 'test-undo.ps1', 'test-fresh-mcp.ps1', 'test-stderr-paths.ps1') {
+          # Issue #258: test-repoint-addin-names.ps1 checks pyRevit7.addin, the machine-wide AddInId and one per-user manifest.
+          foreach ($t in 'test-undo.ps1', 'test-fresh-mcp.ps1', 'test-stderr-paths.ps1', 'test-repoint-addin-names.ps1', 'test-repoint-new-year.ps1') {
             "== $t"
             powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\skills\am-pyrevit7-setup\tests\$t"
             if ($LASTEXITCODE -ne 0) { "FAIL: $t exited $LASTEXITCODE"; exit $LASTEXITCODE }
