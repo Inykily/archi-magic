@@ -337,19 +337,33 @@ def fill_by_position(pages, order):
     return added
 
 
-def scan(folders, want, skip_dirs, skip_files, cache=None, max_mb=0):
+def keep_dir(path, skip_dirs, keep=()):
+    """Pure logic: False for a folder whose name holds a --skip-dir word, unless the folder is, holds
+    or is inside a folder in keep (a --source-map folder: the user named it, so it is never skipped)."""
+    name = os.path.basename(path.rstrip("\\/")).lower()
+    if not any(s in name for s in skip_dirs):
+        return True
+    return any(inside(k, path) or inside(path, k) for k in keep)
+
+
+def scan(folders, want, skip_dirs, skip_files, cache=None, max_mb=0, keep=()):
     """Return single-sheet candidates {sheet: [..]}, combined PDF paths, names not read, names with
-    no number (bookmark only) and files over --max-mb."""
+    no number (bookmark only) and files over --max-mb. keep: folders never skipped."""
     cache = cache or Cache()
     single, combined, unread, bookmark_only, too_big = collections.defaultdict(list), [], [], [], []
+    keep = [k if os.path.isdir(k) else os.path.dirname(k) for k in keep]
+    seen = set()
     for root in folders:
         walk = [(os.path.dirname(root), [], [os.path.basename(root)])] if os.path.isfile(root) else os.walk(root)
         for dp, dn, fn in walk:
-            dn[:] = [d for d in dn if not any(s in d.lower() for s in skip_dirs)]
+            dn[:] = [d for d in dn if keep_dir(os.path.join(dp, d), skip_dirs, keep)]
             for f in fn:
                 if not f.lower().endswith(".pdf") or any(s.lower() in f.lower() for s in skip_files):
                     continue
                 full = os.path.join(dp, f)
+                if os.path.normcase(os.path.abspath(full)) in seen:
+                    continue  # reached from two folders
+                seen.add(os.path.normcase(os.path.abspath(full)))
                 if max_mb and os.path.getsize(long_path(full)) > max_mb * 1e6:
                     too_big.append(full)
                     continue
@@ -541,7 +555,7 @@ def main(argv=None):
     ap.add_argument("--prefer-prefix", default="", help="A,G,T or * (default with --prefer: every prefix)")
     ap.add_argument("--source-map", action="append", default=[],
                     help='"<source value in the list>=<folder or file>" (repeat for each value)')
-    ap.add_argument("--trust", choices=("title-block", "bookmark"), default="title-block",
+    ap.add_argument("--trust", choices=("title-block", "bookmark"), default=None,
                     help="which one wins on a combined PDF page when they differ (default: title-block)")
     ap.add_argument("--skip-dir", action="append", default=[])
     ap.add_argument("--skip-file", action="append", default=[])
@@ -582,6 +596,18 @@ def main(argv=None):
     logging.disable(logging.CRITICAL)
     with open(a.sheets, encoding="utf-8") as fh:
         sheets = json.load(fh)
+    old = None
+    new_sources = dict(sources)
+    if a.add_to_plan:
+        with open(a.add_to_plan, encoding="utf-8") as fh:
+            old = json.load(fh)
+        # The options of the first scan stay, unless this run gives new ones.
+        sources = dict(old.get("source_map") or {}, **new_sources)
+        a.prefer = a.prefer or old.get("prefer") or None
+        if not a.prefer_prefix and old.get("prefer_prefix"):
+            a.prefer_prefix = ",".join(old["prefer_prefix"])
+        a.trust = a.trust or old.get("trust")
+    a.trust = a.trust or "title-block"
     values = collections.Counter((s.get("source") or "").strip() for s in sheets if (s.get("source") or "").strip())
     unmapped = sorted(v for v in values if v.upper() not in sources)
     if values and unmapped:
@@ -589,18 +615,15 @@ def main(argv=None):
             print("SOURCE NOT MAPPED  %s  (%d sheets). Add --source-map \"%s=<folder or file>\"." % (v, values[v], v))
         return 2
     folders = list(a.folder)
-    for p in sources.values():
+    for p in new_sources.values():  # with --add-to-plan, only the new map entries are scanned
         if not any(inside(p if os.path.isdir(p) else os.path.dirname(p), f) for f in a.folder):
             folders.append(p)
-    old = None
-    if a.add_to_plan:
-        with open(a.add_to_plan, encoding="utf-8") as fh:
-            old = json.load(fh)
     want = {norm(s["sheet"]): s["sheet"] for s in sheets}
     order = [s["sheet"] for s in sheets]
     skip_dirs = tuple(SKIP_DIRS) + tuple(x.lower() for x in a.skip_dir)
     cache = Cache(None if a.no_cache else (a.cache or os.path.join(os.path.dirname(os.path.abspath(a.plan)), CACHE_NAME)))
-    single, combined, unread, bookmark_only, too_big = scan(folders, want, skip_dirs, a.skip_file, cache, a.max_mb)
+    single, combined, unread, bookmark_only, too_big = scan(folders, want, skip_dirs, a.skip_file, cache, a.max_mb,
+                                                            keep=list(sources.values()))
 
     found, todo, named_bm = {}, [], {}
     if not a.no_combined:
@@ -640,8 +663,9 @@ def main(argv=None):
             names = [b[0] for b in bms]
             if len(names) > 1:
                 two.append((path, i, names))
-            if tsh and names and tsh not in names:
-                mismatch.append((path, i, names[0], tsh, sure))
+            for nm in names:  # every bookmark on the page that the title block contradicts
+                if tsh and nm != tsh and (sure or tsh not in names):
+                    mismatch.append((path, i, nm, tsh, sure))
             sh, how, chk = resolve_page(bms, tsh, sure, a.trust)
             res[i] = (sh, how, chk)
         for i, sh in fill_by_position({i: v[0] for i, v in res.items()}, order).items():

@@ -80,6 +80,7 @@ def test_shifted_bookmarks_title_block_wins(tmp_path, capsys):
     assert fs.main([str(sj), "--folder", str(src), "--workers", "1", "--plan", str(pj)]) == 0
     text = capsys.readouterr().out
     assert "BOOKMARK MISMATCH  Elec Set.pdf p4: bookmark E-105, title block E-104" in text
+    assert "BOOKMARK MISMATCH  Elec Set.pdf p3: bookmark E-104, title block E-103" in text   # the extra bookmark
     assert "PAGE WITH TWO BOOKMARKS  Elec Set.pdf p3: E-103, E-104" in text
     assert "BOOKMARK WITHOUT PAGE" not in text
     by = {p["sheet"]: p for p in json.loads(pj.read_text(encoding="utf-8"))["plan"]}
@@ -94,6 +95,25 @@ def test_shifted_bookmarks_title_block_wins(tmp_path, capsys):
     assert "BOOKMARK MISMATCH  Elec Set.pdf p4: bookmark E-105, title block E-104" in text
     by = {p["sheet"]: p for p in json.loads(pj.read_text(encoding="utf-8"))["plan"]}
     assert by["E-105"]["page"] == 3
+
+
+def test_one_page_shift_prints_mismatch_for_every_shifted_page(tmp_path, capsys):
+    pytest.importorskip("pdfplumber")
+    src = tmp_path / "src"
+    src.mkdir()
+    # One bookmark per page. From E-203 on, each bookmark points one page too far.
+    make_pages_pdf(src / "Set.pdf", [tb("E-201"), tb("E-202"), tb("E-203"), tb("E-204"), tb("E-205")],
+                   [("E-201 A", 0), ("E-202 B", 1), ("E-203 C", 3), ("E-204 D", 4)])
+    sj = write_sheets(tmp_path, ["E-201", "E-202", "E-203", "E-204", "E-205"])
+    pj = tmp_path / "plan.json"
+    assert fs.main([str(sj), "--folder", str(src), "--workers", "1", "--plan", str(pj)]) == 0
+    text = capsys.readouterr().out
+    assert [l for l in text.splitlines() if l.startswith("BOOKMARK MISMATCH")] == [
+        "BOOKMARK MISMATCH  Set.pdf p4: bookmark E-203, title block E-204",
+        "BOOKMARK MISMATCH  Set.pdf p5: bookmark E-204, title block E-205"]
+    by = {p["sheet"]: p for p in json.loads(pj.read_text(encoding="utf-8"))["plan"]}
+    assert [by[s]["page"] for s in ("E-201", "E-202", "E-203", "E-204", "E-205")] == [0, 1, 2, 3, 4]
+    assert [by[s]["bookmark"] for s in ("E-203", "E-204", "E-205")] == ["E-203 C", "E-204 D", "E-205 LIST E-205"]
 
 
 def test_bookmark_without_page(tmp_path, capsys):
@@ -213,6 +233,16 @@ def test_source_from_list(tmp_path, capsys):
     assert "NOT IN NAMED SOURCE  X-102 (CD #2); found in: " in text and "X-102 PLAN 2.pdf" in text
     assert os.path.basename(by["X-103"]["file"]) == "X-103 PLAN 3.pdf"      # no source: normal rules
     assert "SOURCE FROM LIST  CD #1 -> " in text
+    # A named source inside a folder that is normally skipped ("Archive") is still scanned.
+    arch = cd1 / "Archive" / "CD 0"
+    arch.mkdir(parents=True)
+    make_pdf(arch / "X-102 PLAN 2 OLD.pdf", mtime=500_000)
+    sj2 = write_sheets(tmp_path, ["X-102"], name="s2.json", **{"X-102": {"source": "CD #0"}})
+    assert fs.main([str(sj2), "--folder", str(cd1), "--no-text", "--no-cache", "--plan", str(pj),
+                    "--source-map", "CD #0=%s" % arch]) == 0
+    d = json.loads(pj.read_text(encoding="utf-8"))
+    assert [os.path.basename(p["file"]) for p in d["plan"]] == ["X-102 PLAN 2 OLD.pdf"]
+    capsys.readouterr()
     # A source value with no --source-map entry stops the run.
     assert fs.main(base + ["--source-map", "CD #1=%s" % cd1]) == 2
     assert "SOURCE NOT MAPPED  CD #2" in capsys.readouterr().out
@@ -333,7 +363,8 @@ def test_add_to_plan_then_rebuild_adds_only_those(tmp_path, capsys):
     make_pdf(b / "A-103 PLAN 3 OTHER.pdf", mtime=9_000_000)   # not missing: must not replace the old entry
     sj = write_sheets(tmp_path, ["A-101", "XX1.0", "A-102", "A-103"])
     pj = tmp_path / "plan.json"
-    assert fs.main([str(sj), "--folder", str(a), "--no-text", "--no-cache", "--plan", str(pj)]) == 0
+    assert fs.main([str(sj), "--folder", str(a), "--prefer", str(a), "--trust", "bookmark",
+                    "--no-text", "--no-cache", "--plan", str(pj)]) == 0
     out = tmp_path / "Set.pdf"
     assert cs.main(["--plan", str(pj), str(out)]) == 0
     old_plan = json.loads(pj.read_text(encoding="utf-8"))["plan"]
@@ -350,6 +381,7 @@ def test_add_to_plan_then_rebuild_adds_only_those(tmp_path, capsys):
     by = {p["sheet"]: p for p in d["plan"]}
     assert by["A-101"] == old_plan[0] and by["A-103"] == old_plan[1]
     assert sorted(d["folders"]) == sorted([str(a), str(b)])
+    assert d["prefer"] == str(a) and d["trust"] == "bookmark"           # options of the first scan stay
 
     assert cs.main(["--plan", str(pj), str(out), "--overwrite"]) == 0
     changes = [l for l in capsys.readouterr().out.splitlines() if l.startswith("CHANGE")]
