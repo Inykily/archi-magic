@@ -2,7 +2,7 @@
 
 Example requests:
 
-- The user pastes JSON from the 3D viewer (am-bim-viewer, button "Copy changes for Revit").
+- The user pastes JSON from the 3D viewer (am-model-viewer, button "Copy changes for Revit").
 - "Move column 1158107 two feet east and turn it 15 degrees."
 
 Files (paths relative to the am-safe-change skill folder):

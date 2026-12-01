@@ -34,7 +34,7 @@ Say this in your own words, in 5 to 8 short sentences:
   - "Shift the sheet numbers from A301 up by one." (only if `am-safe-change` is installed)
   - "Find all walls that have no fire rating."
   - "Which Revit version added this feature?"
-  - "Show this model in 3D." (only if `am-bim-viewer` is installed)
+  - "Show this model in 3D." (only if `am-model-viewer` is installed)
 - Do not promise features that no installed skill provides.
 
 Use [glossary.md](glossary.md) to explain a term in one plain sentence when the user meets it.

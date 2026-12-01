@@ -22,7 +22,7 @@ Target:
 |---|---|---|
 | `archi-magic` (meta, existing name) | `./` (unchanged, see trade-off T1) | No skills. One **guard hook** (G1). `dependencies`: archi-magic-core, archi-magic-revit, archi-magic-rhino |
 | `archi-magic-core` | `./plugins/core` | am-welcome (made app-neutral), am-grilling, am-grill-me; the rules hook and the update-notice hook; shared libs; `dependencies`: superpowers, frontend-design |
-| `archi-magic-revit` | `./plugins/revit` | the 13 Revit skills, including am-doctor, am-bim-viewer and am-markup-intake (it uses am-schedule-view's `render-table.ps1`, so it must stay with it); `dependencies`: archi-magic-core |
+| `archi-magic-revit` | `./plugins/revit` | the 13 Revit skills, including am-doctor, am-model-viewer (renamed from am-bim-viewer on 2026-12-01) and am-markup-intake (it uses am-schedule-view's `render-table.ps1`, so it must stay with it); `dependencies`: archi-magic-core |
 | `archi-magic-rhino` | `./plugins/rhino` | am-rhino-setup + 3 new skills; `dependencies`: archi-magic-core |
 
 The mods and the external pins (superpowers, frontend-design, rhino-mcp) are unchanged.
@@ -64,7 +64,7 @@ The split is justified by structure and opt-in, not tokens.
    - **U1, update notice:** read `gitCommitSha` for every installed `archi-magic*` entry. Notify when any is behind the latest release, and name only the stale installed plugins. The steps include `/reload-plugins` and qualified names. One notice per day (existing cache). Tests: meta, core + rhino, core + revit, partial update.
    - **am-log.ps1:** the version lookup accepts any `archi-magic*` folder.
    - **list-skills.ps1:** lists the skills of the installed archi-magic plugins via am-plugins.ps1. The CI step uses a fixture `installed_plugins.json`.
-   - **S1, one shared-files manifest:** generalise `sync-design-tokens.ps1` and `design-templates.ps1` into a single list of source → copy pairs (design tokens and theme, `am-log.ps1`, `am-plugins.ps1`, and the bim-viewer `viewer/` files the skill reads at runtime), with one sync script and one check. The check is mutation-tested.
+   - **S1, one shared-files manifest:** generalise `sync-design-tokens.ps1` and `design-templates.ps1` into a single list of source → copy pairs (design tokens and theme, `am-log.ps1`, `am-plugins.ps1`, and the model-viewer `viewer/` files the skill reads at runtime), with one sync script and one check. The check is mutation-tested.
    - **sync-house-rules.ps1, check-skills.ps1, check-version-bump.ps1:** walk `skills/` and `plugins/*/skills`. They **fail on 0 matches**. They include `plugins/*/.claude-plugin/plugin.json`. They assert the A6 names, reject `archi-magic:am-`, and (after the split) reject a root `skills/`. Each new rule is mutation-tested.
    - **am-grill-me:** use the bare `am-grilling`.
    - **am-doctor:** flag an `installPath` that is missing or partly deleted (a half-swapped cache).
@@ -140,7 +140,7 @@ Built in worktree branch `feat/split-prep`. It works with today's flat layout; n
 | am-log | `archi-magic-*@<commit>` for the split plugins; bare commit for archi-magic (log format unchanged) | doctor tests |
 | list-skills | Sibling skills plus every installed archi-magic* plugin's skills, each once | test-list-skills 5/5. Live: the same 16 skills as before |
 | am-grill-me | Bare `am-grilling` | check-skills rejects `archi-magic:am-` (mutation case 3) |
-| S1 shared files | `scripts/lib/shared-files.ps1` and `sync-shared-files.ps1`. am-bim-viewer reads its own `viewer/` copy | 4/4 copies in sync. A demo page built from the skill copy equals the mod build (127,929 chars) |
+| S1 shared files | `scripts/lib/shared-files.ps1` and `sync-shared-files.ps1`. am-model-viewer reads its own `viewer/` copy | 4/4 copies in sync. A demo page built from the skill copy equals the mod build (127,929 chars) |
 | Checks, both layouts | check-skills, sync-house-rules (fails on 0 matches) and check-version-bump (`plugins/*` manifests) | `scripts/tests/test-checks.ps1` 14/14: 8 break cases red, the control green, and a full simulated split green on all 3 checks |
 
 Not in PR 1, by design: G1 (the guard hook ships with the meta in PR 2) and `claude plugin validate` in CI (no CLI in CI; run in step 4).
