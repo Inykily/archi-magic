@@ -501,7 +501,7 @@ Align and evenly distribute tags, text notes, or dimensions along horizontal or 
 A read query can run for many minutes on a large model. Keep each query inside a budget.
 
 - Scope first. Use `OfCategory` or `OfClass` and name filters before you touch elements.
-- Never read all parameters of all elements. The repo's own exporter caps each element at 40 parameters and the export at 5000 elements (`skills/am-bim-viewer/scripts/export_bim_json.py`).
+- Never read all parameters of all elements. The repo's own exporter caps each element at 40 parameters and the export at 5000 elements (`skills/am-model-viewer/scripts/export_bim_json.py`).
 - Split large work into batches. Report progress between batches.
 - Test on one category or one view. Widen the scope only after the test works.
 - Use `inspect_elements` (max 50 elements) for spot checks.

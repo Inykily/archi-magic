@@ -60,12 +60,12 @@ try {
 
     # 1. Break: a shared-file copy drifts from its source.
     $t = New-Tree 'm1'
-    Add-Content -LiteralPath (Join-Path $t 'skills\am-bim-viewer\viewer\viewer-core.mjs') -Value '// drift'
+    Add-Content -LiteralPath (Join-Path $t 'skills\am-model-viewer\viewer\viewer-core.mjs') -Value '// drift'
     Expect 'break: shared copy drifted -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'viewer-core\.mjs : differs'
 
     # 2. Break: a shared-file copy is missing.
     $t = New-Tree 'm2'
-    Remove-Item -LiteralPath (Join-Path $t 'skills\am-bim-viewer\viewer\demo.json')
+    Remove-Item -LiteralPath (Join-Path $t 'skills\am-model-viewer\viewer\demo.json')
     Expect 'break: shared copy missing -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'demo\.json : shared-file copy is missing'
 
     # 3. Break: a skill names another with the old namespace.
@@ -167,7 +167,7 @@ try {
     }
     # Shared copies follow the skill into its plugin.
     $sf = Join-Path $t 'scripts\lib\shared-files.ps1'
-    Set-Text $sf (([IO.File]::ReadAllText($sf)) -replace "Copy = 'skills/am-bim-viewer/", "Copy = 'plugins/revit/skills/am-bim-viewer/")
+    Set-Text $sf (([IO.File]::ReadAllText($sf)) -replace "Copy = 'skills/am-model-viewer/", "Copy = 'plugins/revit/skills/am-model-viewer/")
     $dt = Join-Path $t 'scripts\lib\design-templates.ps1'
     Set-Text $dt (([IO.File]::ReadAllText($dt)) -replace "'skills/am-schedule-view/", "'plugins/revit/skills/am-schedule-view/" -replace "'skills/am-model-health/", "'plugins/revit/skills/am-model-health/" -replace "'skills/am-safe-change/", "'plugins/revit/skills/am-safe-change/")
     Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'Checked split plugin manifests: 3; rules hook in 1 hooks.json'

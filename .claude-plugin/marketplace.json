@@ -6,6 +6,9 @@
   "metadata": {
     "description": "Claude Code skills for architects working in Revit, Rhino and the AEC toolchain."
   },
+  "renames": {
+    "am-bim-viewer": "am-model-viewer"
+  },
   "plugins": [
     {
       "name": "archi-magic",
@@ -32,9 +35,9 @@
       "description": "Anthropic's frontend design skill: distinctive, production-grade web interfaces instead of generic AI-looking pages. Pinned to v1.1.0."
     },
     {
-      "name": "am-bim-viewer",
-      "source": "./mods/am-bim-viewer",
-      "description": "Mod: /bim-view builds an interactive 3D BIM viewer page (Rhino-style camera, element data panel) from a Revit JSON export. Needs a Claude Code build with function hooks (tested on 2.1.299)."
+      "name": "am-model-viewer",
+      "source": "./mods/am-model-viewer",
+      "description": "Mod: /model-view (old name /bim-view) builds an interactive 3D model viewer page (Rhino-style camera, element data panel) from a Revit JSON export. Needs a Claude Code build with function hooks (tested on 2.1.299)."
     },
     {
       "name": "am-schedule-view",

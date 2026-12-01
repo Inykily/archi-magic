@@ -6,10 +6,10 @@
 # Paths are relative to the repo root. Dot-sourced; defines $AmSharedFiles.
 # Order: run scripts/sync-design-tokens.ps1 first (it updates the mod's template.html), then this.
 $AmSharedFiles = @(
-    # am-bim-viewer skill: build-viewer.mjs builds the page from these. The mod is the source; its own
-    # tests (skills/am-bim-viewer/tests) test the source copy.
-    @{ Source = 'mods/am-bim-viewer/viewer/build.mjs';       Copy = 'skills/am-bim-viewer/viewer/build.mjs' },
-    @{ Source = 'mods/am-bim-viewer/viewer/template.html';   Copy = 'skills/am-bim-viewer/viewer/template.html' },
-    @{ Source = 'mods/am-bim-viewer/viewer/viewer-core.mjs'; Copy = 'skills/am-bim-viewer/viewer/viewer-core.mjs' },
-    @{ Source = 'mods/am-bim-viewer/viewer/demo.json';       Copy = 'skills/am-bim-viewer/viewer/demo.json' }
+    # am-model-viewer skill: build-viewer.mjs builds the page from these. The mod is the source; its own
+    # tests (skills/am-model-viewer/tests) test the source copy.
+    @{ Source = 'mods/am-model-viewer/viewer/build.mjs';       Copy = 'skills/am-model-viewer/viewer/build.mjs' },
+    @{ Source = 'mods/am-model-viewer/viewer/template.html';   Copy = 'skills/am-model-viewer/viewer/template.html' },
+    @{ Source = 'mods/am-model-viewer/viewer/viewer-core.mjs'; Copy = 'skills/am-model-viewer/viewer/viewer-core.mjs' },
+    @{ Source = 'mods/am-model-viewer/viewer/demo.json';       Copy = 'skills/am-model-viewer/viewer/demo.json' }
 )
