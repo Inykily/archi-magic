@@ -74,8 +74,15 @@ const MUTANTS = [
     'const allowed = Math.max(0, hit - WALK.stopAt);', 'const allowed = Math.max(0, hit);'],
   ['walk: eye at the floor, not 5.5 ft above it',
     'pos: [x, y, f === null || f === undefined ? z0 + WALK.eye : f + WALK.eye],', 'pos: [x, y, f === null || f === undefined ? z0 + WALK.eye : f],'],
+  ['adaptive: one slow second lowers the resolution (shader compile)', 'slowChecks: 2,', 'slowChecks: 1,'],
+  ['adaptive: disjoint GPU samples kept',
+    'if (isDisjoint || !Number.isFinite(ms) || ms < 0) return false;', 'if (!Number.isFinite(ms) || ms < 0) return false;'],
+  ['adaptive: hidden-tab frame gaps count as slow',
+    'if (!(gapMs > 0) || gapMs >= ADAPT.gapIgnoreMs) return false;', 'if (!(gapMs > 0)) return false;'],
+  ['adaptive: raise ignores the 1.44 x pixel cost of the next step',
+    'g * ADAPT.up * ADAPT.up < ADAPT.raiseMs', 'g < ADAPT.raiseMs'],
 ];
-const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs'].map(f => join(here, f));
+const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs'].map(f => join(here, f));
 let survivors = 0;
 for (const [name, from, to] of MUTANTS) {
   let text = source;

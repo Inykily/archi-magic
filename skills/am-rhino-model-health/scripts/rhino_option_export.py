@@ -279,6 +279,8 @@ def main(argv=None):
     ap.add_argument("--z-min", type=float, default=-100.0)
     ap.add_argument("--max-radius", type=float, default=1500.0)
     ap.add_argument("--out", help="Output plan JSON path")
+    ap.add_argument("--allow-missing-mesh", action="store_true",
+                    help="Write the plan even when breps or extrusions have no render mesh (issue #317)")
     args = ap.parse_args(argv)
 
     with io.open(args.input, "r", encoding="utf-8") as f:
@@ -297,6 +299,16 @@ def main(argv=None):
             z_min=args.z_min,
             max_radius=args.max_radius,
         )
+        # Issue #317: an export must not silently lack an object. Stop unless the user allows it.
+        if res.get("missing_render_mesh_count") and not args.allow_missing_mesh:
+            sys.stderr.write(
+                "STOP: %d brep/extrusion object(s) in option '%s' have no render mesh, so the export "
+                "would lack them. Show them in a shaded view in Rhino and save (not Save Small), "
+                "or run again with --allow-missing-mesh. Ids: %s\n"
+                % (res["missing_render_mesh_count"], args.option,
+                   ", ".join(str(i) for i in res["missing_render_mesh_ids"][:20])))
+            print(json.dumps(res, indent=2))
+            return 3
 
     if args.out:
         with io.open(args.out, "w", encoding="utf-8") as f:
