@@ -21,6 +21,9 @@ Usage:
       A list with two or more column blocks side by side. Give one --block NUMBER:TITLE (or
       NUMBER:TITLE:MARK) per block, in reading order. The blocks go into one JSON in that order,
       and each item gets "block" (1, 2, ...).
+  --source-col LETTER (with --number-col only): the column that names the source issue of each
+      sheet (for example "CD #3"). Each item gets "source" (empty when the cell is empty), and the
+      script prints one SOURCE VALUE line per value. find_sources.py --source-map uses it.
 
 The file is opened read-only. Nothing in the workbook changes.
 Exit codes: 0 ok, 2 bad arguments or bad file, 3 openpyxl is missing.
@@ -66,7 +69,7 @@ def looks_like_sheet(text):
     return bool(SHEET_LIKE.match(text or ""))
 
 
-def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None, headers=None):
+def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None, headers=None, source_col=None):
     """Return the marked sheets from a list of row tuples (pure logic, used by the tests).
     mark_col None means every row with a sheet number. Then a number cell that does not look
     like a sheet number is a group header: it is skipped, added to headers as (row, text), and
@@ -92,6 +95,8 @@ def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None
         item = {"row": i, "sheet": num, "title": get(title_col), "mark": mark}
         if group_col is not None or mark_col is None:
             item["group"] = group
+        if source_col is not None:
+            item["source"] = get(source_col)
         out.append(item)
     return out
 
@@ -105,13 +110,13 @@ def parse_block(text, mark_default=None):
     return col_index(parts[0]), col_index(parts[1]), mark
 
 
-def extract_blocks(rows, blocks, header_rows=3, group_col=None, headers=None):
+def extract_blocks(rows, blocks, header_rows=3, group_col=None, headers=None, source_col=None):
     """Pure logic: read each (number, title, mark) block in order into one list. Each item gets
     "block" (1-based) when there is more than one block. headers: {block: [(row, text)]}."""
     out = []
     for k, (num, title, mark) in enumerate(blocks, start=1):
         got = extract(rows, num, title, mark, header_rows, group_col,
-                      None if headers is None else headers.setdefault(k, []))
+                      None if headers is None else headers.setdefault(k, []), source_col)
         if len(blocks) > 1:
             for g in got:
                 g["block"] = k
@@ -143,6 +148,7 @@ def main(argv=None):
     ap.add_argument("--block", action="append", default=[],
                     help="NUMBER:TITLE[:MARK] column letters of one block (repeat, in reading order)")
     ap.add_argument("--header-rows", type=int, default=3)
+    ap.add_argument("--source-col", help="column that names the source issue of each sheet (for find_sources.py --source-map)")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # file names can hold characters the Windows console code page lacks
@@ -180,6 +186,9 @@ def main(argv=None):
     if not (a.tab and (a.number_col or a.block) and (a.mark_col or a.all_rows or a.block) and a.json):
         print("Give --tab, --number-col (or --block), --mark-col (or --all-rows) and --json (and --title-col).")
         return 2
+    if a.source_col and a.block:
+        print("--source-col works with --number-col only. One source column cannot serve two column blocks.")
+        return 2
     ws = wb[a.tab]
     rows = list(ws.iter_rows(values_only=True))
     mark = None if a.all_rows else (col_index(a.mark_col) if a.mark_col else None)
@@ -199,7 +208,12 @@ def main(argv=None):
         return 2
     group = col_index(a.group_col) if a.group_col else None
     headers = {}
-    sheets = extract_blocks(rows, blocks, a.header_rows, group, headers)
+    try:
+        source = col_index(a.source_col) if a.source_col else None
+    except ValueError as e:
+        print("Bad column:", e)
+        return 2
+    sheets = extract_blocks(rows, blocks, a.header_rows, group, headers, source)
     mark = blocks[0][2]
     head = "(all rows)" if mark is None else " | ".join(
         cell_text(rows[r][mark]) for r in range(min(a.header_rows, len(rows))) if mark < len(rows[r]) and cell_text(rows[r][mark]))
@@ -213,6 +227,12 @@ def main(argv=None):
         for row, text in headers.get(k, []):
             print("GROUP HEADER  %d %s" % (row, text))
     print("marked sheets:", len(sheets))
+    if source is not None:
+        counts = {}
+        for s in sheets:
+            counts[s["source"]] = counts.get(s["source"], 0) + 1
+        for v in sorted(counts):
+            print("SOURCE VALUE  %s  %d sheets" % (v or "(empty: normal rules)", counts[v]))
     seen = {}
     for s in sheets:
         seen[s["sheet"].upper()] = seen.get(s["sheet"].upper(), 0) + 1

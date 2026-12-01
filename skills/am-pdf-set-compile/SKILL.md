@@ -1,6 +1,6 @@
 ---
 name: am-pdf-set-compile
-description: Use when the user wants to combine sheet PDFs into one drawing set with bookmarks, in the order of a drawing list (sheet list) in Excel, or to rebuild that set after some sheets change - also when the sheets are spread over many folders (consultant drawings) or some are only inside combined multi-page PDFs, and when the team needs a chart of which sheet came from where. Triggers on "compile the PDF set", "combine these sheets into one PDF", "merge the sheet PDFs in drawing list order", "recompile the set", "replace T-005 in the combined PDF", "full package with consultant drawings", "find the PDFs in these folders", "split the consultant set", "which folder did each sheet come from". NOT for reading review markups (use am-markup-intake) and NOT for renumbering sheets in Revit (use am-safe-change).
+description: Use when the user wants to combine sheet PDFs into one drawing set with bookmarks, in the order of a drawing list (sheet list) in Excel, or to rebuild that set after some sheets change - also when the sheets are spread over many folders (consultant drawings) or some are only inside combined multi-page PDFs, and when the team needs a chart of which sheet came from where. Triggers on "compile the PDF set", "combine these sheets into one PDF", "merge the sheet PDFs in drawing list order", "recompile the set", "replace T-005 in the combined PDF", "full package with consultant drawings", "find the PDFs in these folders", "split the consultant set", "which folder did each sheet come from", "take each sheet from the issue in the list", "delete these sheets from this PDF", "compare the list with the built PDF", "which sheets are still missing", "add the sheets from this folder to the set". NOT for reading review markups (use am-markup-intake) and NOT for renumbering sheets in Revit (use am-safe-change).
 ---
 
 # am-pdf-set-compile
@@ -11,9 +11,9 @@ A "package" is one issue of the set (for example "80% CD, 2026-11-20"). Each pac
 
 | Script | What it does |
 |---|---|
-| `scripts/read_sheet_list.py` | Shows the columns of the Excel list. Writes the sheets that one issue column marks, in list order, to JSON. Reads lists with two or more column blocks. Read only. |
-| `scripts/compile_set.py` | Plans the set (dry run), builds the PDF with bookmarks, checks it, and reports the changes since the last build. `--compress` makes the file smaller. |
-| `scripts/find_sources.py` | Many-folder mode. Scans many folders and their subfolders, also inside combined PDFs, and writes a page plan for `compile_set.py --plan`. Keeps a cache, so the next scan is fast. Read only. |
+| `scripts/read_sheet_list.py` | Shows the columns of the Excel list. Writes the sheets that one issue column marks, in list order, to JSON. Reads lists with two or more column blocks, and an optional source column. Read only. |
+| `scripts/compile_set.py` | Plans the set (dry run), builds the PDF with bookmarks, checks it, and reports the changes since the last build. `--compress` makes the file smaller. `--check-list` compares a built PDF with the list. `--edit ... --remove` removes sheets from a PDF that exists. |
+| `scripts/find_sources.py` | Many-folder mode. Scans many folders and their subfolders, also inside combined PDFs, and writes a page plan for `compile_set.py --plan`. Checks each bookmark of a combined PDF against the title block. `--add-to-plan` adds sheets from more folders to a plan. Keeps a cache, so the next scan is fast. Read only. |
 | `scripts/source_chart.py` | Writes an English Excel chart for the team: each sheet, included or missing, source folder and file, last modified time, list name against source name, and a Note column. |
 
 Run these scripts. Do not rewrite them. They need Python 3 with `pypdf` and `openpyxl`. Both modes also use `pdfplumber` to read sheet numbers from title blocks: pages in a combined PDF with no bookmarks, and files that share one sheet number.
@@ -25,6 +25,8 @@ Run these scripts. Do not rewrite them. They need Python 3 with `pypdf` and `ope
 | Single-sheet PDFs in one folder (plus an optional fallback folder) | One-folder mode: Steps below. |
 | In one folder and its subfolders | Many-folder mode with one `--folder`. One-folder mode does not search subfolders. |
 | In many folders, or some only inside combined PDFs (typical for consultant drawings) | Many-folder mode: see "Many folders and combined PDFs". |
+| In many issues, and the drawing list names the issue for each sheet | Many-folder mode with `--source-col` and `--source-map`: see step 3 of "Many folders and combined PDFs". |
+| Already in a built PDF that needs a fix (compare, add folders, remove sheets) | See "Fix an existing build". |
 
 ## Fixed rules
 
@@ -46,6 +48,7 @@ Record these for each package. Use them on every rebuild of that package.
 |---|---|
 | "Remove A-730 from this package" (the list still marks it) | `--exclude A-730` (repeat for each sheet). The script prints REMOVED BY USER. |
 | "If a sheet is not in folder B, take it from folder A" | `--fallback "<folder A>"`. The main folder always wins. The fallback fills only sheet numbers that the main folder does not have. The script prints FALLBACK. |
+| "Delete these sheets from this PDF" (no rebuild, no source folder) | `compile_set.py --edit "<existing.pdf>" --remove <SHEET> ... --out "<new.pdf>"`. See "Fix an existing build". |
 | "Make the file smaller" | `--compress` on the build. It compresses page content and writes repeated fonts and images once. The pages look the same. Compare the SIZE line with the last build. |
 | "Memo this in the chart" (many-folder mode) | `source_chart.py --note "<SHEET>=<text>"` (repeat for each sheet), or `--notes <notes.json>` with `{"<SHEET>": "<text>"}`. The text goes in the Note column. |
 
@@ -72,6 +75,7 @@ Record these for each package. Use them on every rebuild of that package.
    - Exit 5: the output is open in another program. Ask the user to close it.
    - Exit 6: a source PDF has more than one page. Stop and tell the user.
    - Exit 7: the check failed. Tell the user. Do not hand over the file as good.
+   - Exit 8 (`--edit` only): a sheet is not in the PDF, or its bookmark and title block do not agree. The script wrote nothing. Show the lines to the user.
 7. **Report.** Give the full output path. Give the page count, the VERIFY line, the SIZE line, the TIME line, and every MISSING, NEWEST, NUMBER FROM TITLE BLOCK, SAME NUMBER, CHECK, NOT LISTED, FALLBACK, REMOVED BY USER and NAME FIXED line in plain words.
 
 ## Many folders and combined PDFs
@@ -88,8 +92,16 @@ Use this mode when the user names several folders, or when a first scan shows co
    `--prefer` counts the folder and its subfolders. Without `--prefer-prefix` (or with `--prefer-prefix *`), the `--prefer` folder wins for every sheet.
    The script takes the newest source for each sheet, with one exception: a page in a combined PDF loses to any other source in that PDF's own folder or subfolders. A combined PDF there was made from those files, so its date is the date it was combined. An earlier compiled full set in another folder can still win by date: when a SOURCE line names an old issue's full set, ask the user whether to leave it out with `--skip-file "<part of its name>"`.
    Folders named archive, superseded, combined or specification are skipped. Add `--skip-dir <word>` for other folders the user wants left out. Add `--max-mb <N>` to leave out very big files (for example specification books) without opening them; the script prints NOT READ (over N MB).
+   **Source for each sheet from the list.** When the drawing list has a column that names the issue for each sheet (for example "CD #1", "CD #3", "Addendum"), read it with `read_sheet_list.py ... --source-col <letter>` (with `--number-col`, not with `--block`). Then give one `--source-map "<value>=<folder or file>"` for each value. A sheet with a value comes only from that folder or file. If it is not there, the script prints NOT IN NAMED SOURCE and the sheet is MISSING; it never takes the sheet from another source. A value with no `--source-map` stops the run (SOURCE NOT MAPPED). A sheet with an empty cell follows the normal rules. When the user changes a source ("CD #3 wins"), change the list or the map and run again. Do not write your own plan builder.
+   **Bookmarks against title blocks.** For each page of a combined PDF, the script reads the title block too and compares it with the bookmark. The title block wins when it is read with confidence (a number next to a "SHEET", "DRAWING" or "DWG" label, or only one listed number). `--trust bookmark` makes the bookmark win. The mismatch lines show in both cases.
    The first scan of large sets takes a few minutes; run the command in the background. The script keeps a cache (`find_sources_cache.json` next to the plan). The next scan of the same folders opens only new or changed files. Keep the same work folder for every rebuild of a package.
-4. **Show the dry run.** Give: FOUND (single PDFs and pages from combined PDFs), the SOURCE lines, every MISSING line, every READ BY TITLE BLOCK and READ BY POSITION line, every NUMBER FROM TITLE BLOCK and SAME NUMBER, CHECK line, and any PAGE USED TWICE line. A READ BY line is a guess from the page itself: spot-check a few with the user. PAGE USED TWICE means a wrong match: stop and fix it before you build. Ask the user what to do with the missing sheets: wait for more folders, or build without them.
+4. **Show the dry run.** Give: FOUND (single PDFs and pages from combined PDFs), the SOURCE and SOURCE FROM LIST lines, every MISSING and NOT IN NAMED SOURCE line, every READ BY TITLE BLOCK and READ BY POSITION line, every NUMBER FROM TITLE BLOCK and SAME NUMBER, CHECK line, and any PAGE USED TWICE line. A READ BY line is a guess from the page itself: spot-check a few with the user. A line with (CHECK) is a weak guess (two or more numbers, no label): always show that page to the user. PAGE USED TWICE means a wrong match: stop and fix it before you build. Ask the user what to do with the missing sheets: wait for more folders, or build without them.
+   Also give these lines for combined PDFs:
+   - BOOKMARK MISMATCH `<file> p<n>: bookmark <A>, title block <B>`: the bookmark points to the wrong page.
+   - PAGE WITH TWO BOOKMARKS and BOOKMARK WITHOUT PAGE: the bookmarks of that file are shifted or broken. Do not trust them.
+   - SHEET ON TWO PAGES: one page is a stray copy. Ask which page is right.
+   - COMBINED `<file>: <n> pages, <n> used, <n> from other sources, <n> unused` and UNUSED `<file> p<n> <number>`: compare the counts. An UNUSED page with a sheet number that the user wants means the list or the folders miss it.
+   - NUMBER FORMAT DIFFERS: the source writes the number in another way (for example `XX1-0` for `XX1.0`). The match is right; tell the user.
 5. **Ask the output folder and file name** (Fixed rule: always ask). Then build:
    `python "<skill dir>\scripts\compile_set.py" --plan "<work>\plan.json" "<output.pdf>"`
    The exit codes, overwrite rule, manifest and VERIFY line are the same as in one-folder mode. Pages from big consultant sets can make the file large. Always tell the user the SIZE line. If the file is too big for the user, offer a rebuild with `--compress`.
@@ -100,6 +112,34 @@ Use this mode when the user names several folders, or when a first scan shows co
 7. **Report** as in step 7 above, plus the chart path, the count of yellow rows, and the sheets that came from combined PDFs.
 
 On a rebuild, run steps 3 to 6 again with the same folders and options. `compile_set.py --plan` prints the CHANGE lines.
+
+### Plan file
+
+`find_sources.py` writes the plan as JSON. Read this table if you must look at a plan. Do not edit a plan by hand: use `--add-to-plan`, `--exclude` or a new scan.
+
+| Key | What it holds |
+|---|---|
+| `plan` | One entry per page, in set order. `compile_set.py --plan` reads `sheet`, `bookmark`, `file` (full path), `page` (0 = first page) and `mtime` (`YYYY-MM-DD HH:MM`). |
+| `plan[].kind`, `how` | `single` or `page` (from a combined PDF); how the sheet was found: `file name`, `bookmark`, `title block`, `position`. |
+| `plan[].list_title`, `group`, `title_from`, `not_used` | The list title, the group, where the bookmark title came from, and the other sources that lost. |
+| `plan[].note`, `check`, `number_in_source`, `source_from_list` | Optional: a renumber note, a weak title block read, the number as the source writes it, the source value from the list. |
+| `missing` | Listed sheets with no source: `sheet`, `list_title`, `group`, and `not_in_named_source` when the named source did not have the sheet. |
+| `order`, `folders`, `unread`, `too_big`, `prefer`, `prefer_prefix`, `trust`, `source_map` | The list order and the options of the scan. |
+
+## Fix an existing build
+
+Use these steps when the set is already built and the user changes the list, names more folders, or wants sheets out. Keep the same work folder and plan as the first build.
+
+1. **Compare with the list.** Read the new list to a new `sheets.json`. Then run:
+   `python "<skill dir>\scripts\compile_set.py" --check-list "<work>\sheets.json" "<built.pdf>"`
+   It prints IN LIST NOT IN PDF, IN PDF NOT IN LIST, NUMBER FORMAT DIFFERS, ORDER DIFFERS and a COUNT line. It changes no file. Numbers with a dot or a dash (`XX1.0`, `XX1-0`) are the same sheet.
+2. **Add sheets from more folders.** Ask the user for the folders. Then run:
+   `python "<skill dir>\scripts\find_sources.py" "<work>\sheets.json" --add-to-plan "<work>\plan.json" --folder "<new folder>"`
+   It scans only the new folders. It adds only the sheets that the plan does not have, at their list positions, and prints ADDED TO PLAN. The old entries do not change. A sheet that is in the plan but no longer in the list stays, and the script prints IN PLAN NOT IN LIST.
+3. **Remove sheets.** For a set built by this skill, add `--exclude <SHEET>` to the rebuild (Package options). For a PDF with no source folder (for example a PDF issued earlier), run:
+   `python "<skill dir>\scripts\compile_set.py" --edit "<existing.pdf>" --remove <SHEET> --remove <SHEET> --out "<new.pdf>"`
+   It finds the pages from the page list stored in the PDF. When the PDF has no page list, or the page list does not match the pages (MANIFEST NOT USED), it uses the bookmarks and checks the title block of each page to remove. It prints REMOVED and VERIFY lines. NOT IN PDF or BOOKMARK MISMATCH stops it with exit 8, and it writes nothing. Ask the user for the new name. Use `--overwrite` without `--out` only when the user wants the PDF replaced: the script then keeps a backup next to the PDF (`<name>.backup-<date>-<time>.pdf`) and prints BACKUP.
+4. **Rebuild** with `compile_set.py --plan "<work>\plan.json" "<output.pdf>" --overwrite` (when the user allowed replacement). Report the CHANGE lines: after step 2 only ADDED lines are expected.
 
 ## Rebuild after changes
 
@@ -127,6 +167,11 @@ When the user says that sheets changed (for example "T-005 was updated, recompil
 | Read a list with two column blocks in two runs and merge the files by hand | Use `--block` once per block in one run. |
 | List every prefix to make one folder win (`--prefer-prefix T,G,Z,A`) | Leave out `--prefer-prefix`, or use `--prefer-prefix *`. |
 | Add a Note column to the chart by hand | Use `source_chart.py --note` or `--notes`. |
+| Use a `_Bookmarks.csv` or a table-of-contents sheet as the page list | It can list the full set, not the pages that were issued. Read the pages: run `find_sources.py` and check the COMBINED and UNUSED lines. |
+| Trust the bookmarks of a combined PDF and write your own title block reader | Run `find_sources.py`. It checks every bookmark against the title block and prints BOOKMARK MISMATCH. |
+| Edit `plan.json` by hand, or write your own plan builder for a source column | Use `--source-col` and `--source-map`, or `--add-to-plan`. |
+| Remove pages from a PDF with your own script, and replace the file with a backup in a temporary folder | Use `compile_set.py --edit ... --remove ... --out`. With `--overwrite`, the backup goes next to the PDF. |
+| Write your own script to compare the list with the built PDF | Use `compile_set.py --check-list`. |
 
 ## House rules (all am-* skills)
 
