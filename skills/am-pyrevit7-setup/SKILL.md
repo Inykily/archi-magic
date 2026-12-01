@@ -11,6 +11,7 @@ Sets up pyRevit 7 and the pyRevit Agent Runtime (https://docs.pyrevitlabs.io/age
 
 - The user has **no admin rights**. Never try elevation, UAC or `-Verb RunAs`, and never uninstall the machine-wide pyRevit.
 - **Never kill Revit.** If the script exits with code 2, ask the user to save and close Revit, then wait.
+- **Exit 9: pyRevit files are in use.** Open Claude Code sessions run the `pyrevit mcp` server (`pyrevit.exe` from the per-user install), and it keeps the files open, so the installer fails (installer exit code 5). This session runs one too. Use AskUserQuestion with two options: "Close all Claude Code sessions, then run the setup from a terminal" and "Stop those processes now (-StopMcp)". With -StopMcp, every open Claude Code session, this one included, loses the pyrevit tools until it restarts. Never pass -StopMcp without the user's choice.
 - Don't run the pyRevit installer with `/LOG` (it crashes intermittently), and don't run `pyrevit attach` yourself (on machines with an admin-installed pyRevit it deletes per-user manifests and then fails).
 - Show the script's output, and explain every WARNING and every non-zero exit code.
 - Do not edit files under `~/.claude/plugins/` by hand (for example `known_marketplaces.json`). Use `/plugin`, or the `extraKnownMarketplaces` entry in `settings.json` (step 5). A hand edit in Windows PowerShell 5.1 (`Set-Content -Encoding utf8`, `Out-File`) adds a byte-order mark (BOM). Then Claude Code cannot read the file, and no plugin loads. `am-doctor` finds this as CONFIG_BOM (issue #253).

@@ -56,7 +56,14 @@
   Exit codes: 0 ok, 1 unexpected error (see log), 2 Revit must be closed,
   3 install failed, 4 repoint failed, 5 agent/MCP setup incomplete,
   6 verify found problems, 7 nothing to undo (no journal, or already undone),
-  8 undo finished with problems (some items skipped or failed).
+  8 undo finished with problems (some items skipped or failed),
+  9 pyRevit files are in use: a pyrevit.exe from the per-user install still runs (usually the
+    'pyrevit mcp' server of an open Claude Code session), so the installer cannot replace them.
+
+  -StopMcp      Opt-in. Before an install, stop the pyrevit.exe processes that run from the
+                per-user install (<Py7Root>). They belong to open Claude Code sessions: use it
+                only after the user agrees. Those sessions lose the pyrevit tools until restarted.
+                Without -StopMcp, the script never stops them: it stops with exit 9.
 
   Test parameters (-UserAddinsRoot, -MachineAddinsRoot, -RevitInstallRoot, -Py7Root,
   -Py7Exe, -ClaudeCli, -BackupRoot, -ReleaseJson) point the script at other folders and programs.
@@ -77,6 +84,7 @@ param(
     [switch]$EnableAgent,
     [switch]$Verify,
     [switch]$Force,
+    [switch]$StopMcp,
     [ValidateSet('ask', 'readonly')][string]$Policy = 'ask',
     [switch]$Undo,
     [string]$Stamp = '',
@@ -169,6 +177,41 @@ function Get-Py7Version {
 }
 
 function Test-RevitRunning { return [bool](Get-Process Revit -ErrorAction SilentlyContinue) }
+
+# pyrevit.exe processes that run from the per-user install. Each open Claude Code session starts one
+# ('pyrevit.exe mcp', parent claude.exe). They hold bin\pyrevit.exe open, so the installer cannot
+# replace it and stops with exit code 5 (seen 2026-12-01, twice in a row). Matched by the executable
+# path (or, when that is empty, the command line) under $Py7Root, never by name only.
+function Get-Py7Processes {
+    $root = $Py7Root.TrimEnd('\') + '\'
+    $list = @()
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'pyrevit.exe'" -ErrorAction SilentlyContinue)) {
+        $path = [string]$p.ExecutablePath
+        if (-not $path) { $path = ([regex]::Match([string]$p.CommandLine, '^\s*"?([^"]+?\.exe)')).Groups[1].Value }
+        if ($path -and $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { $list += $p }
+    }
+    return @($list)
+}
+# Before the installer runs: no pyrevit.exe from the per-user install may run. Without -StopMcp, stop
+# with exit 9 (never stop another session's process unasked). With -StopMcp, stop them and check again.
+function Assert-NoPy7Processes {
+    $procs = @(Get-Py7Processes)
+    if ($procs.Count -eq 0) { return }
+    $desc = @($procs | ForEach-Object { "PID $($_.ProcessId): $([string]$_.CommandLine)".Trim() }) -join '; '
+    if (-not $StopMcp) {
+        Fail 9 ("$($procs.Count) pyrevit.exe process(es) run from $Py7Root ($desc). These are usually the 'pyrevit mcp' server of open Claude Code sessions. " +
+            "They keep the pyRevit files open, so the installer cannot replace them (installer exit code 5). " +
+            "Close all Claude Code sessions, then run this script again. Or, if the user agrees that those sessions lose the pyrevit tools until they restart, run it again with -StopMcp.")
+    }
+    foreach ($p in $procs) {
+        Say "-StopMcp: stopping pyrevit.exe PID $($p.ProcessId) ($([string]$p.CommandLine))."
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 2
+    $left = @(Get-Py7Processes)
+    if ($left.Count -gt 0) { Fail 9 "-StopMcp could not stop pyrevit.exe PID $(@($left | ForEach-Object { $_.ProcessId }) -join ', '). Close all Claude Code sessions, then run this script again." }
+    Info "-StopMcp stopped $($procs.Count) pyrevit.exe process(es). Restart the Claude Code sessions that used the pyrevit tools."
+}
 
 function Find-ClaudeCli {
     if ($ClaudeCli) { if (Test-Path -LiteralPath $ClaudeCli) { return $ClaudeCli } else { return $null } }
@@ -355,7 +398,8 @@ $SignerCN          = 'Jean-Marc Couffin'
 $SignerO           = 'Jean-Marc Couffin'
 $SignerC           = 'CZ'
 $SignerIssuerRegex = '^CN=Microsoft ID Verified CS (AOC|EOC) CA \d+, O=Microsoft Corporation, C=US$'
-$KnownThumbprints  = @('D20345056E74D1858EEB0D336472C5B462CE0120')
+# 4AA7...7978: pyRevit_7.1.0.26319_signed.exe, issuer Microsoft ID Verified CS AOC CA 04 (read 2026-12-01).
+$KnownThumbprints  = @('D20345056E74D1858EEB0D336472C5B462CE0120', '4AA790877CEE38C454C9D1653F175CBC04907978')
 
 function Get-DnPart([string]$dn, [string]$key) {
     $m = [regex]::Match($dn, '(?:^|,\s*)' + $key + '=([^,]+)')
@@ -642,6 +686,7 @@ if ($Install) {
     }
     if ($doInstall) {
         if (Test-RevitRunning) { Fail 2 'Revit is running. Save your work, close Revit, and run this again.' }
+        Assert-NoPy7Processes
 
         $asset = @(Get-ReleaseInstaller $rel)
         if ($asset.Count -ne 1) { Fail 3 "Expected exactly one per-user installer in release $($rel.tag_name), found $($asset.Count)." }
@@ -673,6 +718,7 @@ if ($Install) {
         # The installer also runs 'pyrevit attach' itself, which fails silently when an admin-owned
         # machine-wide manifest exists and may delete a per-user manifest. -Repoint fixes that.
         # A failed first attempt followed by a good retry is info, not a problem (it must not force exit 6).
+        Assert-NoPy7Processes    # again: a Claude session can start one during the download
         $ok = $false
         $failedCodes = New-Object System.Collections.Generic.List[string]
         foreach ($attempt in 1, 2) {
@@ -683,7 +729,16 @@ if ($Install) {
             $failedCodes.Add([string]$p.ExitCode)
             if ($attempt -lt 2) { Start-Sleep -Seconds 5 }
         }
-        if (-not $ok) { Fail 3 "Installer failed twice (exit codes $($failedCodes -join ', ')). Double-click $exe yourself (no admin needed), then run this script again." }
+        if (-not $ok) {
+            $hint = ''
+            if ($failedCodes -contains '5') {
+                $left = @(Get-Py7Processes)
+                $hint = " Exit code 5 means the installer could not replace files that are in use (usually $Py7Root\bin\pyrevit.exe)." +
+                    $(if ($left.Count) { " $($left.Count) pyrevit.exe process(es) from that folder run now (PID $(@($left | ForEach-Object { $_.ProcessId }) -join ', ')): the 'pyrevit mcp' server of open Claude Code sessions." } else { '' }) +
+                    " Close all Claude Code sessions (or, after the user agrees, run again with -StopMcp), then run this script again."
+            }
+            Fail 3 "Installer failed twice (exit codes $($failedCodes -join ', ')).$hint Or double-click $exe yourself (no admin needed), then run this script again."
+        }
         if ($failedCodes.Count -gt 0) { Info "Installer attempt 1 failed (exit code $($failedCodes[0])); the retry succeeded." }
         $ver = Get-Py7Version
         if (-not $ver -or $ver.Major -lt 7) { Fail 3 "After install, $Py7 does not report version 7+." }
