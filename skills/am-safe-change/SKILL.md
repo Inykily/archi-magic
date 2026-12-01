@@ -39,6 +39,8 @@ Recipes (the task-specific parts):
 
 - [Copy or combine instance parameter values](recipes/parameter-copy.md). Copy compatible typed values or join selected parameter values into text.
 
+- Door sill values: [recipes/door-sill.md](recipes/door-sill.md). Use it to write the transition detail reference to empty door sills after the am-modeling-helpers door threshold plan ("fill the door sill from the transition details").
+
 - Warning repair qualification: [recipes/warning-repair.md](recipes/warning-repair.md). Use a disposable Revit project to verify reviewed repair pairs.
 
 - Family thumbnails: [recipes/family-thumbnails.md](recipes/family-thumbnails.md). Review and apply one preview style to staged family copies.
