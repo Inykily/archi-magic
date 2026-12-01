@@ -464,7 +464,7 @@ Workaround to lower the noise:
 
 Field note: `opened_during_run` showed `false` for a file the script opened. That run used a detached open, and the document title had a `_detached` suffix. Do not rely on `opened_during_run` to decide whether the script opened the file.
 
-Not verified: whether the version upgrade alone, with no add-ins, counts as a change, and whether a model that is not workshared behaves the same. Upstream request (pyRevit agent runtime): report changes to a document that the run opened and discarded on close as a warning, not an error, when the script started no transaction on it; and set `opened_during_run` for detached opens.
+Not verified: whether the version upgrade alone, with no add-ins, counts as a change, and whether a model that is not workshared behaves the same. Upstream request (pyRevit agent runtime): report changes to a document that the run opened and discarded on close as a warning, not an error, when the script started no transaction on it; and set `opened_during_run` for detached opens. The draft for that request is `docs/upstream/2026-12-01-pyrevit-agent-other-document-modified-on-open.md` in the archi-magic repo (not filed yet).
 
 ## Natural-language element selection recipe (issue #129)
 
