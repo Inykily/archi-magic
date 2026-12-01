@@ -360,6 +360,39 @@ NO_LIB = ("NO-PDF-LIBRARY: neither PyMuPDF nor pypdf is installed for this Pytho
           "The annotation layer cannot be read. Read the pages visually instead.\n"
           "To add it (no admin rights needed): python -m pip install --user pymupdf")
 
+PDF_PACKAGES = ("pymupdf", "fitz", "pypdf")
+
+
+def isolated_hint(no_user_site=None, user_site=None):
+    """Issue #254: `python -I` (or -s) does not read the per-user packages folder, where
+    `pip install --user` puts packages. If a PDF library is there, return a message that
+    names the cause. Else return "". The arguments are for tests."""
+    if no_user_site is None:
+        no_user_site = bool(sys.flags.no_user_site)
+    if not no_user_site:
+        return ""
+    if user_site is None:
+        try:
+            import site
+            user_site = site.getusersitepackages()
+        except Exception:
+            return ""
+    if not user_site or not os.path.isdir(user_site):
+        return ""
+    found = [p for p in PDF_PACKAGES
+             if os.path.isdir(os.path.join(user_site, p)) or os.path.isfile(os.path.join(user_site, p + ".py"))]
+    if not found:
+        return ""
+    return ("ISOLATED-MODE: %s is installed for this user in %s, but Python runs in isolated mode "
+            "(-I or -s), so it cannot see that folder.\n"
+            "Run this script again without -I and -s. Give file paths as arguments, and do not run it "
+            "from the folder that holds the PDF files." % (", ".join(found), user_site))
+
+
+def no_lib_message():
+    hint = isolated_hint()
+    return NO_LIB + ("\n" + hint if hint else "")
+
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Extract PDF markup annotations.")
@@ -377,7 +410,7 @@ def main(argv=None):
     if a.check:
         b = pick_backend(a.backend)
         if b is None:
-            print(NO_LIB)
+            print(no_lib_message())
             return 3
         print("OK: PDF library: %s (Python %s)" % (b, sys.version.split()[0]))
         return 0
@@ -393,7 +426,7 @@ def main(argv=None):
             print("FAIL: not a PDF file: %s" % a.pdf)
             return 1
     if pick_backend(a.backend) is None:
-        print(NO_LIB)
+        print(no_lib_message())
         return 3
     try:
         res = extract(a.pdf, a.backend)
