@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for rhino_option_export.py (issue #198)."""
 
+import json
 import os
 import sys
 
@@ -73,3 +74,37 @@ def test_read_3dm_sequential_retries_once_on_cloud_none():
     assert calls == ["cloud_a.3dm", "cloud_a.3dm", "cloud_b.3dm"]
     assert res[0]["loaded"] is True and res[0]["retried"] is True
     assert res[1]["loaded"] is True and res[1]["retried"] is False
+
+
+def _snapshot(tmp_path, has_mesh):
+    data = {
+        "layers": [{"id": "L1", "full_path": "Option A", "parent_id": None, "visible": True, "color": [90, 90, 90]}],
+        "objects": [{"id": "o1", "layer_id": "L1", "object_type": "brep", "has_render_mesh": has_mesh,
+                     "bbox": [[0, 0, 0], [10, 10, 10]]}],
+    }
+    p = tmp_path / "snapshot.json"
+    p.write_text(json.dumps(data), encoding="utf-8")
+    return str(p)
+
+
+def test_export_stops_when_an_object_has_no_render_mesh(tmp_path, capsys):
+    # Issue #317: the export must fail with a message, not write a plan that lacks the object.
+    out = tmp_path / "plan.json"
+    code = roe.main([_snapshot(tmp_path, False), "--option", "Option A", "--out", str(out)])
+    assert code == 3
+    assert not out.exists()
+    assert "no render mesh" in capsys.readouterr().err
+
+
+def test_export_with_render_meshes_writes_the_plan(tmp_path):
+    out = tmp_path / "plan.json"
+    code = roe.main([_snapshot(tmp_path, True), "--option", "Option A", "--out", str(out)])
+    assert code == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["exported_objects"] == 1
+
+
+def test_allow_missing_mesh_writes_the_plan_with_the_warning(tmp_path):
+    out = tmp_path / "plan.json"
+    code = roe.main([_snapshot(tmp_path, False), "--option", "Option A", "--out", str(out), "--allow-missing-mesh"])
+    assert code == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["missing_render_mesh_count"] == 1
