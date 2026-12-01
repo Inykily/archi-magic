@@ -54,7 +54,7 @@ try {
 
     # 0. Control: the unchanged tree is green for every check.
     $t = New-Tree 'control'
-    Expect 'control: check-skills green' (Invoke-Check 'check-skills.ps1' $t) $false 'PASS'
+    Expect 'control: check-skills green' (Invoke-Check 'check-skills.ps1' $t) $false '(?s)Checked mod manifests: 2 .*PASS'
     Expect 'control: check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false 'PASS'
     Expect 'control: sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
 
@@ -84,6 +84,18 @@ try {
     Set-Text (Join-Path $t 'plugins\core\.claude-plugin\plugin.json') '{ "name": "archi-magic-kore" }'
     Add-MarketEntry $t 'archi-magic-core' './plugins/core'
     Expect 'break: manifest name != entry name -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "differs from marketplace entry name 'archi-magic-core'"
+
+    # 5b. Break: a mod manifest keeps the old name after a rename (mods/* is checked too).
+    $t = New-Tree 'm5b'
+    $pj = Join-Path $t 'mods\am-model-viewer\.claude-plugin\plugin.json'
+    Set-Text $pj (([IO.File]::ReadAllText($pj)) -replace '"name": "am-model-viewer"', '"name": "am-bim-viewer"')
+    Expect 'break: mod manifest name != entry name -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "mods/am-model-viewer : plugin\.json name 'am-bim-viewer' differs from marketplace entry name 'am-model-viewer'"
+
+    # 5c. Break: a marketplace entry still points at the old mod folder.
+    $t = New-Tree 'm5c'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace '"\./mods/am-model-viewer"', '"./mods/am-bim-viewer"')
+    Expect 'break: entry source folder missing -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "entry 'am-model-viewer' : \./mods/am-bim-viewer/\.claude-plugin/plugin\.json is missing"
 
     # 6. Break: split skills exist while the root skills/ folder remains.
     $t = New-Tree 'm6'
@@ -170,7 +182,7 @@ try {
     Set-Text $sf (([IO.File]::ReadAllText($sf)) -replace "Copy = 'skills/am-model-viewer/", "Copy = 'plugins/revit/skills/am-model-viewer/")
     $dt = Join-Path $t 'scripts\lib\design-templates.ps1'
     Set-Text $dt (([IO.File]::ReadAllText($dt)) -replace "'skills/am-schedule-view/", "'plugins/revit/skills/am-schedule-view/" -replace "'skills/am-model-health/", "'plugins/revit/skills/am-model-health/" -replace "'skills/am-safe-change/", "'plugins/revit/skills/am-safe-change/")
-    Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'Checked split plugin manifests: 3; rules hook in 1 hooks.json'
+    Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: 2 '
     Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false '6 plugin manifest'
     Expect 'legitimate: simulated split -> sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
 } finally {

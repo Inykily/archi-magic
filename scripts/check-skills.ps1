@@ -208,17 +208,37 @@ foreach ($f in $AmSharedFiles) {
     if ($a -ne $b) { $problems.Add("$($f.Copy) : differs from $($f.Source) (run scripts/sync-shared-files.ps1)") } else { $sharedOk++ }
 }
 
-# Split plugins (A6): each plugins/<x>/.claude-plugin/plugin.json "name" must equal the name of the
-# marketplace.json entry whose source is ./plugins/<x>. Skills are namespaced under the manifest
-# name, and enabledPlugins uses the entry name; a mismatch breaks both.
+# Split plugins (A6) and mods: each plugins/<x>/ and mods/<x>/.claude-plugin/plugin.json "name" must
+# equal the name of the marketplace.json entry whose source is ./plugins/<x> or ./mods/<x>. Skills
+# and mod state are namespaced under the manifest name, and enabledPlugins and /plugin install use
+# the entry name; a mismatch breaks both. A rename (am-bim-viewer -> am-model-viewer) must change both.
 $market = [IO.File]::ReadAllText((Join-Path $Root '.claude-plugin/marketplace.json')) | ConvertFrom-Json
-$splitManifests = @(Get-ChildItem (Join-Path $Root 'plugins\*\.claude-plugin\plugin.json') -ErrorAction SilentlyContinue)
-foreach ($pm in $splitManifests) {
-    $folder = $pm.Directory.Parent.Name
-    $man = [IO.File]::ReadAllText($pm.FullName) | ConvertFrom-Json
-    $entry = @($market.plugins | Where-Object { $_.source -is [string] -and ($_.source.TrimEnd('/') -eq "./plugins/$folder") }) | Select-Object -First 1
-    if (-not $entry) { $problems.Add("plugins/$folder : no marketplace.json entry with source ./plugins/$folder") }
-    elseif ($entry.name -ne $man.name) { $problems.Add("plugins/$folder : plugin.json name '$($man.name)' differs from marketplace entry name '$($entry.name)'") }
+$splitManifests = @(); $modManifests = @()
+foreach ($kind in 'plugins', 'mods') {
+    $base = Join-Path $Root $kind
+    if (-not (Test-Path -LiteralPath $base)) { continue }
+    foreach ($dir in @(Get-ChildItem -LiteralPath $base -Directory)) {
+        $pj = Join-Path (Join-Path $dir.FullName '.claude-plugin') 'plugin.json'
+        if (-not (Test-Path -LiteralPath $pj)) {
+            if ($kind -eq 'mods') { $problems.Add("mods/$($dir.Name) : no .claude-plugin/plugin.json") }
+            continue
+        }
+        if ($kind -eq 'plugins') { $splitManifests += $pj } else { $modManifests += $pj }
+        $man = [IO.File]::ReadAllText($pj) | ConvertFrom-Json
+        $entry = @($market.plugins | Where-Object { $_.source -is [string] -and ($_.source.TrimEnd('/') -eq "./$kind/$($dir.Name)") }) | Select-Object -First 1
+        if (-not $entry) { $problems.Add("$kind/$($dir.Name) : no marketplace.json entry with source ./$kind/$($dir.Name)") }
+        elseif ($entry.name -ne $man.name) { $problems.Add("$kind/$($dir.Name) : plugin.json name '$($man.name)' differs from marketplace entry name '$($entry.name)'") }
+    }
+}
+# The other side: a marketplace entry that points at a plugins/ or mods/ folder without a manifest
+# (for example the old folder name after a rename).
+foreach ($e in @($market.plugins)) {
+    if (-not ($e.source -is [string])) { continue }
+    $s = $e.source.TrimEnd('/')
+    if ($s -match '^\./(plugins|mods)/[^/]+$') {
+        $pj = Join-Path (Join-Path (Join-Path $Root $s.Substring(2)) '.claude-plugin') 'plugin.json'
+        if (-not (Test-Path -LiteralPath $pj)) { $problems.Add("marketplace.json entry '$($e.name)' : $s/.claude-plugin/plugin.json is missing") }
+    }
 }
 
 # Skill Python scripts (2026-10-26 session lessons):
@@ -254,6 +274,7 @@ Write-Host ("Checked skill Python scripts: {0}" -f $pyChecked)
 Write-Host ("Checked private terms: {0}" -f $(if (-not $denyFound) { 'no local deny list' } else { "$($denyTerms.Count) pattern(s) from the local deny list in $denyScanned skill file(s)" }))
 Write-Host ("Checked shared files: {0} of {1} copies in sync" -f $sharedOk, @($AmSharedFiles).Count)
 Write-Host ("Checked split plugin manifests: {0}; rules hook in {1} hooks.json" -f $splitManifests.Count, $rulesOwners.Count)
+Write-Host ("Checked mod manifests: {0} (name equals the marketplace entry name)" -f $modManifests.Count)
 Write-Host ("Checked SessionStart rules hook: {0}" -f $(if (Test-Path -LiteralPath $rulesMd) { "$(@(([IO.File]::ReadAllText($rulesMd) -replace "`r`n", "`n").Trim() -split "`n").Count) line(s)" } else { 'missing' }))
 if ($problems.Count -gt 0) {
     Write-Host "FAIL: $($problems.Count) problem(s)"
