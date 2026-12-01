@@ -497,6 +497,27 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserv
 renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
 renderer.setClearColor(0x000000, 0); // transparent over the flat --bg of the viewport
 vp.prepend(renderer.domElement);
+// Adaptive resolution (issue #319, adaptCheck in viewer-core): time the GPU work of each render with a
+// timer query and lower the pixel ratio on a slow GPU. Without the extension (Safari), only frame gaps
+// of the walk loop count. The page renders on demand, so gaps between single renders mean nothing.
+const perf = (() => {
+  const gl = renderer.getContext();
+  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const a = createAdaptive();
+  let q = null, lastGap = 0;
+  return {
+    a, timer: !!ext,
+    poll() { // read the previous frame's query when the GPU has finished it
+      if (!q || !gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) return;
+      adaptGpuSample(a, gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6, !!gl.getParameter(ext.GPU_DISJOINT_EXT));
+      gl.deleteQuery(q); q = null;
+    },
+    begin() { if (!ext || q) return false; q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); return true; },
+    end(isTimed) { if (isTimed) gl.endQuery(ext.TIME_ELAPSED_EXT); },
+    gap(now) { if (!ext && lastGap) adaptGapSample(a, now - lastGap); lastGap = now; },
+    pixelRatio(now) { return adaptPixelRatio(window.devicePixelRatio || 1, adaptCheck(a, now)); },
+  };
+})();
 const scene = new THREE.Scene();
 scene.background = null;
 // Neutral (hue-free) light, bright enough that lit faces read close to their token value.
@@ -880,10 +901,15 @@ let pending = false;
 function requestRender() { if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; render(); }); } }
 function render() {
   const w = vp.clientWidth, h = vp.clientHeight;
+  perf.poll();
+  const pr = perf.pixelRatio(performance.now());
+  if (renderer.getPixelRatio() !== pr) renderer.setPixelRatio(pr);
   renderer.setSize(w, h, false);
   state.aspect = w / Math.max(1, h);
   activeCam = applyView(THREE, state, cams, state.aspect);
+  const isTimed = perf.begin();
   renderer.render(scene, activeCam);
+  perf.end(isTimed);
   const v = new THREE.Vector3();
   for (const { a, d } of tags) {
     v.fromArray(a.position).project(activeCam);
@@ -1372,6 +1398,7 @@ function updateWalkInfo() {
 function walkTick(now) {
   if (!walk) return;
   const dt = Math.min(0.1, Math.max(0, (now - walkLast) / 1000)); walkLast = now;
+  perf.gap(now);
   if (!walkPaused) walkStepOnce(dt);
   walkRaf = requestAnimationFrame(walkTick);
 }
@@ -1680,6 +1707,11 @@ window.__bim = {
   isAnimating: () => anim !== null,
   grid: () => ({ inScene: grid.parent === scene, z: grid.position.z, matrix: grid.matrixWorld.toArray() }),
   visibleCount: cat => (byCat[cat] || []).filter(m => m.visible).length,
+  perf: {
+    get: () => ({ timer: perf.timer, scale: perf.a.scale, lastGpuMs: perf.a.lastGpuMs, changes: perf.a.changes, pixelRatio: renderer.getPixelRatio() }),
+    gpu: ms => { adaptGpuSample(perf.a, ms); }, // feed a GPU time by hand (test hook)
+    reset: () => { Object.assign(perf.a, createAdaptive()); render(); },
+  },
   walk: {
     enter: () => enterWalkMode(), exit: () => exitWalkMode(), active: () => walk !== null,
     pause: on => { walkPaused = on; }, step: (dt, keys = {}) => { Object.assign(walkKeys, keys); walkStepOnce(dt); for (const k of Object.keys(keys)) delete walkKeys[k]; },

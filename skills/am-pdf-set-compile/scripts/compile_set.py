@@ -263,7 +263,7 @@ def compress_writer(w):
         except Exception:
             pass
     try:
-        w.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+        w.compress_identical_objects()
     except Exception:
         pass
 
