@@ -612,6 +612,63 @@ export function walkPickPoint(isLocked, clientX, clientY, rect) {
   return isLocked ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : { x: clientX, y: clientY };
 }
 
+// ---- Adaptive resolution (issue #319) ----
+// The page times the GPU work of each frame with a WebGL timer query (EXT_disjoint_timer_query_webgl2)
+// and feeds the milliseconds here. The browser frame rate is not used when a timer exists: a throttled
+// or background tab measures the throttle, not the viewer. A check runs at most once a second, on the
+// median of at least 8 samples. Two slow checks in a row lower the scale by 20% (one slow check is often
+// a shader compile). The scale goes up 20% again while the next step still fits: 1.2 x the scale is
+// 1.44 x the pixels. Without a timer, only frame gaps from a continuous loop count, and gaps over
+// 250 ms (a hidden tab, an idle page) never count.
+export const ADAPT = {
+  budgetMs: 13, raiseMs: 11, gapSlowMs: 22, gapIgnoreMs: 250, checkMs: 1000,
+  minGpu: 8, minGaps: 30, slowChecks: 2, down: 0.8, up: 1.2,
+  minScale: 0.4, maxScale: 1, minRatio: 0.75, maxRatio: 2,
+};
+
+export function createAdaptive() {
+  return { scale: 1, gpu: [], gaps: [], slow: 0, lastCheck: -Infinity, lastGpuMs: null, changes: 0 };
+}
+
+// One GPU time in ms. A disjoint result (the GPU clock was interrupted) is not valid; drop it.
+export function adaptGpuSample(a, ms, isDisjoint = false) {
+  if (isDisjoint || !Number.isFinite(ms) || ms < 0) return false;
+  a.gpu.push(ms); a.lastGpuMs = ms;
+  return true;
+}
+
+// One gap between two frames of a continuous loop, in ms.
+export function adaptGapSample(a, gapMs) {
+  if (!(gapMs > 0) || gapMs >= ADAPT.gapIgnoreMs) return false;
+  a.gaps.push(gapMs);
+  return true;
+}
+
+function median(v) { const s = v.slice().sort((x, y) => x - y); return s[s.length >> 1]; }
+
+// Returns the scale to use now. GPU samples win over frame gaps when there are enough of them.
+export function adaptCheck(a, now) {
+  if (now - a.lastCheck < ADAPT.checkMs) return a.scale;
+  if (a.gpu.length < ADAPT.minGpu && a.gaps.length < ADAPT.minGaps) return a.scale;
+  a.lastCheck = now;
+  const g = a.gpu.length >= ADAPT.minGpu ? median(a.gpu) : null;
+  const f = a.gaps.length ? median(a.gaps) : 0;
+  a.gpu = []; a.gaps = [];
+  const isSlow = g !== null ? g > ADAPT.budgetMs : f > ADAPT.gapSlowMs;
+  a.slow = isSlow ? a.slow + 1 : 0;
+  let next = a.scale;
+  if (a.slow >= ADAPT.slowChecks) { next = Math.max(ADAPT.minScale, a.scale * ADAPT.down); a.slow = 0; }
+  else if (g !== null && a.scale < ADAPT.maxScale && g * ADAPT.up * ADAPT.up < ADAPT.raiseMs) next = Math.min(ADAPT.maxScale, a.scale * ADAPT.up);
+  if (Math.abs(next - a.scale) > 1e-3) { a.scale = next; a.changes++; }
+  return a.scale;
+}
+
+// The renderer pixel ratio for a device pixel ratio and a scale. Never below 0.75, never above 2.
+export function adaptPixelRatio(devicePixelRatio, scale) {
+  const base = Math.min(ADAPT.maxRatio, devicePixelRatio || 1);
+  return Math.min(ADAPT.maxRatio, Math.max(ADAPT.minRatio, base * scale));
+}
+
 // ---- View cube (Revit conventions, Z up, Y = north) ----
 // Each face's normal points from the model toward the camera that looks at that face:
 // FRONT = camera south looking north; BACK = camera north looking south; RIGHT = camera east

@@ -125,6 +125,18 @@ The page redraws at full speed while the cat moves, at 30 frames a second for a 
 - The page follows the time of day: paper (light) from 07:00 to 19:00, night (dark) at other hours. The "paper / night" link switches until the next 07:00 or 19:00.
 - The "?" button at the bottom right of the 3D view opens the list of mouse and key controls when you point at it, or when it has keyboard focus.
 
+## Adaptive resolution (issue #319)
+
+The page measures the GPU time of each frame with a WebGL timer query (`EXT_disjoint_timer_query_webgl2`). It does not use the browser frame rate, because a background tab is throttled.
+
+- When the median GPU time is over 13 ms in two checks in a row, the page lowers the pixel ratio by 20%. One slow check is not enough, because a shader compile can make one slow second.
+- When there is room again, it raises the pixel ratio by 20%, up to the normal value. It raises only when 1.44 times the time (1.2 x the scale = 1.44 x the pixels) is under 11 ms.
+- The pixel ratio never goes below 0.75 or above 2.
+- Without a timer query (for example Safari), only frame gaps during a walk count. The page draws on demand, so the gaps between single redraws mean nothing. Gaps of 250 ms or more (a hidden tab) never count.
+- Read the state in the page console: `__bim.perf.get()` gives `timer`, `scale`, `lastGpuMs` and `pixelRatio`.
+
+The logic is `adaptCheck` in `viewer-core.mjs`, tested in `tests/adaptive.test.mjs`.
+
 ## Apply my changes without pasting JSON
 
 The user may say "apply my changes" or "I made some changes, apply to Revit" and not paste the JSON. The clipboard is not a reliable source, and you must not read it without being asked. Instead:
@@ -164,12 +176,13 @@ The Browser pane is the web view next to the conversation. These points come fro
 
 ## Tests
 
-From this skill's folder: `npm install`, then `npm test` (orientation, camera mapping, click and double-click, ground grid, inline SVG; on the real three.js 0.160.0 cameras), then `npm run mutate` (breaks the code in 29 known ways; every break must make a test fail). `npm test` also covers the design system (token and theme blocks, gray-only colors, the clean viewport) the gumball (axis mapping, snap, Esc, undo, the JSON contract), typed values (the unit parser), the view cube and the walk. In the browser, run `tests/browser-check.js` in the built demo page. It also checks the theme switch, the cursors, the grid at a low angle, the help panel, a gumball drag, typed values, the view cube and the walk. The mod has its own tests: `claude plugin test mods/am-bim-viewer`.
+From this skill's folder: `npm install`, then `npm test` (orientation, camera mapping, click and double-click, ground grid, inline SVG; on the real three.js 0.160.0 cameras), then `npm run mutate` (breaks the code in 36 known ways; every break must make a test fail). `npm test` also covers the design system (token and theme blocks, gray-only colors, the clean viewport) the gumball (axis mapping, snap, Esc, undo, the JSON contract), typed values (the unit parser), the view cube and the walk. In the browser, run `tests/browser-check.js` in the built demo page. It also checks the theme switch, the cursors, the grid at a low angle, the help panel, a gumball drag, typed values, the view cube and the walk. The mod has its own tests: `claude plugin test mods/am-bim-viewer`.
 
 ## Recipes
 
 - [Match the live model to an existing axon drawing](recipes/drawing-to-live-model.md) (issue #272): fit a locked parallel camera from 4 landmark pairs with `scripts/axon_fit.py`, prove it with an overlay, then match the graphics.
 - [Public embed page for a whiteboard](recipes/public-embed.md) (issue #288): URL settings (`option`, `bar`, `view`, `display`, `spin`) and exact-file link checks with `scripts/embed_settings.py`, plus the three.js pitfalls.
+- [Simulated presentation page](recipes/simulated-presentation.md) (issues #324, #325): the working method for a page with people, traffic, a walk-through or a tour. It has the config-first plan, the verification ladder, the known traps and the rigged-figure pattern.
 
 ## Local project page (issue #187 Phase 1)
 
