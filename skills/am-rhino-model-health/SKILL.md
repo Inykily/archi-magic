@@ -1,6 +1,6 @@
 ---
 name: am-rhino-model-health
-description: Read-only health check of the open Rhino 8 document through McNeel's rhino-mcp tools, as a short ranked report. It checks units and tolerance, counts objects by type and by layer, and finds invalid geometry, very small stray objects, open polysurfaces, objects on the Default layer, empty layers, unused block definitions and hidden or locked objects. Also checks massing solids after an edit (closed solids, overhang and sliver faces, volume change against the base option, next option name) and texture paths after a repath (paths outside the folder, missing files, embedded images). Use when the user asks "check my Rhino model", "Rhino model health", "check the massing option", "check Rhino texture paths", "is my Rhino file clean", "Rhino tolerance check", "bad objects in Rhino", "unused blocks in Rhino". NOT for Revit models (use am-model-health), NOT for fixing or deleting anything (use am-rhino-layer-cleanup for layers), NOT for areas (use am-rhino-area-report), and NOT for connecting Claude to Rhino (use am-rhino-setup).
+description: Read-only health check of the open Rhino 8 document through McNeel's rhino-mcp tools, as a short ranked report. It checks units and tolerance, counts objects by type and by layer, and finds invalid geometry, very small stray objects, open polysurfaces, objects on the Default layer, empty layers, unused block definitions and hidden or locked objects. Before a mesh-only export it finds breps without render meshes and ground surfaces that face down. Also checks massing solids after an edit (closed solids, overhang and sliver faces, volume change against the base option, next option name) and texture paths after a repath (paths outside the folder, missing files, embedded images). Use when the user asks "check my Rhino model", "Rhino model health", "check the massing option", "check Rhino texture paths", "is my Rhino file clean", "Rhino tolerance check", "bad objects in Rhino", "unused blocks in Rhino", "missing render meshes", "ground faces down". NOT for Revit models (use am-model-health), NOT for fixing or deleting anything (use am-rhino-layer-cleanup for layers), NOT for areas (use am-rhino-area-report), and NOT for connecting Claude to Rhino (use am-rhino-setup).
 ---
 
 # am-rhino-model-health
@@ -30,6 +30,8 @@ The script `scripts/rhino_health.py` does the work. Read the file and pass its f
    - `OPEN_POLYSURFACES`: fine for surfaces; a problem only if a closed solid was meant.
    - `DEFAULT_LAYER_OBJECTS` and `EMPTY_LAYERS`: am-rhino-layer-cleanup can fix these, with a preview.
    - `UNUSED_BLOCKS`: the Purge command removes unused definitions. Ask before suggesting it.
+   - `NO_RENDER_MESH` (issue #317): polysurfaces and extrusions on visible layers with no render mesh. Name each layer in `by_layer` and give its count. Rhino makes a render mesh only when a shaded view draws the object. An exporter without Rhino (rhino3dm) cannot make one, so the export drops the object. Fix: show the objects in a shaded view, then save (not Save Small). Run this check before every mesh-only export.
+   - `GROUND_FACES_DOWN` (issue #317): open surfaces on visible layers whose flat faces all point down. Name each layer in `by_layer` and give its count. A web viewer shows them as pits, and Rhino does not show it. Tell the user to check the direction with `Dir` and to use `Flip`. Run the check again after the fix. A canopy soffit can point down on purpose, so ask before you call it an error.
 5. Close with: this check changed nothing, and anything it read went to the AI provider.
 
 ## Check a massing option (issue #290)
@@ -73,6 +75,7 @@ Use `scripts/rhino_option_export.py` to list design options in a large working `
 - **Near-black layer color remap**: maps near-black layer colors (`0,0,0`) to light grey (`200,200,200`) so geometry reads cleanly in the browser (`remap_near_black_color`).
 - **Cloud-only `.3dm` files**: read cloud-only (Files On-Demand) `.3dm` files one at a time, never in parallel, and retry once if `File3dm.Read` returns `None` (`read_3dm_sequential`).
 - **Run**: `python skills/am-rhino-model-health/scripts/rhino_option_export.py <snapshot.json> [--option "<root>"] [--re-root "<short>"]`
+- **Stop on missing render meshes (issue #317)**: with `--option`, the script stops with exit code 3 and a `STOP:` message when an object has no render mesh. It then writes no `--out` file. Fix the model first. Use `--allow-missing-mesh` only when the user accepts an export without those objects.
 
 ## House rules (all am-* skills)
 
