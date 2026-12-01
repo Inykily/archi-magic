@@ -113,6 +113,25 @@ class StaleBytes(unittest.TestCase):
         h = self.hits(b"abab" * 5, ["ab"], 3)
         self.assertEqual(h["ab"]["ascii"], 10)
 
+    def test_non_ascii_folder_names_hit_in_both_encodings(self):
+        # Many CJK characters have a UTF-16 high byte in A-Z; bytes.lower() changes it.
+        names = [u"\u4e2d\u6587\u7eb9\u7406", u"Textur\u00e9s-Alt", u"Pl\u00c4ne"]
+        for name in names:
+            data = (b"x" + ("D:\\" + name + "\\a.png").encode("utf-8") + b"\x00"
+                    + ("D:\\" + name + "\\b.png").encode("utf-16-le"))
+            for chunk in (3, 7, 1 << 20):
+                h = self.hits(data, [name], chunk)
+                self.assertEqual(h[name], {"ascii": 1, "utf16": 1}, (name, chunk))
+
+    def test_default_text_is_not_searched_twice(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.3dm")
+            with open(p, "wb") as fh:
+                fh.write(b"UnpackedFiles")
+            out, _ = t.check_saved(p, "", ["unpackedfiles"], 50, lambda path: ([], 0))
+        self.assertEqual(list(out["stale_text_hits"]), ["UnpackedFiles"])
+        self.assertEqual(len(out["problems"]), 1)
+
     def test_clean_file_has_no_problems(self):
         h = self.hits(b"\x00" * 100 + b"textures\\model-a\\wood.jpg", ["UnpackedFiles"], 16)
         self.assertEqual(t.stale_problems(h), [])

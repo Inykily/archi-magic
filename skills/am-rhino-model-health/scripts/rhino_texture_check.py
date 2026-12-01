@@ -89,19 +89,22 @@ def summarize_textures(entries, folder, exists, embedded_count, max_items=50):
 
 
 def _needles(texts):
-    """(text, kind, lowercase bytes) for each text, in ASCII/UTF-8 and in UTF-16LE."""
+    """(text, kind, needle bytes) for each text, in UTF-8 and in UTF-16LE.
+    The needle gets the same byte-level lower() as the file bytes in count_text_hits.
+    Text-level lower() before the encode would miss non-ASCII names: bytes.lower() also
+    changes UTF-16 high bytes in the A-Z range (for example many CJK characters)."""
     out = []
     for text in texts:
         if not text:
             continue
-        low = text.lower()
-        out.append((text, "ascii", low.encode("utf-8")))
-        out.append((text, "utf16", low.encode("utf-16-le")))
+        out.append((text, "ascii", text.encode("utf-8").lower()))
+        out.append((text, "utf16", text.encode("utf-16-le").lower()))
     return out
 
 
 def count_text_hits(stream, texts, chunk=CHUNK):
-    """Count case-insensitive hits of each text in a binary stream, in ASCII and UTF-16LE.
+    """Count hits of each text in a binary stream, in UTF-8 and UTF-16LE. ASCII letters match
+    in any case; other letters must match the case given.
     It reads in chunks, so a large .3dm does not need to fit in memory.
     Returns {text: {"ascii": n, "utf16": n}}."""
     needles = _needles(texts)
@@ -202,7 +205,10 @@ def check_saved(path, folder, stale_text, max_items, reader=read_saved):
         return {"status": "error", "ok": False,
                 "error": "File3dm.Read returned None. Make the file local (not cloud-only) and try once more."}, []
     out = summarize_textures(entries, folder, os.path.exists, embedded, max_items)
-    texts = STALE_DEFAULT + [t for t in stale_text if t and t not in STALE_DEFAULT]
+    texts = list(STALE_DEFAULT)
+    for t in stale_text:
+        if t and t.lower() not in [x.lower() for x in texts]:
+            texts.append(t)
     with open(path, "rb") as fh:
         hits = count_text_hits(fh, texts)
     out["stale_text_hits"] = hits
