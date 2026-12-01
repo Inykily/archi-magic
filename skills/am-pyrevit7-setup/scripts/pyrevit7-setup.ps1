@@ -7,7 +7,12 @@
   Safe to re-run. Steps (default: all, in this order):
     -Install      Download the latest per-user pyRevit installer from GitHub,
                   check its signature + SHA256, run it with /SILENT.
-                  Skipped if pyRevit 7+ is already installed (use -Force to reinstall).
+                  Compares the installed per-user version with the latest release:
+                  installs when the installed one is missing or older, skips when it is
+                  the same or newer (use -Force to reinstall). If GitHub cannot be reached
+                  and pyRevit 7 is already installed, it warns and continues.
+                  After an update, -Repoint must run too (the installer's own attach
+                  removes the per-user fix); the default run does that.
     -Repoint      Write per-user Revit manifests (%APPDATA%\Autodesk\Revit\Addins\<year>)
                   that load pyRevit 7, overriding an admin-owned machine-wide 6.x install.
                   The per-user manifest is pyRevit7.addin: another file name than the
@@ -19,7 +24,9 @@
     -EnableAgent  Turn on the agent host, set the agent policy to 'ask' (or the
                   -Policy value), and register 'pyrevit mcp' with Claude Code.
     -Verify       Print the final state. Read-only. A policy other than 'ask' or
-                  'readonly' is a problem (exit 6).
+                  'readonly' is a problem (exit 6). Also checks for a pyRevit update:
+                  "pyRevit X installed, Y available" is a notice, not a problem (the
+                  exit code does not change), and so is "GitHub could not be reached".
 
   -Policy ask|readonly  Policy that -EnableAgent sets. Default 'ask': every model
                   change needs Keep/Discard in Revit. 'readonly' blocks all changes.
@@ -52,8 +59,9 @@
   8 undo finished with problems (some items skipped or failed).
 
   Test parameters (-UserAddinsRoot, -MachineAddinsRoot, -RevitInstallRoot, -Py7Root,
-  -Py7Exe, -ClaudeCli, -BackupRoot) point the script at other folders and programs.
-  Defaults are the real ones.
+  -Py7Exe, -ClaudeCli, -BackupRoot, -ReleaseJson) point the script at other folders and programs.
+  -ReleaseJson is a file with the GitHub 'releases/latest' answer; it replaces the network call
+  ('offline' makes the call fail, as with no network). Defaults are the real ones.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\pyrevit7-setup.ps1
@@ -78,7 +86,8 @@ param(
     [string]$Py7Root = (Join-Path $env:APPDATA 'pyRevit-Master'),
     [string]$Py7Exe = '',
     [string]$ClaudeCli = '',
-    [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'archi-magic\backups\pyrevit7-setup')
+    [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'archi-magic\backups\pyrevit7-setup'),
+    [string]$ReleaseJson = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,6 +148,9 @@ function AmLog($level, $msg, $code) {
 function Info($msg) { Write-Host "[pyrevit7] $msg"; AmLog 'info' $msg $null }
 function Say($msg)  { Write-Host "[pyrevit7] $msg" }
 function Warn($msg) { Write-Host "[pyrevit7] WARNING: $msg" -ForegroundColor Yellow; $script:Problems.Add($msg); AmLog 'warn' $msg $null }
+# A visible warning that is not a setup problem (it does not change the exit code): an available
+# update, or no answer from GitHub while pyRevit 7 already works.
+function Notice($msg) { Write-Host "[pyrevit7] WARNING: $msg" -ForegroundColor Yellow; AmLog 'warn' $msg $null }
 function Fail($code, $msg) {
     Complete-RepointJournal
     Write-Host "[pyrevit7] FAILED: $msg" -ForegroundColor Red
@@ -408,6 +420,41 @@ function Get-NetFailureText($err) {
     return "$why Details: $($err.Exception.Message)"
 }
 
+# The latest pyRevit release, read once per run (GitHub allows 60 calls per hour per address).
+# Returns @{ Release; Error }: Release is the 'releases/latest' answer, or $null with Error set.
+$script:LatestRelease = $null
+function Get-LatestRelease {
+    if ($script:LatestRelease) { return $script:LatestRelease }
+    $res = @{ Release = $null; Error = $null }
+    try {
+        if ($ReleaseJson -eq 'offline') { throw 'Test mode: no network (-ReleaseJson offline).' }
+        if ($ReleaseJson) { $res.Release = [IO.File]::ReadAllText($ReleaseJson) | ConvertFrom-Json }
+        else { $res.Release = Invoke-RestMethod 'https://api.github.com/repos/pyrevitlabs/pyRevit/releases/latest' -Headers @{ 'User-Agent' = 'pyrevit7-setup' } }
+    } catch {
+        $res.Error = "Could not read the latest pyRevit release from GitHub. " + (Get-NetFailureText $_)
+    }
+    $script:LatestRelease = $res
+    return $res
+}
+
+# The per-user installer asset of a release (pyRevit_<version>_signed.exe; not _admin_, not _CLI_).
+function Get-ReleaseInstaller($rel) {
+    return @($rel.assets | Where-Object { $_.name -match '^pyRevit_[\d\.]+_signed\.exe$' })
+}
+
+# Version of a release as major.minor.build: the same three parts that Get-Py7Version returns.
+# A 4-part version ('7.1.0.26319') must never be compared with a 3-part one ('7.1.0'): [version]
+# says 7.1.0 < 7.1.0.26319, and that would reinstall on every run. Read from the installer name,
+# else from the tag (for example 'v7.1.0.26319+1907'). $null when neither has a version.
+function Get-ReleaseVersion($rel) {
+    if (-not $rel) { return $null }
+    foreach ($s in @(@(Get-ReleaseInstaller $rel | ForEach-Object { $_.name }) + @([string]$rel.tag_name))) {
+        $m = [regex]::Match([string]$s, '(\d+)\.(\d+)\.(\d+)')
+        if ($m.Success) { return [version]("{0}.{1}.{2}" -f $m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value) }
+    }
+    return $null
+}
+
 # Any error that no step handles: stop with exit 1 and show the log, not a raw stack trace.
 trap {
     try { Complete-RepointJournal } catch { }
@@ -570,17 +617,33 @@ if ($Install) {
     $script:AmStep = 'install'; AmLog 'info' 'Install step started.' $null
     Say '== Install =='
     $ver = Get-Py7Version
-    if ($ver -and $ver.Major -ge 7 -and -not $Force) {
-        Say "pyRevit $ver is already installed per-user at $Py7Root. Skipping install (use -Force to reinstall)."
-    } else {
+    $has7 = [bool]($ver -and $ver.Major -ge 7)
+    # Read the latest release first (read-only), then decide. Revit is checked only when an install
+    # will really run, so an up-to-date pyRevit never stops the run with exit 2.
+    $latest = Get-LatestRelease
+    $rel = $latest.Release
+    $latestVer = Get-ReleaseVersion $rel
+    $doInstall = $true
+    if (-not $rel -or -not $latestVer) {
+        $why = if ($latest.Error) { $latest.Error } else { "The latest release '$($rel.tag_name)' has no version number that this script can read." }
+        if ($has7 -and -not $Force) {
+            Notice "pyRevit $ver is installed, but the update check failed, so the script did not install. $why"
+            $doInstall = $false
+        } elseif (-not $rel) {
+            Fail 3 $why
+        }
+    } elseif ($has7 -and $ver -ge $latestVer -and -not $Force) {
+        Say "pyRevit $ver is installed per-user at $Py7Root. Latest release: $latestVer. Up to date, skipping install (use -Force to reinstall)."
+        $doInstall = $false
+    } elseif ($has7 -and $ver -lt $latestVer) {
+        Say "pyRevit $ver installed, $latestVer available. Updating."
+    } elseif ($has7) {
+        Say "pyRevit $ver installed, latest release $latestVer. -Force: reinstalling."
+    }
+    if ($doInstall) {
         if (Test-RevitRunning) { Fail 2 'Revit is running. Save your work, close Revit, and run this again.' }
 
-        try {
-            $rel = Invoke-RestMethod 'https://api.github.com/repos/pyrevitlabs/pyRevit/releases/latest' -Headers @{ 'User-Agent' = 'pyrevit7-setup' }
-        } catch {
-            Fail 3 ("Could not read the latest pyRevit release from GitHub. " + (Get-NetFailureText $_))
-        }
-        $asset = @($rel.assets | Where-Object { $_.name -match '^pyRevit_[\d\.]+_signed\.exe$' })
+        $asset = @(Get-ReleaseInstaller $rel)
         if ($asset.Count -ne 1) { Fail 3 "Expected exactly one per-user installer in release $($rel.tag_name), found $($asset.Count)." }
         $asset = $asset[0]
         Say "Latest release: $($rel.tag_name) -> $($asset.name) ($([math]::Round($asset.size/1MB,1)) MB)"
@@ -625,6 +688,7 @@ if ($Install) {
         $ver = Get-Py7Version
         if (-not $ver -or $ver.Major -lt 7) { Fail 3 "After install, $Py7 does not report version 7+." }
         Say "Installed pyRevit $ver"
+        if ($latestVer -and $ver -lt $latestVer) { Warn "The installer finished, but $Py7 reports $ver, not the latest $latestVer." }
     }
     AmLog 'info' 'Install step finished.' $null
     if (-not $Repoint) { Complete-RepointJournal }
@@ -775,7 +839,20 @@ if ($Verify) {
     $script:AmStep = 'verify'; AmLog 'info' 'Verify step started.' $null
     Say '== Verify =='
     $ver = Get-Py7Version
-    if ($ver -and $ver.Major -ge 7) { Say "pyRevit (per-user): $ver" } else { Warn "pyRevit 7 not installed at $Py7" }
+    if ($ver -and $ver.Major -ge 7) {
+        Say "pyRevit (per-user): $ver"
+        # Update check. A notice, not a problem: the setup works, and an update needs Revit closed.
+        $latest = Get-LatestRelease
+        $latestVer = Get-ReleaseVersion $latest.Release
+        if (-not $latestVer) {
+            $why = if ($latest.Error) { $latest.Error } else { "The latest release '$($latest.Release.tag_name)' has no version number that this script can read." }
+            Notice "Update check skipped. $why"
+        } elseif ($ver -lt $latestVer) {
+            Notice "pyRevit $ver installed, $latestVer available. To update: close Revit, then run this script with -Install -Repoint -Verify."
+        } else {
+            Say "pyRevit update check: $ver installed, latest release $latestVer. Up to date."
+        }
+    } else { Warn "pyRevit 7 not installed at $Py7" }
 
     $userManifests = @(Get-ChildItem (Join-Path $UserAddins '*\pyRevit*.addin') -ErrorAction SilentlyContinue)
     $machineFiles  = @(Get-ChildItem (Join-Path $MachineAddins '*\pyRevit*.addin') -ErrorAction SilentlyContinue)

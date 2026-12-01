@@ -5,6 +5,7 @@
 # AM_STUB_USER_ADDINS + AM_STUB_PY7_LOADER make 'pyrevit attach master default <year>' write
 # that year's per-user manifest pointing at the loader (issue #88). Without them, attach
 # exits 0 and writes nothing, so a setup run that reaches attach for another reason stays green.
+# AM_STUB_PY7_VERSION (for example 7.1.0.26319) changes what 'pyrevit --version' reports; default 7.0.0.26278.
 # AM_STUB_PY7_STDERR=1 makes every pyrevit call also write one log line to STDERR (exit code unchanged),
 # like a real pyrevit.exe that logs a warning. The line holds no word the setup script parses.
 # The .cmd wrapper passes the raw argument line in AM_STUB_ARGS, because powershell.exe -File
@@ -21,7 +22,7 @@ $line = $argv -join ' '
 if ($Kind -eq 'py7') {
     if ($env:AM_STUB_PY7_STDERR -eq '1') { [Console]::Error.WriteLine('[stub log] pyrevit wrote a warning line') }
     switch -regex ($line) {
-        '^--version$' { 'pyRevit CLI v7.0.0.26278'; exit 0 }
+        '^--version$' { if ($env:AM_STUB_PY7_VERSION) { "pyRevit CLI v$env:AM_STUB_PY7_VERSION" } else { 'pyRevit CLI v7.0.0.26278' }; exit 0 }
         '^configs agent$' { if ($state.enabled) { 'Agent host is Enabled' } else { 'Agent host is Disabled' }; exit 0 }
         '^configs agent enable$' { $state.enabled = $true; Save; exit 0 }
         '^configs agent disable$' { $state.enabled = $false; Save; exit 0 }

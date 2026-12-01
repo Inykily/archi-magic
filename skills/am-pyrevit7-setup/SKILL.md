@@ -41,6 +41,7 @@ This was seen on one Revit 2026.4 computer. It is not tested on Revit 2024 or 20
    Then use AskUserQuestion: "Do you want to continue with the setup?" Give two options: "Continue with setup" and "Stop, I will ask my BIM manager first". Do not mark an option as recommended; this is the user's decision. Run nothing until the user picks "Continue with setup". If the user picks "Stop", end the skill.
 1. Run everything (install, repoint, enable agent, verify). It takes about 2 minutes:
    `powershell -NoProfile -ExecutionPolicy Bypass -File "<this skill dir>\scripts\pyrevit7-setup.ps1"`
+   - The Install step checks for updates. It installs when the installed pyRevit is older than the latest GitHub release, and skips when it is the same or newer. An update needs Revit closed (exit 2 if Revit runs). If GitHub cannot be reached and pyRevit 7 is installed, it prints a WARNING and continues.
    - For a quick re-fix after a pyRevit update, use `-Repoint -Verify` instead.
 2. When it prints `Done`, ask the user to open Revit and **open a model**. The connection check can't finish from the Home screen. An Autodesk sample such as *Snowdon Towers Sample Architectural* is fine. If Revit was already open, ask them to restart it. Tell them about the "Duplicated AddInId" dialog first (see "How Repoint names the manifest").
 3. Run it again with `-Verify`. Success looks like `agent: Revit 2026 (build ...) pid ...: responding`.
@@ -57,7 +58,7 @@ This was seen on one Revit 2026.4 computer. It is not tested on Revit 2024 or 20
      ```
      An org admin can set the same `autoUpdate` on a managed `extraKnownMarketplaces` entry to force it.
      Or use the menu: `/plugin` > Marketplaces > archi-magic > Enable auto-update. Do not edit files under `~/.claude/plugins/` by hand. To write `settings.json` from PowerShell, keep a copy first, then use `[IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding $false))`. `Set-Content -Encoding utf8` and `Out-File` add a byte-order mark in Windows PowerShell 5.1.
-   - Re-run this skill after any pyRevit update.
+   - Re-run this skill after any pyRevit update. `-Verify` and `am-doctor` (PY7_UPDATE) say `pyRevit X installed, Y available` when a newer release exists. To update: close Revit, then run `-Install -Repoint -Verify`.
    - A Revit year installed after setup (for example a new Revit year) needs another `-Repoint` run: Repoint attaches years that have no manifest yet, and leaves attached years unchanged.
    - If IT installed an older pyRevit for all users, the setup fixes Revit when you open it yourself, and the archi-magic skills use pyRevit 7. A `pyrevit run` batch or CI script still loads the old pyRevit, because it reads the machine-wide manifest. To fix that, IT must uninstall the old pyRevit (admin rights). `am-doctor` reports this as HEADLESS_OLD_PYREVIT. Offer the IT request template in `IT-REQUEST.md` (this skill's folder).
 
