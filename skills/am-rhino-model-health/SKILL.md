@@ -53,9 +53,12 @@ The full recipe is `references/massing-iteration.md` in am-rhino-setup.
 
 Run `scripts/rhino_texture_check.py` with `run_python`. It only reads.
 
-- After a repath and save, check the SAVED file: `INPUTS = {"path": "<full path of the new .3dm>", "folder": "<new texture folder>"}`. It reads the file from disk, so it shows what Rhino finds on the next open.
-- Without `path`, it checks the materials of the open document.
-- Report `texture_count`, `outside_folder`, `missing`, `name_clashes` and `embedded_files`. `ok` is true only when there are no paths outside the folder, no missing files and no embedded files. `embedded_files` is null when this Rhino cannot count them. Say so.
+- After a repath and save, check the SAVED file: `INPUTS = {"path": "<full path of the new .3dm>", "folder": "<new texture folder>", "stale_text": ["<old folder name>"]}`. It reads the file from disk, so it shows what Rhino finds on the next open.
+- It also searches the bytes of the saved file for `UnpackedFiles` and for each `stale_text`, in ASCII and UTF-16 (`stale_text_hits`). `GetTextures()` shows only the legacy texture table. The render-material data can still hold the old paths, and another computer then shows black or missing textures. Give the old folder NAME, not a full path. Every hit is a problem.
+- For models that are used together in a worksession, check all saved files in one run: `INPUTS = {"paths": ["<model 1 .3dm>", "<model 2 .3dm>"]}`. `shared_names` lists the image names that more than one model uses. A worksession can merge textures by file name, so each model can show another model's image.
+- Without `path` or `paths`, it checks the materials of the open document (no byte search).
+- Report `texture_count`, `outside_folder`, `missing`, `name_clashes`, `embedded_files`, `stale_text_hits` and, for `paths`, `shared_names`. `ok` is true only when there are no paths outside the folder, no missing files, no embedded files, no stale text hits and no shared names. `embedded_files` is null when this Rhino cannot count them. Say so.
+- A passing script is not the full check. The recipe also attaches all models in a new Rhino. Not verified live: the byte search and the `paths` mode.
 
 The full recipe is `references/texture-repath.md` in am-rhino-setup.
 
