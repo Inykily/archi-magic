@@ -45,10 +45,12 @@ borrowed = DB.FilteredElementCollector(doc) \
 rows = []
 for e in borrowed:
     owner = doc.GetElement(e.OwnerViewId) if e.OwnerViewId != DB.ElementId.InvalidElementId else None
+    etype = doc.GetElement(e.GetTypeId()) if e.GetTypeId() != DB.ElementId.InvalidElementId else None
     rows.append({
         "unique_id": e.UniqueId,
         "owner_view_unique_id": owner.UniqueId if owner else "",
         "category": e.Category.Name if e.Category else "",
+        "type_unique_id": etype.UniqueId if etype else "",
     })
 result = {"document": doc.Title, "count": len(rows), "rows": rows[:50]}
 ```

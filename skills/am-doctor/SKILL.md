@@ -98,7 +98,7 @@ The connection can be fine while Revit or the computer has a problem. Send these
 
 - Revit crashed or froze: the crash check.
 - Revit or the computer is slow: the read-only slow check (`scripts/slow_check.py`, issue #287). It names what started each heavy process. It never ends a process or changes a setting.
-- Synchronize with Central says "Your local file is not compatible with the central model": the rescue recipe (`recipes/local-not-compatible.md`, issue #281). Do not copy anything into central before its compare step.
+- Synchronize with Central or Reload Latest says "Your local file is not compatible with the central model": the rescue recipe in am-revit-crash-doctor, [`../am-revit-crash-doctor/recipes/local-not-compatible.md`](../am-revit-crash-doctor/recipes/local-not-compatible.md) (issue #281). Do not copy anything into central before its compare step.
 
 ## When archi-magic does not load
 
