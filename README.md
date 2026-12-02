@@ -236,6 +236,7 @@ A mod changes Claude Code itself (a slash command and a pane). Each mod is a sep
 |---|---|
 | `am-model-viewer` | `/model-view [model.json] [--open]` (old name: `/bim-view`) opens a BIM view pane in the session (a picture with view, rotate, zoom and category buttons) and builds the interactive 3D page for the Browser pane. Mod panes cannot run 3D themselves. |
 | `am-schedule-view` | `/am-schedule-view <file.json>` shows a schedule or an `am-safe-change` preview as a paged table with a filter box and Copy as TSV. The full interactive table opens in the Browser pane. |
+| `am-rhino-buildlings` | A game: Buildlings, an original creature-collector inside Rhino 8. Walk a site plan, commission building-element creatures (steel, timber, masonry, glass, concrete), and beat the rival studio. One Python script; it only draws and never changes your document. `/buildlings` shows how to start it. See [the mod README](mods/am-rhino-buildlings/README.md). |
 
 The pyRevit setup also works without Claude: run `skills/am-pyrevit7-setup/scripts/Setup-pyRevit7.cmd`. See [kit-README.md](skills/am-pyrevit7-setup/kit-README.md).
 
