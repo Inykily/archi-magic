@@ -82,6 +82,8 @@ Revit keeps geometry in decimal feet, whatever the project display units are. A 
 - Never guess an unknown unit (for example `None` or a custom unit). Ask the user.
 - After the write, compare one bounding box with the source, in both directions. A ratio of 304.8, 12 or 0.3048 shows a unit error. So does the inverse ratio: 1/304.8 (0.00328), 1/12 (0.0833) or 1/0.3048 (3.28).
 
+am-revit2rhino and am-rhino2revit follow these rules.
+
 ## Viewport pictures (#289, #306)
 
 - A large `get_viewport_image` result goes over the tool-result limit (seen: 900 x 560 gave about 63,000 characters). The harness then saves it to a file. Keep inline captures small (for example 600 x 400 or less).
