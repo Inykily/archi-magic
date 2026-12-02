@@ -80,7 +80,7 @@ Revit keeps geometry in decimal feet, whatever the project display units are. A 
 - Scale once, at the write. Do not scale again on the other side.
 - Label the units of the target file. Report the unit and the size of one known object.
 - Never guess an unknown unit (for example `None` or a custom unit). Ask the user.
-- After the write, compare one bounding box with the source. A ratio of 304.8, 12 or 0.3048 shows a unit error.
+- After the write, compare one bounding box with the source, in both directions. A ratio of 304.8, 12 or 0.3048 shows a unit error. So does the inverse ratio: 1/304.8 (0.00328), 1/12 (0.0833) or 1/0.3048 (3.28).
 
 am-revit2rhino and am-rhino2revit follow these rules.
 
