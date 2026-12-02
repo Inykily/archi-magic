@@ -4,7 +4,7 @@ description: Show how to start Buildlings, the creature-collector mini-game for 
 
 Tell the user how to start the Buildlings game in Rhino 8. Use short, plain sentences.
 
-1. The game file is `${CLAUDE_PLUGIN_ROOT}/rhino/buildlings.py`. Give the user the full path.
+1. The game file is `${CLAUDE_PLUGIN_ROOT}/game/buildlings.py`. Give the user the full path.
 2. In Rhino 8, type `ScriptEditor`, open that file and press Run. Or type `_-RunPythonScript` and give the full path in quotes.
 3. Play with the options on the Rhino command line. Press Esc or pick Quit to leave.
 4. The game only draws on screen. It does not add, change or save anything in the document.

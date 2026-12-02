@@ -99,6 +99,7 @@ Optional add-ons, installed only when the user needs them:
 |---|---|---|
 | 3D viewer mod | `/plugin install am-model-viewer@archi-magic` | Claude Code 2.1.299 or later (the desktop app's bundled version). Node.js, to build the viewer page with the `am-model-viewer` skill script (see "Node.js without admin rights") |
 | Schedule viewer mod | `/plugin install am-schedule-view@archi-magic` | Claude Code 2.1.299 or later |
+| Rhino game mod (Buildlings) | `/plugin install am-rhino-buildlings@archi-magic` | Rhino 8 |
 | Rhino MCP (McNeel, official) | Run `am-rhino-setup` first; it tells you when to run `/plugin install rhino-mcp@archi-magic` | Rhino 8, Node.js |
 
 **The 3D viewer mod has a new name.** It was `am-bim-viewer`. It is now `am-model-viewer`. If you installed the old mod, run `/plugin install am-model-viewer@archi-magic` one time. If `/plugin` still lists `am-bim-viewer` after that, remove it there. The `/bim-view` command still works as a second name for `/model-view`. `am-doctor` shows `MOD_RENAMED` while the old mod is installed.
@@ -236,7 +237,7 @@ A mod changes Claude Code itself (a slash command and a pane). Each mod is a sep
 |---|---|
 | `am-model-viewer` | `/model-view [model.json] [--open]` (old name: `/bim-view`) opens a BIM view pane in the session (a picture with view, rotate, zoom and category buttons) and builds the interactive 3D page for the Browser pane. Mod panes cannot run 3D themselves. |
 | `am-schedule-view` | `/am-schedule-view <file.json>` shows a schedule or an `am-safe-change` preview as a paged table with a filter box and Copy as TSV. The full interactive table opens in the Browser pane. |
-| `am-rhino-buildlings` | A game: Buildlings, an original creature-collector inside Rhino 8. Walk a site plan, commission building-element creatures (steel, timber, masonry, glass, concrete), and beat the rival studio. One Python script; it only draws and never changes your document. `/am-rhino-buildlings` shows how to start it. See [the mod README](mods/am-rhino-buildlings/README.md). |
+| `am-rhino-buildlings` | A game, not a work tool. Buildlings is a small turn-based creature collector in Rhino 8: walk a site plan, commission building-element creatures (steel, timber, masonry, glass, concrete) and beat the rival studio. One Python 3 script, drawn through display events, with no change to your file. `/am-rhino-buildlings` tells you how to start it. |
 
 The pyRevit setup also works without Claude: run `skills/am-pyrevit7-setup/scripts/Setup-pyRevit7.cmd`. See [kit-README.md](skills/am-pyrevit7-setup/kit-README.md).
 

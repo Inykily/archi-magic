@@ -1,4 +1,4 @@
-"""Tests for Part 1 (CORE) of rhino/buildlings.py. They run without Rhino."""
+"""Tests for Part 1 (CORE) of game/buildlings.py. They run without Rhino."""
 import importlib.util
 import os
 
@@ -6,7 +6,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = importlib.util.spec_from_file_location(
-    "buildlings", os.path.join(HERE, "..", "rhino", "buildlings.py"))
+    "buildlings", os.path.join(HERE, "..", "game", "buildlings.py"))
 B = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(B)
 
@@ -128,5 +128,5 @@ def test_core_has_no_rhino_import_at_module_level():
 
 
 def test_file_is_ascii():
-    with open(os.path.join(HERE, "..", "rhino", "buildlings.py"), "rb") as f:
+    with open(os.path.join(HERE, "..", "game", "buildlings.py"), "rb") as f:
         f.read().decode("ascii")
