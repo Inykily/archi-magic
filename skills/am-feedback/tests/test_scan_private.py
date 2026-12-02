@@ -613,3 +613,58 @@ def test_powershell_twin_agrees_on_the_line_limit(tmp_path, monkeypatch):
         assert code_py == code_ps, (draft, out_ps)
         assert out_py == out_ps, draft
     assert scan(over)[0] == 2 and scan(at_limit)[0] == 0 and scan(emoji)[0] == 0
+
+
+# ---- Fix 4: second-layer credential shapes --------------------------------------------------------
+
+from fake_creds import SECOND_LAYER, YAML_BLOCK, CONTINUATION, PW  # noqa: E402
+
+
+@pytest.mark.parametrize("name", sorted(SECOND_LAYER))
+def test_a_second_layer_credential_shape_is_a_named_hit(tmp_path, name):
+    shape = SECOND_LAYER[name]
+    draft = write(tmp_path / "d.md", "Context line\n" + shape["text"] + "\nEnd\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {2: [shape["rule"]]}, out
+    assert shape["part"] not in out
+
+
+def test_a_yaml_block_value_and_a_continuation_are_hits_on_their_key_line(tmp_path):
+    for name, text in (("yaml", YAML_BLOCK), ("continuation", CONTINUATION)):
+        draft = write(tmp_path / (name + ".md"), "Context\n" + text + "\n")
+        code, out = scan(draft)
+        assert code == 1, out
+        assert hit_names(out, draft) == {2: ["cred-key-value"]}, out
+        assert PW not in out
+
+
+def test_ordinary_commands_and_words_near_the_new_rules_stay_clean(tmp_path):
+    lines = ["Basic configuration steps and basic usage notes", "mysql -u root -p db", "mysql --protocol=tcp -h localhost",
+             "cp -pr a b", "curl -s -H 'Accept: application/json' --url-ish thing", "the cookie banner shows Cookie: none",
+             "curl --user-agent test host", "Set the Basic tier plan"]
+    draft = write(tmp_path / "d.md", "\n".join(lines) + "\n")
+    code, out = scan(draft)
+    assert code == 0, out
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_second_layer_shapes(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    text = "\n".join(SECOND_LAYER[n]["text"] for n in sorted(SECOND_LAYER)) + "\n" + YAML_BLOCK + CONTINUATION + "\n"
+    hits = write(tmp_path / "hits.md", text)
+    code_py, out_py = scan(hits)
+    code_ps, out_ps = run_ps(hits)
+    assert code_py == code_ps == 1, out_ps
+    assert out_py == out_ps
+    ok = write(tmp_path / "ok.md", "mysql -u root -p db\nBasic configuration steps\nCookie: none\n")
+    code_ps, out_ps = run_ps(ok)
+    assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps
+
+
+@pytest.mark.parametrize("dashes", [3, 4, 5, 12, 40])
+@pytest.mark.parametrize("before", ["", "x", "a b ", "-", "--"])
+def test_the_private_key_rule_still_flags_every_run_of_dashes(tmp_path, dashes, before):
+    draft = write(tmp_path / "d.md", "k " + before + "-" * dashes + "BEGIN " + "RSA " + "PRIVATE KEY" + "\n")
+    code, out = scan(draft)
+    assert (code, hit_names(out, draft)) == (1, {1: ["cred-private-key-block"]})

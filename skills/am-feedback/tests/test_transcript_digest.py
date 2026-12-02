@@ -318,3 +318,81 @@ def test_redact_is_linear_on_the_two_worst_shapes():
         start = time.perf_counter()
         td.redact(text)
         assert time.perf_counter() - start < 0.3, text[:6]
+
+
+# ---- Fix 4: second-layer credential shapes --------------------------------------------------------
+
+from fake_creds import SECOND_LAYER, YAML_BLOCK, CONTINUATION, PW  # noqa: E402
+
+
+def _tool_texts(tmp_path, commands):
+    events = _events_for(tmp_path, [tool_use("Bash", {"command": c}, tid="c%d" % i) for i, c in enumerate(commands)])
+    return [e["text"] for e in events if e["kind"] == "tool"][1:]
+
+
+@pytest.mark.parametrize("name", sorted(SECOND_LAYER))
+def test_digest_redacts_a_second_layer_shape_and_keeps_the_rest(tmp_path, name):
+    shape = SECOND_LAYER[name]
+    assert _tool_texts(tmp_path, [shape["text"]]) == [shape["digest"]]
+
+
+def test_digest_redacts_a_yaml_block_value_and_a_continuation_tail(tmp_path):
+    got = _tool_texts(tmp_path, ["cat > c.yml <<EOF\n" + YAML_BLOCK + "name: x\nEOF", "run " + CONTINUATION])
+    assert got == ["cat > c.yml <<EOF password: [REDACTED] name: x EOF", "run token=[REDACTED] && run"]
+    assert PW[5:] not in "".join(got)
+
+
+def test_a_numeric_value_under_a_tokens_or_max_key_is_not_a_secret(tmp_path):
+    cmds = ["run --max_tokens=100", 'echo {"max_tokens": 4096}', "num_tokens: 2048", "export max_password_length=64"]
+    assert _tool_texts(tmp_path, cmds) == cmds
+    assert _tool_texts(tmp_path, ["export token=123456", "max_tokens=abc" + PW]) == [
+        "export token=[REDACTED]", "max_tokens=[REDACTED]"]
+
+
+def test_ten_ordinary_commands_are_unchanged(tmp_path):
+    cmds = ["git status --short", "mysql -u root -p db", "mysql --protocol=tcp -h localhost", "cp -pr a b",
+            "curl -s -H 'Accept: application/json' https://api.example/v1", "curl --user-agent test host",
+            "git commit -m 'fix basic usage docs'", "echo Basic configuration steps", "echo Cookie: none",
+            "python -m pytest -k basic_auth_ok --maxfail=1"]
+    assert len(cmds) == 10
+    assert _tool_texts(tmp_path, cmds) == cmds
+
+
+# ---- A cost fix must not shrink what is redacted --------------------------------------------------
+
+def _key_corpus():
+    secret = PW
+    word = "w" * 400
+    cases = []
+    for n in (0, 1, 39, 40, 41, 45, 200):
+        cases.append(("password_" + "x" * n + "=" + secret, secret))
+        cases.append(("my.token." + "p" * n + ": " + secret, secret))
+    cases += [("auth.token." + "seg." * 50 + "leaf=" + secret, secret),
+              ("X_api-key_" + word + '="' + secret + '"', secret),
+              ("pre-" + word + "-secret=" + secret, secret),
+              ("{\"" + "a" * 100 + "_password\": \"" + secret + "\"}", secret),
+              ("api key=" + secret, secret), ("access key: " + secret, secret), ("API_KEY=" + secret, secret)]
+    return cases
+
+
+@pytest.mark.parametrize("text,part", _key_corpus(), ids=lambda v: str(v)[:16] + "..%d" % len(str(v)))
+def test_every_key_shape_that_main_redacted_is_still_redacted(text, part):
+    out = td.redact(text)
+    assert part not in out
+    assert MARK in out
+
+
+def test_redaction_of_the_key_corpus_is_linear_at_the_field_limit():
+    start = time.perf_counter()
+    td.redact("a" * 4000 + "=" + "password_" * 600)
+    td.redact("token" * 1999 + "=x")
+    assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize("dashes", [3, 4, 5, 12])
+@pytest.mark.parametrize("before", ["", "x", "a b ", "-"])
+def test_the_private_key_header_is_redacted_after_any_run_of_dashes(dashes, before):
+    head = before + "-" * dashes + "BEGIN " + "RSA " + "PRIVATE KEY" + "-" * dashes
+    text = "k " + head + "\nMIIEvQ\n" + "-" * dashes + "END " + "RSA " + "PRIVATE KEY" + "-" * dashes
+    out = td.redact(text)
+    assert "MIIEvQ" not in out

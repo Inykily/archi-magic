@@ -92,6 +92,33 @@ def bound(text: Any) -> str:
 
 REDACTED = "[REDACTED]"
 _KEY_WORDS = r"(?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)"
+# A value: quoted, or a run of plain characters that may continue on the next line after a backslash.
+_VALUE = (r"(\"[^\"]*\"|'[^']*'|(?:[^\s\"',;&\\]|\\(?![\r\n]))+"
+          r"(?:\\\r?\n[ \t]*(?:[^\s\"',;&\\]|\\(?![\r\n]))+)*)")
+# A key: a whole run of word characters, dots and hyphens that holds a secret word. The run starts
+# where the previous character is not part of a key, so each run is read once (the cost is linear),
+# and no limit on its length is needed: a long key name is still redacted.
+_KEY_RUN = r"(?<![\w.-])(?=[\w.-]*?" + _KEY_WORDS + r")([\w.-]+)"
+_NUMBER_RX = re.compile(r"[\"']?\d+[\"']?[}\])]*\Z")
+_COUNT_KEY_RX = re.compile(r"tokens\Z|(?:^|[._-])(?:max|min)[_-]", re.IGNORECASE)
+
+
+def _redact_value(m: "re.Match") -> str:
+    """key=value: keep the key and the separator, hide the value.
+
+    A number under a count key (max_tokens=100, num_tokens: 2048, max_password_length=64) is a
+    setting, not a secret. Any other value, including a number under token=, is hidden.
+    """
+    if _NUMBER_RX.match(m.group(3)) and _COUNT_KEY_RX.search(m.group(1)):
+        return m.group(0)
+    return m.group(1) + m.group(2) + REDACTED
+
+
+def _redact_block(m: "re.Match") -> str:
+    """key: | then an indented block (YAML): keep the key, hide the block."""
+    return m.group(1) + m.group(2) + REDACTED + "\n"
+
+
 # Each rule is (pattern, replacement). Rules run in order, before text is cut or joined.
 # They keep the key name and replace only the value, so the digest stays readable.
 REDACTIONS = [
@@ -110,9 +137,21 @@ REDACTIONS = [
     (re.compile(r"(\bauthorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|token)\s+)?[^\s\"',;]+", re.IGNORECASE),
      r"\1" + REDACTED),
     (re.compile(r"(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE), r"\1" + REDACTED),
+    # A Basic credential in any header (the Authorization header is handled above). A word like
+    # "Basic configuration" is not base64: a real value holds a digit, "+", "/" or "=".
+    (re.compile(r"(\bbasic\s+)(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}", re.IGNORECASE), r"\1" + REDACTED),
+    # Cookie: name=value; name=value. Hide the whole list on that line.
+    (re.compile(r"(\bcookie\s*:\s*)(?=[^\s=;]+=)[^\r\n\"']+", re.IGNORECASE), r"\1" + REDACTED),
+    # curl -u user:password and curl --user user:password.
+    (re.compile(r"(\bcurl\b[^\r\n]{0,200}?\s(?:-u\s*|--user[\s=]+)[^\s:]+:)[^\s]+", re.IGNORECASE), r"\1" + REDACTED),
+    # mysql -pPASSWORD: the glued short flag. Only a lower-case -p (-P is the port).
+    (re.compile(r"((?i:\bmysql\w*)[^\r\n]{0,200}?\s-p)[^\s]+"), r"\1" + REDACTED),
+    # key: | followed by an indented block (YAML multi-line value).
+    (re.compile(_KEY_RUN + r"([\"']?\s*:\s*)[|>][+-]?[ \t]*\r?\n(?:[ \t]+[^\n]*(?:\n|\Z))+", re.IGNORECASE),
+     _redact_block),
     # key=value, key: value, "key": "value" for a key that names a secret.
-    (re.compile(r"(" + _KEY_WORDS + r"[\w.-]{0,40}[\"']?\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s\"',;&]+)", re.IGNORECASE),
-     r"\1" + REDACTED),
+    (re.compile(_KEY_RUN + r"([\"']?\s*[:=]\s*)" + _VALUE, re.IGNORECASE), _redact_value),
+    (re.compile(r"((?:api|access) key[\"']?\s*[:=]\s*)" + _VALUE, re.IGNORECASE), r"\1" + REDACTED),
     # A flag with its value in the next word: --token abc, --password abc.
     (re.compile(r"(\s--?(?:password|passwd|secret|token|api-key|access-key)\s+)(?!-)[^\s]+", re.IGNORECASE),
      r"\1" + REDACTED),
