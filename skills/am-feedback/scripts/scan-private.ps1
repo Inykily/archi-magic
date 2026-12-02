@@ -39,6 +39,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $Opts = [Text.RegularExpressions.RegexOptions]::IgnoreCase
 $Utf8Strict = New-Object Text.UTF8Encoding($false, $true)
+# A draft line longer than this is an error (same number as MAX_LINE in scan_private.py).
+$MaxLine = 5000
 # Not plain text: same rule as not_plain_text() in scan_private.py. The scan refuses such a file and never
 # removes the characters. Refused: NUL and the other C0 controls (not tab, LF, CR), DEL, C1 controls,
 # categories Cf Co Cn Zl Zp, a lone surrogate, and the invisible characters outside those categories
@@ -209,6 +211,15 @@ try {
     foreach ($p in $Path) {
         $text = Read-ScanText $p
         if (-not $text.Trim()) { Stop-Scan "empty file: $p" }
+        $lineNo = 0
+        foreach ($l in (Split-Lines $text)) {
+            $lineNo++
+            if ($l.Length -gt $MaxLine) {
+                # Count characters, not UTF-16 units: a character outside the BMP is one character, as in Python.
+                $chars = $l.Length - [regex]::Matches($l, $SurrogatePair).Count
+                if ($chars -gt $MaxLine) { Stop-Scan ("line {0} of {1} is longer than {2} characters" -f $lineNo, $p, $MaxLine) }
+            }
+        }
         [void]$texts.Add(@{ Path = $p; Text = $text })
     }
 

@@ -26,7 +26,7 @@ deny	cred-slack-token	xox[abprs]-[a-z0-9-]{10,}	token xoxb-xxxxxxxxxxxx
 deny	cred-aws-key-id	(^|[^a-z0-9])akia[0-9a-z]{12,}	id AKIAXXXXXXXXXXXX
 deny	cred-google-api-key	(^|[^a-z0-9])aiza[a-z0-9_-]{20,}	key AIzaxxxxxxxxxxxxxxxxxxxx
 deny	cred-jwt	eyj[a-z0-9_-]{5,}\.[a-z0-9_-]{5,}\.[a-z0-9_-]+	jwt eyJhbGci.eyJzdWIi.c2ln
-deny	cred-private-key-block	-{3,}begin [a-z ]*private key	---BEGIN PRIVATE KEY---
+deny	cred-private-key-block	(?<!-)-{3,}begin [a-z ]*private key	---BEGIN PRIVATE KEY---
 deny	cred-key-value	(password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)["']?\s*[:=]\s*["']?[^\s"'<\[]	set password=abc
 deny	cred-bearer	bearer\s+[a-z0-9._~+/=-]{8,}	header Bearer abcdefgh12345678
 deny	cred-url-userinfo	://[^\s/@:]+:[^\s/@]+@	clone https://jdoe:pw@host.example/r

@@ -556,3 +556,60 @@ def test_sources_hold_no_raw_invisible_or_non_ascii_character_in_the_scan_code()
     for name in ("scan_private.py", "scan-private.ps1"):
         with io.open(os.path.join(SCRIPTS, name), "rb") as fh:
             assert all(b < 128 for b in fh.read()), name
+
+
+# ---- Fix 3: bounded work per line (regex cost) ----------------------------------------------------
+
+import time  # noqa: E402
+
+MAX_LINE = 5000
+
+
+def run_cli(*args, timeout=10):
+    env = dict(os.environ)
+    start = time.perf_counter()
+    res = subprocess.run([sys.executable, "-I", PY] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         env=env, timeout=timeout)
+    return res.returncode, res.stdout.decode("utf-8", "replace"), time.perf_counter() - start
+
+
+@pytest.mark.parametrize("unit", ["-", "a.", "token=", "://a:", "mysql "])
+def test_a_200000_character_line_is_an_error_within_two_seconds(tmp_path, unit):
+    draft = write(tmp_path / "d.md", "ok line\n" + (unit * (200000 // len(unit))) + "\n")
+    # timeout=5 turns a run that does not finish into a failure instead of a hung test run
+    code, out, took = run_cli(draft, timeout=5)
+    assert took < 2.0
+    assert (code, out.strip()) == (
+        2, "SCAN ERROR: line 2 of %s is longer than %d characters. This is not a clean scan." % (draft, MAX_LINE))
+
+
+def test_the_line_limit_is_exact_and_a_normal_line_is_fine(tmp_path):
+    at_limit = write(tmp_path / "at.md", "-" * MAX_LINE + "\n")
+    over = write(tmp_path / "over.md", "x" * (MAX_LINE + 1) + "\n")
+    normal = write(tmp_path / "normal.md", ("word " * 60).strip() + "\n")
+    assert scan(at_limit)[0] == 0
+    assert scan(normal)[0] == 0
+    code, out = scan(over)
+    assert (code, out.strip()) == (
+        2, "SCAN ERROR: line 1 of %s is longer than %d characters. This is not a clean scan." % (over, MAX_LINE))
+
+
+def test_a_line_at_the_limit_is_scanned_in_linear_time(tmp_path):
+    for unit in ("-", "a.", "mysql ", "token "):
+        draft = write(tmp_path / "d.md", (unit * MAX_LINE)[:MAX_LINE] + "\n")
+        _code, _out, took = run_cli(draft, timeout=20)
+        assert took < 1.0, (unit, took)
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_the_line_limit(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    at_limit = write(tmp_path / "at.md", "ab" * (MAX_LINE // 2) + "\n")
+    over = write(tmp_path / "over.md", "ok\n" + "x" * (MAX_LINE + 1) + "\n")
+    emoji = write(tmp_path / "emoji.md", chr(0x1F389) * MAX_LINE + "\n")  # 5000 characters, 10000 UTF-16 units
+    for draft in (at_limit, over, emoji):
+        code_py, out_py = scan(draft)
+        code_ps, out_ps = run_ps(draft)
+        assert code_py == code_ps, (draft, out_ps)
+        assert out_py == out_ps, draft
+    assert scan(over)[0] == 2 and scan(at_limit)[0] == 0 and scan(emoji)[0] == 0

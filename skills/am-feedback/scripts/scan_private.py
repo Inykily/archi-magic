@@ -71,6 +71,10 @@ def not_plain_text(text: str) -> bool:
         return True
     return any(unicodedata.category(ch) in _REFUSED_CATEGORIES for ch in text if ord(ch) > 127)
 
+# A draft line longer than this is an error. Patterns cost time for each character, so the limit bounds
+# the work; an ordinary line, even a long paragraph, is far shorter. scan-private.ps1 uses the same number.
+MAX_LINE = 5000
+
 EXIT_CLEAN = 0
 EXIT_HITS = 1
 EXIT_ERROR = 2
@@ -289,6 +293,10 @@ def _run(argv, out) -> int:
             text = read_text(path)
             if not text.strip():
                 raise ScanError("empty file: %s" % path)
+            for n, line in enumerate(split_lines(text), 1):
+                if len(line) > MAX_LINE:
+                    # Never cut the line and scan the rest: the part that is not scanned could hold the secret.
+                    raise ScanError("line %d of %s is longer than %d characters" % (n, path, MAX_LINE))
             texts.append((path, text))
     except ScanError as exc:
         say("SCAN ERROR: %s. This is not a clean scan." % exc)
