@@ -166,7 +166,7 @@ def test_broken_pattern_file_or_a_dead_pattern_is_an_error(tmp_path, monkeypatch
     code, out = scan(draft)
     assert code == 2 and "does not compile" in out
     # A pattern that cannot find its own test line fails the self-test.
-    dead = write(tmp_path / "dead.txt", "deny\tat-sign\t@@@@\tjdoe@example.com\n")
+    dead = write(tmp_path / "dead.txt", "pin\tdeny\t1\tat-sign\ndeny\tat-sign\t@@@@\tjdoe@example.com\n")
     monkeypatch.setattr(sp, "PATTERN_FILE", dead)
     code, out = scan(draft)
     assert code == 2 and "self-test: pattern 'at-sign' missed its test line" in out
@@ -391,8 +391,13 @@ def test_utf16_with_a_bom_stays_an_error(tmp_path):
     assert (code, out.strip()) == (2, "SCAN ERROR: not UTF-8 text: %s. This is not a clean scan." % draft)
 
 
-SPLITTERS = ["​", "‌", "‍", "‎", "‏", "‪", "‫", "‬", "‭",
-             "‮", "⁠", "﻿", "\x00", "\x01", "\x0b", "\x0c", "\x1b", "\x7f"]
+# Invisible characters, written as code points so this file holds none of them.
+SPLITTERS = [chr(c) for c in (
+    0x00AD, 0x034F, 0x061C, 0x115F, 0x1160, 0x180E, 0x200B, 0x200C, 0x200D, 0x200E, 0x200F,
+    0x2028, 0x2029, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2060, 0x2064, 0x2066, 0x2069,
+    0x3164, 0xFE00, 0xFE0F, 0xFEFF, 0xFFA0, 0xE000, 0xF0000, 0xE0001, 0xE0020, 0xE007F, 0xE0100,
+    0x0085, 0x009F, 0x00, 0x01, 0x0B, 0x0C, 0x1B, 0x7F)]
+BOM = chr(0xFEFF)
 
 
 @pytest.mark.parametrize("ch", SPLITTERS, ids=lambda c: "U+%04X" % ord(c))
@@ -405,7 +410,7 @@ def test_a_control_or_invisible_character_inside_text_is_an_error(tmp_path, ch, 
 
 def test_a_bom_at_the_start_and_ordinary_whitespace_stay_scannable(tmp_path):
     plain = write(tmp_path / "plain.md", "Fix the door.\nSecond line.\n")
-    bom = write(tmp_path / "bom.md", "﻿Fix the door.\n")
+    bom = write(tmp_path / "bom.md", BOM + "Fix the door.\n")
     ws = write(tmp_path / "ws.md", "col1\tcol2\r\nrow\tdata\r\n\r\nlast\n")
     long300 = write(tmp_path / "long.md", ("word " * 60).strip() + "\n")
     for draft in (plain, bom, ws, long300):
@@ -422,7 +427,7 @@ def test_powershell_twin_agrees_on_text_that_is_not_scannable(tmp_path, monkeypa
         p = tmp_path / ("w-" + codec + ".md")
         p.write_bytes("/Users/jdoe/project\n".encode(codec))
         cases[codec] = str(p)
-    for ch in ("​", "‮", "⁠", "﻿", "\x00", "\x1b", "\x7f"):
+    for ch in SPLITTERS:
         cases["U+%04X" % ord(ch)] = write(tmp_path / ("c-%04X.md" % ord(ch)), "a /Us" + ch + "ers/jdoe\n")
     for name, path in sorted(cases.items()):
         code_py, out_py = scan(path)
@@ -433,6 +438,121 @@ def test_powershell_twin_agrees_on_text_that_is_not_scannable(tmp_path, monkeypa
         write(ok, "col1\tcol2\r\nrow\tdata\r\n")
         code_ps, out_ps = run_ps(str(ok))
         assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps
-    write(tmp_path / "bom.md", "﻿Fix the door.\n")
+    write(tmp_path / "bom.md", BOM + "Fix the door.\n")
     code_ps, out_ps = run_ps(str(tmp_path / "bom.md"))
     assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps
+
+
+# ---- Fix 2: a pattern file that lost a rule is an error (the pin) ------------------------------
+
+PATTERN_TEXT = io.open(os.path.join(SCRIPTS, "private-patterns.txt"), encoding="utf-8").read()
+
+
+def pin_fields(text):
+    for line in text.splitlines():
+        if line.startswith("pin\t"):
+            return line.split("\t")
+    return None
+
+
+def without_rule(text, name):
+    kept = [ln for ln in text.splitlines(True) if not ln.startswith("deny\t" + name + "\t")]
+    assert len(kept) == len(text.splitlines(True)) - 1, name
+    return "".join(kept)
+
+
+def test_the_shipped_pin_names_every_deny_rule():
+    fields = pin_fields(PATTERN_TEXT)
+    assert fields is not None
+    deny = [ln.split("\t")[1] for ln in PATTERN_TEXT.splitlines() if ln.startswith("deny\t")]
+    assert fields[1] == "deny"
+    assert int(fields[2]) == len(deny)
+    assert fields[3].split(",") == deny
+
+
+@pytest.mark.parametrize("name", ["at-sign", "cred-bearer", "home-path", "cred-key-value"])
+def test_a_pattern_file_without_a_pinned_rule_is_an_error(tmp_path, monkeypatch, name):
+    cut = write(tmp_path / "p.txt", without_rule(PATTERN_TEXT, name))
+    draft = write(tmp_path / "d.md", "jdoe@example.com and /Users/jdoe\n")
+    monkeypatch.setattr(sp, "PATTERN_FILE", cut)
+    code, out = scan(draft)
+    assert (code, out.strip()) == (
+        2, "SCAN ERROR: pattern file lost rule(s) named in its pin: %s. This is not a clean scan." % name)
+
+
+def test_a_pattern_file_with_two_lost_rules_names_both(tmp_path, monkeypatch):
+    cut = write(tmp_path / "p.txt", without_rule(without_rule(PATTERN_TEXT, "guid"), "link"))
+    monkeypatch.setattr(sp, "PATTERN_FILE", cut)
+    code, out = scan(write(tmp_path / "d.md", "plain\n"))
+    assert (code, out.strip()) == (
+        2, "SCAN ERROR: pattern file lost rule(s) named in its pin: guid, link. This is not a clean scan.")
+
+
+def test_a_rule_that_is_not_in_the_pin_and_a_missing_pin_are_errors(tmp_path, monkeypatch):
+    extra = PATTERN_TEXT.rstrip("\n") + "\ndeny\tnew-rule\tzzz\tzzz\n"
+    nopin = "".join(ln for ln in PATTERN_TEXT.splitlines(True) if not ln.startswith("pin\t"))
+    draft = write(tmp_path / "d.md", "plain\n")
+    expected = {
+        "extra": "SCAN ERROR: pattern file has rule(s) that its pin does not name: new-rule. This is not a clean scan.",
+        "nopin": "SCAN ERROR: pattern file has no pin line. This is not a clean scan.",
+    }
+    for key, text in (("extra", extra), ("nopin", nopin)):
+        monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / (key + ".txt"), text))
+        code, out = scan(draft)
+        assert (code, out.strip()) == (2, expected[key]), key
+
+
+def test_a_wrong_pin_count_is_an_error(tmp_path, monkeypatch):
+    fields = pin_fields(PATTERN_TEXT)
+    bad = PATTERN_TEXT.replace("\t".join(fields), "\t".join(fields[:2] + [str(int(fields[2]) + 1)] + fields[3:]))
+    monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / "p.txt", bad))
+    code, out = scan(write(tmp_path / "d.md", "plain\n"))
+    assert (code, out.strip()) == (2, "SCAN ERROR: pin count does not match its rule list. This is not a clean scan.")
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_a_pattern_file_that_lost_a_rule(tmp_path):
+    shutil.copy(PS1, str(tmp_path / "scan-private.ps1"))
+    draft = write(tmp_path / "d.md", "plain\n")
+    ps1 = str(tmp_path / "scan-private.ps1")
+
+    def run_copy(text):
+        write(tmp_path / "private-patterns.txt", text)
+        cmd = [PWSH, "-NoProfile", "-NonInteractive"] + (["-ExecutionPolicy", "Bypass"] if os.name == "nt" else [])
+        res = subprocess.run(cmd + ["-File", ps1, draft], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return res.returncode, res.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip()
+
+    nopin = "".join(ln for ln in PATTERN_TEXT.splitlines(True) if not ln.startswith("pin\t"))
+    extra = PATTERN_TEXT.rstrip("\n") + "\ndeny\tnew-rule\tzzz\tzzz\n"
+    fields = pin_fields(PATTERN_TEXT)
+    badcount = PATTERN_TEXT.replace("\t".join(fields), "\t".join(fields[:2] + [str(int(fields[2]) + 1)] + fields[3:]))
+    for text in (without_rule(PATTERN_TEXT, "at-sign"), without_rule(without_rule(PATTERN_TEXT, "guid"), "link"),
+                 extra, nopin, badcount):
+        cut_file = write(tmp_path / "p-py.txt", text)
+        old = sp.PATTERN_FILE
+        sp.PATTERN_FILE = cut_file
+        try:
+            code_py, out_py = scan(draft)
+        finally:
+            sp.PATTERN_FILE = old
+        code_ps, out_ps = run_copy(text)
+        assert code_py == code_ps == 2, out_ps
+        assert out_py.strip() == out_ps
+    code_ps, out_ps = run_copy(PATTERN_TEXT)
+    assert code_ps == 0 and out_ps.startswith("SCAN CLEAN"), out_ps
+
+
+def test_ordinary_non_ascii_text_stays_scannable(tmp_path):
+    # emoji without a joiner, CJK, accented letters, smart quotes, dashes, no-break space
+    text = "".join(chr(c) for c in (0x1F389, 0x20, 0x4E2D, 0x6587, 0x20, 0xE9, 0xE8, 0x20, 0x201C, 0x201D, 0x2019,
+                                    0x2013, 0x2014, 0x00A0, 0x2026, 0x30C6)) + "\n"
+    draft = write(tmp_path / "d.md", BOM + text)
+    code, out = scan(draft)
+    assert code == 0, out
+    assert out.startswith("SCAN CLEAN: 1 file(s)")
+
+
+def test_sources_hold_no_raw_invisible_or_non_ascii_character_in_the_scan_code():
+    for name in ("scan_private.py", "scan-private.ps1"):
+        with io.open(os.path.join(SCRIPTS, name), "rb") as fh:
+            assert all(b < 128 for b in fh.read()), name

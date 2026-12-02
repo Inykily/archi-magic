@@ -9,6 +9,11 @@
 # match, so text next to it is still scanned. Never write an allow rule that starts or ends
 # with a wildcard (PR 344: such rules hid an email and a user path).
 # The credential canaries are fake and shorter than a real key, so no real-looking secret sits here.
+# The pin line below names every deny rule: kind, "deny", the count, the comma-separated names.
+# Both scanners refuse a file whose deny rules differ from the pin, so a file that lost a rule
+# (a cut or a bad merge) is an error, not a quieter scan. To add a rule: add its deny line and
+# add its name to the pin (and raise the count).
+pin	deny	16	user-profile-path,home-path,at-sign,long-number,guid,link,cred-github-token,cred-api-key-shape,cred-slack-token,cred-aws-key-id,cred-google-api-key,cred-jwt,cred-private-key-block,cred-key-value,cred-bearer,cred-url-userinfo
 deny	user-profile-path	[a-z]:[\\/]+users[\\/]	see D:\Users\jdoe\notes.txt
 deny	home-path	/(users|home)/	see /Users/jdoe/notes.txt
 deny	at-sign	@	write to jdoe@example.com

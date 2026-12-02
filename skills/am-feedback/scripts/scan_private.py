@@ -35,19 +35,41 @@ import io
 import os
 import re
 import sys
+import unicodedata
 from typing import Dict, List, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATTERN_FILE = os.path.join(HERE, "private-patterns.txt")
 LINE_SPLIT = re.compile(r"\r\n|\n|\r")
-# Text that is not plain text. NUL bytes (UTF-16 or UTF-32 read as UTF-8), C0 control characters
-# other than tab, line feed and carriage return, DEL, and invisible or direction-control characters
-# (U+00AD, U+180E, U+200B-U+200F, U+202A-U+202E, U+2060-U+2064, U+2066-U+206F, and U+FEFF after
-# the start of the file) split a pattern without changing how a person reads the line. The scan
-# does not remove them and go on: it refuses the file. scan-private.ps1 uses the same class.
-NOT_PLAIN_TEXT = re.compile(
-    r"[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F­᠎​-‏‪-‮"
-    r"⁠-⁤⁦-⁯﻿]")
+# Text that is not plain text. The scan refuses such a file; it never removes the characters and
+# goes on (a detector must not grow a normaliser). Refused:
+#   - NUL and the other C0 control characters except tab, line feed, carriage return, and DEL
+#     (UTF-16 or UTF-32 without a BOM read as UTF-8 is full of NUL);
+#   - any character of Unicode category Cc (so also C1 controls), Cf (soft hyphen, zero-width,
+#     direction controls, BOM inside the file, tag characters), Cs, Co, Cn, Zl or Zp;
+#   - the invisible characters that are not in those categories: combining grapheme joiner,
+#     Hangul fillers, Khmer inherent vowels and the variation selectors.
+# U+200D (joiner) and U+FE0F (emoji variation selector) are refused too, so some emoji sequences
+# give an error: the reason is named and the draft can drop the emoji. A no-break space (Zs),
+# emoji without a joiner, CJK, accented letters and typographic quotes and dashes are fine.
+# The class is written from code points, so this source file holds no raw invisible character.
+# scan-private.ps1 applies the same rule.
+_C0_CONTROLS = re.compile("[" + "".join("\\x%02x" % c for c in [*range(0, 9), 11, 12, *range(14, 32), 127]) + "]")
+_INVISIBLE_RANGES = ((0x034F, 0x034F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x3164, 0x3164),
+                     (0xFFA0, 0xFFA0), (0xFE00, 0xFE0F), (0xE0100, 0xE01EF))
+_INVISIBLE = re.compile("[" + "".join(re.escape(chr(a)) + "-" + re.escape(chr(b)) for a, b in _INVISIBLE_RANGES) + "]")
+_REFUSED_CATEGORIES = frozenset(("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"))
+
+
+def not_plain_text(text: str) -> bool:
+    """True when the text holds a character that the scan refuses (see above)."""
+    if _C0_CONTROLS.search(text):
+        return True
+    if text.isascii():
+        return False
+    if _INVISIBLE.search(text):
+        return True
+    return any(unicodedata.category(ch) in _REFUSED_CATEGORIES for ch in text if ord(ch) > 127)
 
 EXIT_CLEAN = 0
 EXIT_HITS = 1
@@ -80,7 +102,7 @@ def read_text(path: str) -> str:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise ScanError("not UTF-8 text: %s" % path)
-    if NOT_PLAIN_TEXT.search(text):
+    if not_plain_text(text):
         # Name the file and the reason, never the text.
         raise ScanError("control or invisible characters (not plain text) in %s" % path)
     return text
@@ -103,10 +125,14 @@ def load_patterns(path: str = PATTERN_FILE) -> Dict[str, list]:
     """Read the built-in patterns. Return {"deny": [...], "allow": [...]}, each item (name, regex, canary)."""
     text = read_text(path)
     result = {"deny": [], "allow": []}
+    pins = []
     for n, line in enumerate(split_lines(text), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         parts = line.split("\t")
+        if len(parts) == 4 and parts[0] == "pin" and parts[1] == "deny":
+            pins.append((parts[2], parts[3]))
+            continue
         if len(parts) != 4 or parts[0] not in result:
             raise ScanError("pattern file line %d is not 'kind<TAB>name<TAB>regex<TAB>canary'" % n)
         kind, name, rx, canary = parts
@@ -117,7 +143,28 @@ def load_patterns(path: str = PATTERN_FILE) -> Dict[str, list]:
         result[kind].append((name, compiled, canary))
     if not result["deny"]:
         raise ScanError("pattern file has no deny pattern")
+    check_pin(pins, [name for name, _rx, _canary in result["deny"]])
     return result
+
+
+def check_pin(pins: List[Tuple[str, str]], actual: List[str]) -> None:
+    """The pin line names every deny rule. A file that lost or gained a rule is an error."""
+    if not pins:
+        raise ScanError("pattern file has no pin line")
+    if len(pins) > 1:
+        raise ScanError("pattern file has more than one pin line")
+    count, joined = pins[0]
+    pinned = [x for x in joined.split(",") if x]
+    if not count.isdigit() or int(count) != len(pinned) or len(set(pinned)) != len(pinned):
+        raise ScanError("pin count does not match its rule list")
+    if len(set(actual)) != len(actual):
+        raise ScanError("pattern file has a rule name twice")
+    lost = [x for x in pinned if x not in actual]
+    if lost:
+        raise ScanError("pattern file lost rule(s) named in its pin: %s" % ", ".join(lost))
+    extra = [x for x in actual if x not in pinned]
+    if extra:
+        raise ScanError("pattern file has rule(s) that its pin does not name: %s" % ", ".join(extra))
 
 
 def load_fixed_terms(path: str) -> List[Tuple[str, str]]:
