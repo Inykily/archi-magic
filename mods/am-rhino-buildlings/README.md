@@ -63,7 +63,7 @@ Press Esc, or pick `Quit`. The panel goes away at once. The game always switches
 
 ## A Revit version
 
-Rhino and Revit are equal hosts in archi-magic. A Revit (pyRevit) version goes in a `revit/` folder beside `rhino/`. Copy Part 1 of `buildlings.py` as it is. Write only a new front end, for example a pyRevit form for the menus and a `DirectContext3D` server for the drawing. pyRevit buttons often run IronPython 2.7. Part 1 is written to work there, except `random.choices`, which is Python 3 only: replace it with a weighted pick.
+Rhino and Revit are equal hosts in archi-magic. A Revit (pyRevit) version goes in a `revit/` folder beside `rhino/`. Copy Part 1 of `buildlings.py` as it is. Write only a new front end, for example a pyRevit form for the menus and a `DirectContext3D` server for the drawing. pyRevit buttons often run IronPython 2.7. Part 1 was not tested under IronPython. At least `random.choices` is Python 3 only: replace it with a weighted pick.
 
 ## Check it inside Rhino without playing
 
