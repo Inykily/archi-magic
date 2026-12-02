@@ -99,6 +99,7 @@ Optional add-ons, installed only when the user needs them:
 |---|---|---|
 | 3D viewer mod | `/plugin install am-model-viewer@archi-magic` | Claude Code 2.1.299 or later (the desktop app's bundled version). Node.js, to build the viewer page with the `am-model-viewer` skill script (see "Node.js without admin rights") |
 | Schedule viewer mod | `/plugin install am-schedule-view@archi-magic` | Claude Code 2.1.299 or later |
+| Rhino game mod (Atrium Sweep) | `/plugin install am-rhino-fps@archi-magic` | Rhino 8 |
 | Rhino MCP (McNeel, official) | Run `am-rhino-setup` first; it tells you when to run `/plugin install rhino-mcp@archi-magic` | Rhino 8, Node.js |
 
 **The 3D viewer mod has a new name.** It was `am-bim-viewer`. It is now `am-model-viewer`. If you installed the old mod, run `/plugin install am-model-viewer@archi-magic` one time. If `/plugin` still lists `am-bim-viewer` after that, remove it there. The `/bim-view` command still works as a second name for `/model-view`. `am-doctor` shows `MOD_RENAMED` while the old mod is installed.
@@ -230,12 +231,13 @@ Logs: archi-magic writes one JSON line per event to `%LOCALAPPDATA%\archi-magic\
 
 ### Mods
 
-A mod changes Claude Code itself (a slash command and a pane). Each mod is a separate plugin in this marketplace. Install one only when you want it.
+A mod changes Claude Code itself (a slash command and a pane), or ships a small extra for Rhino or Revit with a slash command that starts it. Each mod is a separate plugin in this marketplace. Install one only when you want it.
 
 | Mod | What it does |
 |---|---|
 | `am-model-viewer` | `/model-view [model.json] [--open]` (old name: `/bim-view`) opens a BIM view pane in the session (a picture with view, rotate, zoom and category buttons) and builds the interactive 3D page for the Browser pane. Mod panes cannot run 3D themselves. |
 | `am-schedule-view` | `/am-schedule-view <file.json>` shows a schedule or an `am-safe-change` preview as a paged table with a filter box and Copy as TSV. The full interactive table opens in the Browser pane. |
+| `am-rhino-fps` | A game, not a work tool. Atrium Sweep is a small first-person shooter in the Rhino 8 viewport: one Python 3 script, drawn through display events, with no change to your file. `/am-rhino-fps` tells you how to start it. A Revit game would sit next to it as `am-revit-<name>`. |
 
 The pyRevit setup also works without Claude: run `skills/am-pyrevit7-setup/scripts/Setup-pyRevit7.cmd`. See [kit-README.md](skills/am-pyrevit7-setup/kit-README.md).
 
