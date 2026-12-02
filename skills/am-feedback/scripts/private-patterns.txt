@@ -5,11 +5,24 @@
 # kind "deny": a match is a hit. Its canary must give a hit with this name (self-test).
 # kind "allow": known safe text. Deny patterns skip it. Its canary must scan clean.
 # Use only regex syntax that Python "re" and .NET "Regex" read the same way.
+# An allow rule must match one exact token and nothing around it: the scan blanks only the
+# match, so text next to it is still scanned. Never write an allow rule that starts or ends
+# with a wildcard (PR 344: such rules hid an email and a user path).
+# The credential canaries are fake and shorter than a real key, so no real-looking secret sits here.
 deny	user-profile-path	[a-z]:[\\/]+users[\\/]	see D:\Users\jdoe\notes.txt
 deny	home-path	/(users|home)/	see /Users/jdoe/notes.txt
 deny	at-sign	@	write to jdoe@example.com
 deny	long-number	\d{7,}	id 1234567
 deny	guid	[0-9a-f]{8}-[0-9a-f]{4}-	run 0123abcd-4567-89ab
 deny	link	https?://(?!github\.com/zsenarchitect(/|$|[^\w.-]))	see https://example.com/page
-allow	plugin-id	[\w-]+@archi-magic(?![\w-]|\.\w)	run claude plugin update archi-magic@archi-magic now
-allow	repo-link	https?://github\.com/zsenarchitect(?![\w.-])[^\s)>\]]*	see https://github.com/zsenarchitect/archi-magic/issues/new
+deny	cred-github-token	(gh[pousr]_|github_pat_)[a-z0-9_]{10,}	used ghp_xxxxxxxxxxxx here
+deny	cred-api-key-shape	(^|[^a-z0-9])sk-[a-z0-9_-]{16,}	key sk-xxxxxxxxxxxxxxxxxxxx
+deny	cred-slack-token	xox[abprs]-[a-z0-9-]{10,}	token xoxb-xxxxxxxxxxxx
+deny	cred-aws-key-id	(^|[^a-z0-9])akia[0-9a-z]{12,}	id AKIAXXXXXXXXXXXX
+deny	cred-google-api-key	(^|[^a-z0-9])aiza[a-z0-9_-]{20,}	key AIzaxxxxxxxxxxxxxxxxxxxx
+deny	cred-jwt	eyj[a-z0-9_-]{5,}\.[a-z0-9_-]{5,}\.[a-z0-9_-]+	jwt eyJhbGci.eyJzdWIi.c2ln
+deny	cred-private-key-block	-{3,}begin [a-z ]*private key	---BEGIN PRIVATE KEY---
+deny	cred-key-value	(password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)["']?\s*[:=]\s*["']?[^\s"'<\[]	set password=abc
+deny	cred-bearer	bearer\s+[a-z0-9._~+/=-]{8,}	header Bearer abcdefgh12345678
+deny	cred-url-userinfo	://[^\s/@:]+:[^\s/@]+@	clone https://jdoe:pw@host.example/r
+allow	plugin-id	(?<![\w.+-])archi-magic@archi-magic(?![\w-]|\.\w)	run claude plugin update archi-magic@archi-magic now

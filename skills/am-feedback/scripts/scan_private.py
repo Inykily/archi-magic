@@ -172,7 +172,24 @@ def default_local_terms() -> Optional[str]:
 
 
 def run(argv=None, out=None) -> int:
+    """Run the scan. Any failure that is not a plain hit becomes SCAN ERROR (never SCAN CLEAN).
+
+    The error line names only the exception class: its message could hold draft text.
+    """
     out = out or sys.stdout
+    try:
+        return _run(argv, out)
+    except SystemExit:
+        raise
+    except BaseException as exc:  # fail closed: a crash must never read as clean
+        try:
+            out.write("SCAN ERROR: internal error (%s). This is not a clean scan.\n" % exc.__class__.__name__)
+        except Exception:
+            pass
+        return EXIT_ERROR
+
+
+def _run(argv, out) -> int:
     ap = argparse.ArgumentParser(description="Scan am-feedback drafts for private data.")
     ap.add_argument("drafts", nargs="*", help="draft files to scan")
     ap.add_argument("--term", action="append", default=[], help="a fixed term, for example a project name")

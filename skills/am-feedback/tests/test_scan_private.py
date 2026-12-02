@@ -242,3 +242,125 @@ def test_powershell_twin_gives_the_same_results(tmp_path, monkeypatch):
 
     code_ps, out_ps = run_ps("-SelfTest")
     assert code_ps == 0 and out_ps.startswith("SELF-TEST OK"), out_ps
+
+
+# ---- An allowed token exempts only itself; credentials fail the scan (PR 344) -----------------
+
+from fake_creds import FAMILIES  # noqa: E402
+
+
+def hit_names(out, draft):
+    """Hit names per line number, from the '<file>:<line>: <name>' output lines."""
+    found = {}
+    for text in out.splitlines():
+        if text.startswith(draft + ":"):
+            n, name = text[len(draft) + 1:].split(": ", 1)
+            found.setdefault(int(n), []).append(name)
+    return found
+
+
+def test_repo_link_does_not_hide_an_email_and_a_user_path_after_it(tmp_path):
+    draft = write(tmp_path / "d.md", "see https://github.com/zsenarchitect/archi-magic/issues/1?r=jdoe@example.com/Users/jdoe/x\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert "SCAN CLEAN" not in out
+    assert sorted(hit_names(out, draft)[1]) == ["at-sign", "home-path"]
+
+
+def test_plugin_id_does_not_hide_the_rest_of_its_line(tmp_path):
+    draft = write(tmp_path / "d.md", "run archi-magic@archi-magic then mail jdoe@example.com\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["at-sign"]}
+
+
+@pytest.mark.parametrize("text", [
+    "jdoe@archi-magic",
+    "x-archi-magic@archi-magic",
+    "jdoe@archi-magic@archi-magic",
+    "archi-magic@archi-magic@evil.example",
+    "archi-magic@archi-magic.example",
+    "xarchi-magic@archi-magic",
+])
+def test_an_address_that_is_not_exactly_the_plugin_id_is_flagged(tmp_path, text):
+    draft = write(tmp_path / "d.md", "run " + text + "\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["at-sign"]}
+
+
+def test_only_the_allowed_repo_link_and_plugin_id_stay_clean(tmp_path):
+    draft = write(tmp_path / "d.md", "Report: https://github.com/zsenarchitect/archi-magic/issues/new\n"
+                                     "Fix: `claude plugin update archi-magic@archi-magic`\n"
+                                     "Both: https://github.com/zsenarchitect/archi-magic and archi-magic@archi-magic.\n")
+    code, out = scan(draft)
+    assert code == 0, out
+    assert out.strip().splitlines()[-1].startswith("SCAN CLEAN: 1 file(s)")
+
+
+def test_missing_or_unusable_pattern_file_is_an_error_not_clean(tmp_path, monkeypatch):
+    draft = write(tmp_path / "d.md", "plain text\n")
+    bad_utf8 = tmp_path / "p.txt"
+    bad_utf8.write_bytes(b"deny\tat-sign\t@\tjdoe@example.com\xe9\n")
+    for target in (str(tmp_path / "no-such-patterns.txt"), str(tmp_path), str(bad_utf8)):
+        monkeypatch.setattr(sp, "PATTERN_FILE", target)
+        code, out = scan(draft)
+        assert code == 2, out
+        assert out.startswith("SCAN ERROR")
+        assert "CLEAN" not in out
+
+
+def test_an_internal_failure_is_scan_error_and_never_prints_the_draft(tmp_path, monkeypatch):
+    secret = "ghp_" + "A" * 36
+    draft = write(tmp_path / "d.md", "token " + secret + "\n")
+
+    def boom(*_a, **_k):
+        raise RuntimeError("failed on " + secret)
+
+    monkeypatch.setattr(sp, "scan_line", boom)
+    code, out = scan(draft)
+    assert code == 2
+    assert out.startswith("SCAN ERROR")
+    assert "CLEAN" not in out
+    assert secret not in out
+
+
+@pytest.mark.parametrize("name", sorted(FAMILIES))
+def test_a_draft_holding_a_credential_is_not_clean(tmp_path, name):
+    text, part, expected = FAMILIES[name]
+    draft = write(tmp_path / "d.md", "Context line\nThe session used " + text + " here\nEnd\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert "SCAN CLEAN" not in out
+    assert expected in [n for names in hit_names(out, draft).values() for n in names], out
+    assert part not in out  # the scan never prints the credential
+
+
+def test_ordinary_text_with_the_words_token_and_key_stays_clean(tmp_path):
+    draft = write(tmp_path / "d.md", "The key idea: a token budget limits the password rules page.\n"
+                                     "Value shown as password=[REDACTED] and token: <name>.\n")
+    code, out = scan(draft)
+    assert code == 0, out
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_the_bypass_and_credential_drafts(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    lines = ["see https://github.com/zsenarchitect/archi-magic/issues/1?r=jdoe@example.com/Users/jdoe/x",
+             "run jdoe@archi-magic", "run archi-magic@archi-magic.example"]
+    lines += ["used " + FAMILIES[name][0].replace("\n", " ") for name in sorted(FAMILIES)]
+    hits = write(tmp_path / "hits.md", "\n".join(lines) + "\n")
+    code_py, out_py = scan(hits)
+    code_ps, out_ps = run_ps(hits)
+    assert code_py == code_ps == 1, out_ps
+
+    def hit_lines(text):
+        return sorted(line for line in text.splitlines() if not line.startswith("SCAN"))
+
+    assert hit_lines(out_py) == hit_lines(out_ps)
+    assert len(hit_lines(out_py)) >= len(lines)
+    ok = write(tmp_path / "ok.md", "Fix: archi-magic@archi-magic at https://github.com/zsenarchitect/archi-magic\n")
+    code_ps, out_ps = run_ps(ok)
+    assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps
+    code_ps, out_ps = run_ps(str(tmp_path / "missing.md"))
+    assert code_ps == 2 and "CLEAN" not in out_ps

@@ -76,8 +76,44 @@ def parse_utc(text: str) -> dt.datetime:
     return when.astimezone(UTC)
 
 
+REDACTED = "[REDACTED]"
+_KEY_WORDS = r"(?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)"
+# Each rule is (pattern, replacement). Rules run in order, before text is cut or joined.
+# They keep the key name and replace only the value, so the digest stays readable.
+REDACTIONS = [
+    # A private key block, also one that is cut off (no END line): hide everything up to the end.
+    (re.compile(r"-{3,}\s*BEGIN [A-Z ]*PRIVATE KEY.*?(?:PRIVATE KEY\s*-{3,}|\Z)", re.DOTALL | re.IGNORECASE), REDACTED),
+    # Known token shapes.
+    (re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}"), REDACTED),
+    (re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}"), REDACTED),
+    (re.compile(r"(?<![A-Za-z0-9])xox[abprs]-[A-Za-z0-9-]{10,}"), REDACTED),
+    (re.compile(r"(?<![A-Za-z0-9])AKIA[0-9A-Z]{12,}"), REDACTED),
+    (re.compile(r"(?<![A-Za-z0-9])AIza[A-Za-z0-9_-]{20,}"), REDACTED),
+    (re.compile(r"(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+"), REDACTED),
+    # URL user:password@host.
+    (re.compile(r"(://[^\s/@:]+:)[^\s/@]+(@)"), r"\1" + REDACTED + r"\2"),
+    # Authorization header, with or without a scheme word.
+    (re.compile(r"(\bauthorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|token)\s+)?[^\s\"',;]+", re.IGNORECASE),
+     r"\1" + REDACTED),
+    (re.compile(r"(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE), r"\1" + REDACTED),
+    # key=value, key: value, "key": "value" for a key that names a secret.
+    (re.compile(r"(\b[\w.-]*" + _KEY_WORDS + r"[\w.-]*[\"']?\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s\"',;&]+)", re.IGNORECASE),
+     r"\1" + REDACTED),
+    # A flag with its value in the next word: --token abc, --password abc.
+    (re.compile(r"(\s--?(?:password|passwd|secret|token|api-key|access-key)\s+)(?!-)[^\s]+", re.IGNORECASE),
+     r"\1" + REDACTED),
+]
+
+
+def redact(text: str) -> str:
+    """Replace secret-shaped values with [REDACTED]. Runs on all digest text before it is cut."""
+    for rx, repl in REDACTIONS:
+        text = rx.sub(repl, text)
+    return text
+
+
 def _clean(text: Any, limit: int) -> str:
-    s = REMINDER_RX.sub(" ", str(text or ""))
+    s = redact(REMINDER_RX.sub(" ", str(text or "")))
     s = SPACE_RX.sub(" ", s).strip()
     if len(s) > limit:
         s = s[: max(limit - 3, 1)] + "..."

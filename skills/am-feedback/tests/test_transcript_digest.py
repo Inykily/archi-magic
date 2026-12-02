@@ -187,3 +187,77 @@ def test_default_since_is_two_hours(tmp_path, capsys):
     first = capsys.readouterr().out.splitlines()[0]
     since = td.parse_utc(first.split()[2].rstrip(":"))
     assert abs((time.time() - 7200) - since.timestamp()) < 120
+
+
+# ---- Secrets never reach the digest (PR 344) --------------------------------------------------
+
+import datetime as _dt  # noqa: E402
+
+import pytest  # noqa: E402
+
+from fake_creds import FAMILIES  # noqa: E402
+
+MARK = "[REDACTED]"
+
+
+def _events_for(tmp_path, records):
+    path = write_jsonl(tmp_path / "s.jsonl", [tool_use("Skill", {"skill": PLUGIN + "am-safe-change"}, tid="s0")] + records)
+    return td.read_events(path, td.parse_utc(SINCE), 4000)["events"]
+
+
+def _digest(tmp_path, records, text_chars=160):
+    write_jsonl(tmp_path / "projects" / "p" / "s.jsonl",
+                [tool_use("Skill", {"skill": PLUGIN + "am-safe-change"}, tid="s0")] + records)
+    return td.build_digest(str(tmp_path / "projects"), td.parse_utc(SINCE), text_chars=text_chars)
+
+
+@pytest.mark.parametrize("name", sorted(FAMILIES))
+@pytest.mark.parametrize("field", ["command", "url", "result"])
+def test_digest_redacts_each_credential_family(tmp_path, name, field):
+    text, part, _expected = FAMILIES[name]
+    if field == "command":
+        records = [tool_use("Bash", {"command": "run it " + text})]
+    elif field == "url":
+        records = [tool_use("WebFetch", {"url": "https://api.example/x?" + text})]
+    else:
+        records = [tool_use("Bash", {"command": "ls"}, tid="t9"),
+                   tool_result("Exit code 1\n" + text, tid="t9", is_error=True)]
+    out = _digest(tmp_path, records)
+    assert part not in out
+    assert text not in out
+    assert MARK in out
+
+
+def test_digest_keeps_the_key_name_and_marks_only_the_value(tmp_path):
+    secret = FAMILIES["kv-password"][1]
+    events = _events_for(tmp_path, [
+        tool_use("Bash", {"command": "export password=" + secret + " && run"}, tid="a"),
+        tool_use("Bash", {"command": 'curl -H "Authorization: Bearer ' + "abc123" * 4 + '" https://api.example/x'}, tid="b"),
+        tool_use("Bash", {"command": "git clone https://jdoe:" + secret + "@host.example/r.git"}, tid="c"),
+    ])
+    assert [e["text"] for e in events if e["kind"] == "tool"][1:] == [
+        "export password=[REDACTED] && run",
+        'curl -H "Authorization: [REDACTED]" https://api.example/x',
+        "git clone https://jdoe:[REDACTED]@host.example/r.git",
+    ]
+
+
+def test_digest_redacts_a_multi_line_key_block_before_it_is_cut(tmp_path):
+    text, part, _ = FAMILIES["pem"]
+    events = _events_for(tmp_path, [tool_use("Bash", {"command": "echo '" + text + "' > k.pem"})])
+    tool = [e["text"] for e in events if e["kind"] == "tool"][1]
+    assert tool == "echo '[REDACTED]' > k.pem"
+
+
+def test_digest_redacts_before_cutting_a_long_line(tmp_path):
+    text = FAMILIES["github-ghp"][0]
+    out = _digest(tmp_path, [tool_use("Bash", {"command": "x" * 20 + " " + text})], text_chars=30)
+    assert "ghp_" not in out
+
+
+def test_digest_leaves_an_ordinary_command_unchanged(tmp_path):
+    cmds = ["git status --short", "gh issue list --repo zsenarchitect/archi-magic --limit 5",
+            "python -m pytest skills/am-feedback -q -k key_idea"]
+    events = _events_for(tmp_path, [tool_use("Bash", {"command": c}, tid="c%d" % i) for i, c in enumerate(cmds)])
+    assert [e["text"] for e in events if e["kind"] == "tool"][1:] == cmds
+    assert MARK not in "\n".join(e["text"] for e in events)
