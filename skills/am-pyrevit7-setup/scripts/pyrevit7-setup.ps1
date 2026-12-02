@@ -7,7 +7,12 @@
   Safe to re-run. Steps (default: all, in this order):
     -Install      Download the latest per-user pyRevit installer from GitHub,
                   check its signature + SHA256, run it with /SILENT.
-                  Skipped if pyRevit 7+ is already installed (use -Force to reinstall).
+                  Compares the installed per-user version with the latest release:
+                  installs when the installed one is missing or older, skips when it is
+                  the same or newer (use -Force to reinstall). If GitHub cannot be reached
+                  and pyRevit 7 is already installed, it warns and continues.
+                  After an update, -Repoint must run too (the installer's own attach
+                  removes the per-user fix); the default run does that.
     -Repoint      Write per-user Revit manifests (%APPDATA%\Autodesk\Revit\Addins\<year>)
                   that load pyRevit 7, overriding an admin-owned machine-wide 6.x install.
                   The per-user manifest is pyRevit7.addin: another file name than the
@@ -19,7 +24,9 @@
     -EnableAgent  Turn on the agent host, set the agent policy to 'ask' (or the
                   -Policy value), and register 'pyrevit mcp' with Claude Code.
     -Verify       Print the final state. Read-only. A policy other than 'ask' or
-                  'readonly' is a problem (exit 6).
+                  'readonly' is a problem (exit 6). Also checks for a pyRevit update:
+                  "pyRevit X installed, Y available" is a notice, not a problem (the
+                  exit code does not change), and so is "GitHub could not be reached".
 
   -Policy ask|readonly  Policy that -EnableAgent sets. Default 'ask': every model
                   change needs Keep/Discard in Revit. 'readonly' blocks all changes.
@@ -49,11 +56,19 @@
   Exit codes: 0 ok, 1 unexpected error (see log), 2 Revit must be closed,
   3 install failed, 4 repoint failed, 5 agent/MCP setup incomplete,
   6 verify found problems, 7 nothing to undo (no journal, or already undone),
-  8 undo finished with problems (some items skipped or failed).
+  8 undo finished with problems (some items skipped or failed),
+  9 pyRevit files are in use: a pyrevit.exe from the per-user install still runs (usually the
+    'pyrevit mcp' server of an open Claude Code session), so the installer cannot replace them.
+
+  -StopMcp      Opt-in. Before an install, stop the pyrevit.exe processes that run from the
+                per-user install (<Py7Root>). They belong to open Claude Code sessions: use it
+                only after the user agrees. Those sessions lose the pyrevit tools until restarted.
+                Without -StopMcp, the script never stops them: it stops with exit 9.
 
   Test parameters (-UserAddinsRoot, -MachineAddinsRoot, -RevitInstallRoot, -Py7Root,
-  -Py7Exe, -ClaudeCli, -BackupRoot) point the script at other folders and programs.
-  Defaults are the real ones.
+  -Py7Exe, -ClaudeCli, -BackupRoot, -ReleaseJson) point the script at other folders and programs.
+  -ReleaseJson is a file with the GitHub 'releases/latest' answer; it replaces the network call
+  ('offline' makes the call fail, as with no network). Defaults are the real ones.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\pyrevit7-setup.ps1
@@ -69,6 +84,7 @@ param(
     [switch]$EnableAgent,
     [switch]$Verify,
     [switch]$Force,
+    [switch]$StopMcp,
     [ValidateSet('ask', 'readonly')][string]$Policy = 'ask',
     [switch]$Undo,
     [string]$Stamp = '',
@@ -78,7 +94,8 @@ param(
     [string]$Py7Root = (Join-Path $env:APPDATA 'pyRevit-Master'),
     [string]$Py7Exe = '',
     [string]$ClaudeCli = '',
-    [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'archi-magic\backups\pyrevit7-setup')
+    [string]$BackupRoot = (Join-Path $env:LOCALAPPDATA 'archi-magic\backups\pyrevit7-setup'),
+    [string]$ReleaseJson = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -139,6 +156,9 @@ function AmLog($level, $msg, $code) {
 function Info($msg) { Write-Host "[pyrevit7] $msg"; AmLog 'info' $msg $null }
 function Say($msg)  { Write-Host "[pyrevit7] $msg" }
 function Warn($msg) { Write-Host "[pyrevit7] WARNING: $msg" -ForegroundColor Yellow; $script:Problems.Add($msg); AmLog 'warn' $msg $null }
+# A visible warning that is not a setup problem (it does not change the exit code): an available
+# update, or no answer from GitHub while pyRevit 7 already works.
+function Notice($msg) { Write-Host "[pyrevit7] WARNING: $msg" -ForegroundColor Yellow; AmLog 'warn' $msg $null }
 function Fail($code, $msg) {
     Complete-RepointJournal
     Write-Host "[pyrevit7] FAILED: $msg" -ForegroundColor Red
@@ -157,6 +177,41 @@ function Get-Py7Version {
 }
 
 function Test-RevitRunning { return [bool](Get-Process Revit -ErrorAction SilentlyContinue) }
+
+# pyrevit.exe processes that run from the per-user install. Each open Claude Code session starts one
+# ('pyrevit.exe mcp', parent claude.exe). They hold bin\pyrevit.exe open, so the installer cannot
+# replace it and stops with exit code 5 (seen 2026-12-01, twice in a row). Matched by the executable
+# path (or, when that is empty, the command line) under $Py7Root, never by name only.
+function Get-Py7Processes {
+    $root = $Py7Root.TrimEnd('\') + '\'
+    $list = @()
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'pyrevit.exe'" -ErrorAction SilentlyContinue)) {
+        $path = [string]$p.ExecutablePath
+        if (-not $path) { $path = ([regex]::Match([string]$p.CommandLine, '^\s*"?([^"]+?\.exe)')).Groups[1].Value }
+        if ($path -and $path.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) { $list += $p }
+    }
+    return @($list)
+}
+# Before the installer runs: no pyrevit.exe from the per-user install may run. Without -StopMcp, stop
+# with exit 9 (never stop another session's process unasked). With -StopMcp, stop them and check again.
+function Assert-NoPy7Processes {
+    $procs = @(Get-Py7Processes)
+    if ($procs.Count -eq 0) { return }
+    $desc = @($procs | ForEach-Object { "PID $($_.ProcessId): $([string]$_.CommandLine)".Trim() }) -join '; '
+    if (-not $StopMcp) {
+        Fail 9 ("$($procs.Count) pyrevit.exe process(es) run from $Py7Root ($desc). These are usually the 'pyrevit mcp' server of open Claude Code sessions. " +
+            "They keep the pyRevit files open, so the installer cannot replace them (installer exit code 5). " +
+            "Close all Claude Code sessions, then run this script again. Or, if the user agrees that those sessions lose the pyrevit tools until they restart, run it again with -StopMcp.")
+    }
+    foreach ($p in $procs) {
+        Say "-StopMcp: stopping pyrevit.exe PID $($p.ProcessId) ($([string]$p.CommandLine))."
+        Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+    Start-Sleep -Seconds 2
+    $left = @(Get-Py7Processes)
+    if ($left.Count -gt 0) { Fail 9 "-StopMcp could not stop pyrevit.exe PID $(@($left | ForEach-Object { $_.ProcessId }) -join ', '). Close all Claude Code sessions, then run this script again." }
+    Info "-StopMcp stopped $($procs.Count) pyrevit.exe process(es). Restart the Claude Code sessions that used the pyrevit tools."
+}
 
 function Find-ClaudeCli {
     if ($ClaudeCli) { if (Test-Path -LiteralPath $ClaudeCli) { return $ClaudeCli } else { return $null } }
@@ -343,7 +398,8 @@ $SignerCN          = 'Jean-Marc Couffin'
 $SignerO           = 'Jean-Marc Couffin'
 $SignerC           = 'CZ'
 $SignerIssuerRegex = '^CN=Microsoft ID Verified CS (AOC|EOC) CA \d+, O=Microsoft Corporation, C=US$'
-$KnownThumbprints  = @('D20345056E74D1858EEB0D336472C5B462CE0120')
+# 4AA7...7978: pyRevit_7.1.0.26319_signed.exe, issuer Microsoft ID Verified CS AOC CA 04 (read 2026-12-01).
+$KnownThumbprints  = @('D20345056E74D1858EEB0D336472C5B462CE0120', '4AA790877CEE38C454C9D1653F175CBC04907978')
 
 function Get-DnPart([string]$dn, [string]$key) {
     $m = [regex]::Match($dn, '(?:^|,\s*)' + $key + '=([^,]+)')
@@ -406,6 +462,41 @@ function Get-NetFailureText($err) {
         'The computer could not reach GitHub. A corporate proxy or TLS inspection can block it. Ask IT to allow api.github.com and github.com, or run this from another network.'
     }
     return "$why Details: $($err.Exception.Message)"
+}
+
+# The latest pyRevit release, read once per run (GitHub allows 60 calls per hour per address).
+# Returns @{ Release; Error }: Release is the 'releases/latest' answer, or $null with Error set.
+$script:LatestRelease = $null
+function Get-LatestRelease {
+    if ($script:LatestRelease) { return $script:LatestRelease }
+    $res = @{ Release = $null; Error = $null }
+    try {
+        if ($ReleaseJson -eq 'offline') { throw 'Test mode: no network (-ReleaseJson offline).' }
+        if ($ReleaseJson) { $res.Release = [IO.File]::ReadAllText($ReleaseJson) | ConvertFrom-Json }
+        else { $res.Release = Invoke-RestMethod 'https://api.github.com/repos/pyrevitlabs/pyRevit/releases/latest' -Headers @{ 'User-Agent' = 'pyrevit7-setup' } }
+    } catch {
+        $res.Error = "Could not read the latest pyRevit release from GitHub. " + (Get-NetFailureText $_)
+    }
+    $script:LatestRelease = $res
+    return $res
+}
+
+# The per-user installer asset of a release (pyRevit_<version>_signed.exe; not _admin_, not _CLI_).
+function Get-ReleaseInstaller($rel) {
+    return @($rel.assets | Where-Object { $_.name -match '^pyRevit_[\d\.]+_signed\.exe$' })
+}
+
+# Version of a release as major.minor.build: the same three parts that Get-Py7Version returns.
+# A 4-part version ('7.1.0.26319') must never be compared with a 3-part one ('7.1.0'): [version]
+# says 7.1.0 < 7.1.0.26319, and that would reinstall on every run. Read from the installer name,
+# else from the tag (for example 'v7.1.0.26319+1907'). $null when neither has a version.
+function Get-ReleaseVersion($rel) {
+    if (-not $rel) { return $null }
+    foreach ($s in @(@(Get-ReleaseInstaller $rel | ForEach-Object { $_.name }) + @([string]$rel.tag_name))) {
+        $m = [regex]::Match([string]$s, '(\d+)\.(\d+)\.(\d+)')
+        if ($m.Success) { return [version]("{0}.{1}.{2}" -f $m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value) }
+    }
+    return $null
 }
 
 # Any error that no step handles: stop with exit 1 and show the log, not a raw stack trace.
@@ -570,17 +661,34 @@ if ($Install) {
     $script:AmStep = 'install'; AmLog 'info' 'Install step started.' $null
     Say '== Install =='
     $ver = Get-Py7Version
-    if ($ver -and $ver.Major -ge 7 -and -not $Force) {
-        Say "pyRevit $ver is already installed per-user at $Py7Root. Skipping install (use -Force to reinstall)."
-    } else {
-        if (Test-RevitRunning) { Fail 2 'Revit is running. Save your work, close Revit, and run this again.' }
-
-        try {
-            $rel = Invoke-RestMethod 'https://api.github.com/repos/pyrevitlabs/pyRevit/releases/latest' -Headers @{ 'User-Agent' = 'pyrevit7-setup' }
-        } catch {
-            Fail 3 ("Could not read the latest pyRevit release from GitHub. " + (Get-NetFailureText $_))
+    $has7 = [bool]($ver -and $ver.Major -ge 7)
+    # Read the latest release first (read-only), then decide. Revit is checked only when an install
+    # will really run, so an up-to-date pyRevit never stops the run with exit 2.
+    $latest = Get-LatestRelease
+    $rel = $latest.Release
+    $latestVer = Get-ReleaseVersion $rel
+    $doInstall = $true
+    if (-not $rel -or -not $latestVer) {
+        $why = if ($latest.Error) { $latest.Error } else { "The latest release '$($rel.tag_name)' has no version number that this script can read." }
+        if ($has7 -and -not $Force) {
+            Notice "pyRevit $ver is installed, but the update check failed, so the script did not install. $why"
+            $doInstall = $false
+        } elseif (-not $rel) {
+            Fail 3 $why
         }
-        $asset = @($rel.assets | Where-Object { $_.name -match '^pyRevit_[\d\.]+_signed\.exe$' })
+    } elseif ($has7 -and $ver -ge $latestVer -and -not $Force) {
+        Say "pyRevit $ver is installed per-user at $Py7Root. Latest release: $latestVer. Up to date, skipping install (use -Force to reinstall)."
+        $doInstall = $false
+    } elseif ($has7 -and $ver -lt $latestVer) {
+        Say "pyRevit $ver installed, $latestVer available. Updating."
+    } elseif ($has7) {
+        Say "pyRevit $ver installed, latest release $latestVer. -Force: reinstalling."
+    }
+    if ($doInstall) {
+        if (Test-RevitRunning) { Fail 2 'Revit is running. Save your work, close Revit, and run this again.' }
+        Assert-NoPy7Processes
+
+        $asset = @(Get-ReleaseInstaller $rel)
         if ($asset.Count -ne 1) { Fail 3 "Expected exactly one per-user installer in release $($rel.tag_name), found $($asset.Count)." }
         $asset = $asset[0]
         Say "Latest release: $($rel.tag_name) -> $($asset.name) ($([math]::Round($asset.size/1MB,1)) MB)"
@@ -610,6 +718,7 @@ if ($Install) {
         # The installer also runs 'pyrevit attach' itself, which fails silently when an admin-owned
         # machine-wide manifest exists and may delete a per-user manifest. -Repoint fixes that.
         # A failed first attempt followed by a good retry is info, not a problem (it must not force exit 6).
+        Assert-NoPy7Processes    # again: a Claude session can start one during the download
         $ok = $false
         $failedCodes = New-Object System.Collections.Generic.List[string]
         foreach ($attempt in 1, 2) {
@@ -620,11 +729,21 @@ if ($Install) {
             $failedCodes.Add([string]$p.ExitCode)
             if ($attempt -lt 2) { Start-Sleep -Seconds 5 }
         }
-        if (-not $ok) { Fail 3 "Installer failed twice (exit codes $($failedCodes -join ', ')). Double-click $exe yourself (no admin needed), then run this script again." }
+        if (-not $ok) {
+            $hint = ''
+            if ($failedCodes -contains '5') {
+                $left = @(Get-Py7Processes)
+                $hint = " Exit code 5 means the installer could not replace files that are in use (usually $Py7Root\bin\pyrevit.exe)." +
+                    $(if ($left.Count) { " $($left.Count) pyrevit.exe process(es) from that folder run now (PID $(@($left | ForEach-Object { $_.ProcessId }) -join ', ')): the 'pyrevit mcp' server of open Claude Code sessions." } else { '' }) +
+                    " Close all Claude Code sessions (or, after the user agrees, run again with -StopMcp), then run this script again."
+            }
+            Fail 3 "Installer failed twice (exit codes $($failedCodes -join ', ')).$hint Or double-click $exe yourself (no admin needed), then run this script again."
+        }
         if ($failedCodes.Count -gt 0) { Info "Installer attempt 1 failed (exit code $($failedCodes[0])); the retry succeeded." }
         $ver = Get-Py7Version
         if (-not $ver -or $ver.Major -lt 7) { Fail 3 "After install, $Py7 does not report version 7+." }
         Say "Installed pyRevit $ver"
+        if ($latestVer -and $ver -lt $latestVer) { Warn "The installer finished, but $Py7 reports $ver, not the latest $latestVer." }
     }
     AmLog 'info' 'Install step finished.' $null
     if (-not $Repoint) { Complete-RepointJournal }
@@ -775,7 +894,20 @@ if ($Verify) {
     $script:AmStep = 'verify'; AmLog 'info' 'Verify step started.' $null
     Say '== Verify =='
     $ver = Get-Py7Version
-    if ($ver -and $ver.Major -ge 7) { Say "pyRevit (per-user): $ver" } else { Warn "pyRevit 7 not installed at $Py7" }
+    if ($ver -and $ver.Major -ge 7) {
+        Say "pyRevit (per-user): $ver"
+        # Update check. A notice, not a problem: the setup works, and an update needs Revit closed.
+        $latest = Get-LatestRelease
+        $latestVer = Get-ReleaseVersion $latest.Release
+        if (-not $latestVer) {
+            $why = if ($latest.Error) { $latest.Error } else { "The latest release '$($latest.Release.tag_name)' has no version number that this script can read." }
+            Notice "Update check skipped. $why"
+        } elseif ($ver -lt $latestVer) {
+            Notice "pyRevit $ver installed, $latestVer available. To update: close Revit, then run this script with -Install -Repoint -Verify."
+        } else {
+            Say "pyRevit update check: $ver installed, latest release $latestVer. Up to date."
+        }
+    } else { Warn "pyRevit 7 not installed at $Py7" }
 
     $userManifests = @(Get-ChildItem (Join-Path $UserAddins '*\pyRevit*.addin') -ErrorAction SilentlyContinue)
     $machineFiles  = @(Get-ChildItem (Join-Path $MachineAddins '*\pyRevit*.addin') -ErrorAction SilentlyContinue)

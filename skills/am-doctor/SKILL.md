@@ -42,6 +42,7 @@ Diagnose archi-magic problems with the tested script `scripts/doctor.ps1` in thi
 | Code | What it means | Fix (`-Fix <CODE>` runs) |
 |---|---|---|
 | PY7_MISSING | `%APPDATA%\pyRevit-Master\bin\pyrevit.exe` is missing or older than 7. | Full am-pyrevit7-setup run (install, repoint, agent, verify). |
+| PY7_UPDATE | Info only. pyRevit 7 works, and GitHub has a newer release (`pyRevit X installed, Y available`). If GitHub cannot be reached, the line says the update check was skipped. | User closes Revit first. Then am-pyrevit7-setup `-Install -Repoint -Verify`. |
 | REPOINT_NEEDED | A Revit year has the IT-installed pyRevit manifest but no per-user manifest that loads pyRevit 7. This happens after any pyRevit update or `pyrevit attach`. | am-pyrevit7-setup `-Repoint -Verify`. |
 | YEAR_NOT_ATTACHED | A Revit year is installed but has no pyRevit manifest at all, neither machine-wide nor per-user. This happens when Revit was installed after setup ran. | am-pyrevit7-setup `-Repoint -Verify`. |
 | INSTALL_CRASH | A setup log shows the installer crash ("Access violation ... ucrtbase.dll", exit 1). The cause was the installer `/LOG` flag. Severity is `info` when pyRevit 7 is installed now. | am-pyrevit7-setup `-Install -Force` (no `/LOG`). Revit must be closed. |
