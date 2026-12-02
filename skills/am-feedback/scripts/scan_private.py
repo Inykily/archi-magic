@@ -40,6 +40,14 @@ from typing import Dict, List, Optional, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATTERN_FILE = os.path.join(HERE, "private-patterns.txt")
 LINE_SPLIT = re.compile(r"\r\n|\n|\r")
+# Text that is not plain text. NUL bytes (UTF-16 or UTF-32 read as UTF-8), C0 control characters
+# other than tab, line feed and carriage return, DEL, and invisible or direction-control characters
+# (U+00AD, U+180E, U+200B-U+200F, U+202A-U+202E, U+2060-U+2064, U+2066-U+206F, and U+FEFF after
+# the start of the file) split a pattern without changing how a person reads the line. The scan
+# does not remove them and go on: it refuses the file. scan-private.ps1 uses the same class.
+NOT_PLAIN_TEXT = re.compile(
+    r"[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F­᠎​-‏‪-‮"
+    r"⁠-⁤⁦-⁯﻿]")
 
 EXIT_CLEAN = 0
 EXIT_HITS = 1
@@ -69,9 +77,13 @@ def read_text(path: str) -> str:
     except (IOError, OSError) as exc:
         raise ScanError("cannot read %s (%s)" % (path, exc.__class__.__name__))
     try:
-        return raw.decode("utf-8-sig")
+        text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise ScanError("not UTF-8 text: %s" % path)
+    if NOT_PLAIN_TEXT.search(text):
+        # Name the file and the reason, never the text.
+        raise ScanError("control or invisible characters (not plain text) in %s" % path)
+    return text
 
 
 def split_lines(text: str) -> List[str]:

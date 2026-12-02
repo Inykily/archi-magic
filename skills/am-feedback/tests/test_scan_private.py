@@ -364,3 +364,75 @@ def test_powershell_twin_agrees_on_the_bypass_and_credential_drafts(tmp_path, mo
     assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps
     code_ps, out_ps = run_ps(str(tmp_path / "missing.md"))
     assert code_ps == 2 and "CLEAN" not in out_ps
+
+
+# ---- Fix 1: text that is not scannable is an error, never clean (decoder bypass) ------------------
+
+NOT_TEXT = ("control or invisible characters (not plain text) in %s")
+
+
+def error_line(draft):
+    return "SCAN ERROR: " + NOT_TEXT % draft + ". This is not a clean scan."
+
+
+@pytest.mark.parametrize("codec", ["utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"])
+def test_wide_text_without_a_bom_is_an_error_not_clean(tmp_path, codec):
+    draft = tmp_path / "d.md"
+    draft.write_bytes("/Users/jdoe/project\n".encode(codec))
+    code, out = scan(str(draft))
+    assert (code, out.strip()) == (2, error_line(str(draft)))
+    assert "jdoe" not in out
+
+
+def test_utf16_with_a_bom_stays_an_error(tmp_path):
+    draft = tmp_path / "d.md"
+    draft.write_bytes("/Users/jdoe/project\n".encode("utf-16"))
+    code, out = scan(str(draft))
+    assert (code, out.strip()) == (2, "SCAN ERROR: not UTF-8 text: %s. This is not a clean scan." % draft)
+
+
+SPLITTERS = ["​", "‌", "‍", "‎", "‏", "‪", "‫", "‬", "‭",
+             "‮", "⁠", "﻿", "\x00", "\x01", "\x0b", "\x0c", "\x1b", "\x7f"]
+
+
+@pytest.mark.parametrize("ch", SPLITTERS, ids=lambda c: "U+%04X" % ord(c))
+@pytest.mark.parametrize("shape", ["/Us%sers/jdoe/x", "C:" + BS + "Us%sers" + BS + "jdoe", "jdoe@exa%smple.com"])
+def test_a_control_or_invisible_character_inside_text_is_an_error(tmp_path, ch, shape):
+    draft = write(tmp_path / "d.md", "Context\n" + shape % ch + "\n")
+    code, out = scan(draft)
+    assert (code, out.strip()) == (2, error_line(draft))
+
+
+def test_a_bom_at_the_start_and_ordinary_whitespace_stay_scannable(tmp_path):
+    plain = write(tmp_path / "plain.md", "Fix the door.\nSecond line.\n")
+    bom = write(tmp_path / "bom.md", "﻿Fix the door.\n")
+    ws = write(tmp_path / "ws.md", "col1\tcol2\r\nrow\tdata\r\n\r\nlast\n")
+    long300 = write(tmp_path / "long.md", ("word " * 60).strip() + "\n")
+    for draft in (plain, bom, ws, long300):
+        code, out = scan(draft)
+        assert code == 0, out
+        assert out.startswith("SCAN CLEAN: 1 file(s)")
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_text_that_is_not_scannable(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    cases = {}
+    for codec in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be", "utf-16"):
+        p = tmp_path / ("w-" + codec + ".md")
+        p.write_bytes("/Users/jdoe/project\n".encode(codec))
+        cases[codec] = str(p)
+    for ch in ("​", "‮", "⁠", "﻿", "\x00", "\x1b", "\x7f"):
+        cases["U+%04X" % ord(ch)] = write(tmp_path / ("c-%04X.md" % ord(ch)), "a /Us" + ch + "ers/jdoe\n")
+    for name, path in sorted(cases.items()):
+        code_py, out_py = scan(path)
+        code_ps, out_ps = run_ps(path)
+        assert code_py == code_ps == 2, (name, out_ps)
+        assert out_py == out_ps, name
+    for ok in (tmp_path / "ws.md", ):
+        write(ok, "col1\tcol2\r\nrow\tdata\r\n")
+        code_ps, out_ps = run_ps(str(ok))
+        assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps
+    write(tmp_path / "bom.md", "﻿Fix the door.\n")
+    code_ps, out_ps = run_ps(str(tmp_path / "bom.md"))
+    assert code_ps == 0 and "SCAN CLEAN" in out_ps, out_ps

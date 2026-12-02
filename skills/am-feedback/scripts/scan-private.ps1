@@ -39,6 +39,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $Opts = [Text.RegularExpressions.RegexOptions]::IgnoreCase
 $Utf8Strict = New-Object Text.UTF8Encoding($false, $true)
+# Not plain text: NUL and other C0 controls (not tab, LF, CR), DEL, invisible and direction-control
+# characters. Same class as NOT_PLAIN_TEXT in scan_private.py. The scan refuses such a file.
+$NotPlainText = '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F­᠎​-‏‪-‮⁠-⁤⁦-⁯﻿]'
 
 function Write-Line([string]$Text) { [Console]::Out.WriteLine($Text) }
 
@@ -53,7 +56,13 @@ function Read-ScanText([string]$P) {
     try { $bytes = [IO.File]::ReadAllBytes($full) } catch { Stop-Scan "cannot read $P" }
     $start = 0
     if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { $start = 3 }
-    try { return $Utf8Strict.GetString($bytes, $start, $bytes.Length - $start) } catch { Stop-Scan "not UTF-8 text: $P" }
+    $text = $null
+    try { $text = $Utf8Strict.GetString($bytes, $start, $bytes.Length - $start) } catch { Stop-Scan "not UTF-8 text: $P" }
+    if ([regex]::IsMatch($text, $NotPlainText)) {
+        # Name the file and the reason, never the text.
+        Stop-Scan "control or invisible characters (not plain text) in $P"
+    }
+    return $text
 }
 
 function Split-Lines([string]$Text) { return ,([regex]::Split($Text, "\r\n|\n|\r")) }
