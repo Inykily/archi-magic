@@ -9,6 +9,11 @@
 # match, so text next to it is still scanned. Never write an allow rule that starts or ends
 # with a wildcard (PR 344: such rules hid an email and a user path).
 # The credential canaries are fake and shorter than a real key, so no real-looking secret sits here.
+# The pin line below names every deny rule: kind, "deny", the count, the comma-separated names.
+# Both scanners refuse a file whose deny rules differ from the pin, so a file that lost a rule
+# (a cut or a bad merge) is an error, not a quieter scan. To add a rule: add its deny line and
+# add its name to the pin (and raise the count).
+pin	deny	20	user-profile-path,home-path,at-sign,long-number,guid,link,cred-github-token,cred-api-key-shape,cred-slack-token,cred-aws-key-id,cred-google-api-key,cred-jwt,cred-private-key-block,cred-key-value,cred-bearer,cred-url-userinfo,cred-basic-auth,cred-flag-glued-password,cred-cookie,cred-curl-user
 deny	user-profile-path	[a-z]:[\\/]+users[\\/]	see D:\Users\jdoe\notes.txt
 deny	home-path	/(users|home)/	see /Users/jdoe/notes.txt
 deny	at-sign	@	write to jdoe@example.com
@@ -21,8 +26,12 @@ deny	cred-slack-token	xox[abprs]-[a-z0-9-]{10,}	token xoxb-xxxxxxxxxxxx
 deny	cred-aws-key-id	(^|[^a-z0-9])akia[0-9a-z]{12,}	id AKIAXXXXXXXXXXXX
 deny	cred-google-api-key	(^|[^a-z0-9])aiza[a-z0-9_-]{20,}	key AIzaxxxxxxxxxxxxxxxxxxxx
 deny	cred-jwt	eyj[a-z0-9_-]{5,}\.[a-z0-9_-]{5,}\.[a-z0-9_-]+	jwt eyJhbGci.eyJzdWIi.c2ln
-deny	cred-private-key-block	-{3,}begin [a-z ]*private key	---BEGIN PRIVATE KEY---
+deny	cred-private-key-block	(?<!-)-{3,}begin [a-z ]*private key	---BEGIN PRIVATE KEY---
 deny	cred-key-value	(password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)["']?\s*[:=]\s*["']?[^\s"'<\[]	set password=abc
 deny	cred-bearer	bearer\s+[a-z0-9._~+/=-]{8,}	header Bearer abcdefgh12345678
 deny	cred-url-userinfo	://[^\s/@:]+:[^\s/@]+@	clone https://jdoe:pw@host.example/r
+deny	cred-basic-auth	\bbasic\s+(?=[a-z0-9+/]*[0-9+/=])[a-z0-9+/]{8,}={0,2}	X-Auth: Basic abcdefg123456
+deny	cred-flag-glued-password	\bmysql\w*[^\r\n]{0,200}?\s(?-i:-p)\S	mysql -u root -pabc123 db
+deny	cred-cookie	\bcookie\s*:\s*[^\s=;]+=\S	Cookie: sid=abc123
+deny	cred-curl-user	\bcurl\b[^\r\n]{0,200}?\s(?:-u\s*|--user[\s=]+)[^\s:]+:\S	curl -u jdoe:abc123 host
 allow	plugin-id	(?<![\w.+-])archi-magic@archi-magic(?![\w-]|\.\w)	run claude plugin update archi-magic@archi-magic now
