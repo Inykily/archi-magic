@@ -10,7 +10,7 @@ The game only draws on screen (a Rhino `DisplayConduit`). It does not add, chang
 
 You need Rhino 8 (Python 3 scripts). The game is one file: `rhino/buildlings.py`.
 
-- With the plugin: `/plugin install am-rhino-buildlings@archi-magic`. Then type `/buildlings` in Claude Code. Claude shows you the full path of the file.
+- With the plugin: `/plugin install am-rhino-buildlings@archi-magic`. Then type `/am-rhino-buildlings` in Claude Code. Claude shows you the full path of the file.
 - Without the plugin: download `rhino/buildlings.py` from this repo to any folder.
 
 ## Start
@@ -59,7 +59,7 @@ Press Esc, or pick `Quit`. The panel goes away at once. The game always switches
 |---|---|
 | `rhino/buildlings.py` | The game. Part 1 (core) is plain Python with no Rhino import: creatures, moves, the material ring, battle rules, the site plan and the wireframe shapes. Part 2 is the Rhino 8 front end: the conduit and the command-line prompts. |
 | `tests/test_core.py` | Tests for Part 1. They run without Rhino: `py -3 -m pytest -q tests` in this folder. |
-| `commands/buildlings.md` | The `/buildlings` command. It tells you how to start the game. |
+| `commands/am-rhino-buildlings.md` | The `/am-rhino-buildlings` command. It tells you how to start the game. |
 
 ## A Revit version
 
