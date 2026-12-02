@@ -17,7 +17,7 @@ Thank you for helping. This page is for people and for AI agents (such as Claude
 - Read `README.md`, section "For maintainers" (how to add a skill, what the checks do).
 - Read `HOUSE-RULES.md`. Edit the rules only there. Every `SKILL.md` ends with a copy that `scripts/sync-house-rules.ps1` writes.
 - For anything the user sees (the 3D viewer, tables, cursors, colors), read `design/DESIGN-SYSTEM.md` **first**, before you write the feature. See "Design".
-- Some files are copies. The 3D viewer files in `skills/am-bim-viewer/viewer/` are copied from `mods/am-bim-viewer/viewer/`. Edit the source, then run `scripts/sync-shared-files.ps1` (and `scripts/sync-design-tokens.ps1` first when you change tokens). The check fails when a copy differs from its source.
+- Some files are copies. The 3D viewer files in `skills/am-model-viewer/viewer/` are copied from `mods/am-model-viewer/viewer/`. Edit the source, then run `scripts/sync-shared-files.ps1` (and `scripts/sync-design-tokens.ps1` first when you change tokens). The check fails when a copy differs from its source.
 
 ## What to run
 
@@ -29,8 +29,8 @@ These are the checks CI runs (see `.github/workflows/check-skills.yml`). Run the
 | No pinned plugin version | `pwsh -File scripts/check-version-bump.ps1` | any change to a `plugin.json` or the marketplace |
 | Repo checks mutation table | `.\scripts\tests\test-checks.ps1` | a change to `scripts/check-*.ps1` |
 | Theme logic | `node design/tests/theme.test.js` | a change to `design/` |
-| 3D viewer (camera, gumball, walk, pet) | in `skills/am-bim-viewer`: `npm ci`, then `npm test`, then `npm run mutate` | a change to the viewer core or template |
-| Viewer in a real browser | open a built page and run `skills/am-bim-viewer/tests/browser-check.js` in the page | a change to the viewer page |
+| 3D viewer (camera, gumball, walk, pet) | in `skills/am-model-viewer`: `npm ci`, then `npm test`, then `npm run mutate` | a change to the viewer core or template |
+| Viewer in a real browser | open a built page and run `skills/am-model-viewer/tests/browser-check.js` in the page | a change to the viewer page |
 | Python skill tests | `python3 -m pytest -q tests` in each `skills/*/tests` that has `test_*.py`. On Windows: `scripts\run-python-tests.ps1` (see below) | a change to those skills |
 | Hooks and doctor | `.\hooks\tests\*.ps1`, `.\skills\am-doctor\tests\*.ps1` | a change to hooks or `am-doctor` |
 | Every `.ps1` parses under Windows PowerShell 5.1 | CI runs it | scripts must be ASCII-only and 5.1-compatible |
@@ -112,7 +112,7 @@ These tips come from sessions where an agent did most of the work.
   Never edit files under `~/.claude/plugins/` by hand. Use `/plugin`, or the `extraKnownMarketplaces` entry in `settings.json` (README, "Install procedure"). One BOM in `known_marketplaces.json` stopped the plugin from loading for weeks, and no hook could warn.
 - **PowerShell: call a quoted exe path with `&`.** `"<path>\gh.exe" auth login` fails with `Unexpected token 'auth'`. Write `& "<path>\gh.exe" auth login`. A tool that winget installed a moment ago is not on PATH in the current session, so you often need its full path.
 - **Show what you did not do.** If the agent could not test a feature live, say what it checked instead (state values, screenshots) and what it could not (sound, long motion).
-- **Browser pane quirks** (see the `am-bim-viewer` skill for the viewer): a page outside the project folder is a static snapshot; opening the same URL again does not reload the page (use a new file name or close the tab); about nine open tabs block new ones.
+- **Browser pane quirks** (see the `am-model-viewer` skill for the viewer): a page outside the project folder is a static snapshot; opening the same URL again does not reload the page (use a new file name or close the tab); about nine open tabs block new ones.
 
 ## Design
 
@@ -138,7 +138,7 @@ archi-magic is a public open-source repository and must NEVER contain any client
 
 Issues, pull requests, documents and test files must not contain project, client or building names, firm abbreviations, file paths with user names, element ids, e-mail addresses, tokens or links to document-management systems. Replace them with neutral words ("the project model", "a manufacturer .rvt", "Firm A"). Scan and desensitize your text before you post it.
 
-Pages made by `am-bim-viewer` contain the geometry, element names, ids and parameters of the model. Do not commit them and do not post them. Keep them out of the repo (for example in a folder that you ignore).
+Pages made by `am-model-viewer` contain the geometry, element names, ids and parameters of the model. Do not commit them and do not post them. Keep them out of the repo (for example in a folder that you ignore).
 
 ### Private-data checklist (before every commit and pull request)
 

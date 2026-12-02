@@ -18,10 +18,10 @@ jobs:
       - name: Time-of-day theme logic
         run: node design/tests/theme.test.js
       - name: Install locked viewer dependency
-        run: npm ci --prefix skills/am-bim-viewer
+        run: npm ci --prefix skills/am-model-viewer
       - name: Python skill tests (offline, every skills/*/tests with test_*.py)
         run: |
-          python3 -m pip install --quiet pytest pypdf ezdxf==1.4.5 -r skills/am-markup-intake/requirements-documents.txt -r skills/am-bim-viewer/requirements-workspace.txt
+          python3 -m pip install --quiet pytest pypdf ezdxf==1.4.5 -r skills/am-markup-intake/requirements-documents.txt -r skills/am-model-viewer/requirements-workspace.txt
           n=0
           for d in skills/*/tests; do
             ls "$d"/test_*.py >/dev/null 2>&1 || continue
@@ -94,11 +94,15 @@ jobs:
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\skills\am-doctor\tests\test-mcp.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\skills\am-doctor\tests\test-policy.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Issue #258: ADDIN_NAME_CLASH, ADDIN_DUPLICATE, ADDIN_OTHER_ID and ADDIN_SHARED_ID findings.
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\skills\am-doctor\tests\test-addin-clash.ps1
           exit $LASTEXITCODE
       # The setup tests use stub pyrevit/claude programs and temp roots. They need no real pyRevit or Claude.
       - name: am-pyrevit7-setup tests (hermetic stubs, temp roots)
         run: |
-          foreach ($t in 'test-undo.ps1', 'test-fresh-mcp.ps1', 'test-stderr-paths.ps1') {
+          # Issue #258: test-repoint-addin-names.ps1 checks pyRevit7.addin, the machine-wide AddInId and one per-user manifest.
+          foreach ($t in 'test-undo.ps1', 'test-fresh-mcp.ps1', 'test-stderr-paths.ps1', 'test-repoint-addin-names.ps1', 'test-repoint-new-year.ps1') {
             "== $t"
             powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\skills\am-pyrevit7-setup\tests\$t"
             if ($LASTEXITCODE -ne 0) { "FAIL: $t exited $LASTEXITCODE"; exit $LASTEXITCODE }

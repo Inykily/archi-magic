@@ -84,6 +84,18 @@ try {
     $r = Invoke-Doctor $json $settings
     Assert-Case 'archi-magic disabled -> info' $r 0 '(?m)^DEPS \| info \|.*disabled'
 
+    # Renamed mod: the old am-bim-viewer is still installed -> warn with the install command.
+    $mv = New-Plugin 'am-bim-viewer' @()
+    $c = $all.Clone(); $c['am-bim-viewer@archi-magic'] = $mv; Write-Installed $c $json
+    $r = Invoke-Doctor $json $noSettings
+    Assert-Case 'old mod am-bim-viewer installed -> warn' $r 1 '(?m)^MOD_RENAMED \| warn \|.*am-bim-viewer@archi-magic.*am-model-viewer.*\| User: run /plugin install am-model-viewer@archi-magic'
+
+    # Only the new mod installed -> no MOD_RENAMED finding.
+    $nv = New-Plugin 'am-model-viewer' @()
+    $c = $all.Clone(); $c['am-model-viewer@archi-magic'] = $nv; Write-Installed $c $json
+    $r = Invoke-Doctor $json $noSettings
+    Assert-Case 'only new mod installed -> no MOD_RENAMED' $r 0 '(?s)^(?!.*MOD_RENAMED).*DEPS \| ok \|'
+
     # -Fix DEPS_MISSING when nothing is missing: exits 0 without calling the CLI.
     Write-Installed $all $json
     $r = Invoke-Doctor $json $noSettings @('-Fix', 'DEPS_MISSING')

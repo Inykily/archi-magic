@@ -5,6 +5,19 @@ Usage:
   python compile_set.py <src_folder> <sheets.json> <out.pdf> [--dry] [--overwrite] [--report <report.json>]
          [--compress] [--no-title-block]
   python compile_set.py --plan <plan.json> <out.pdf> [--dry] [--overwrite] [--report <report.json>] [--compress]
+  python compile_set.py --check-list <sheets.json> <built.pdf>
+  python compile_set.py --edit <existing.pdf> --remove <SHEET> [--remove <SHEET> ...]
+         (--out <new.pdf> | --overwrite) [--dry] [--no-title-block]
+
+--check-list compares a built PDF with the drawing list and builds nothing. It prints
+IN LIST NOT IN PDF, IN PDF NOT IN LIST, NUMBER FORMAT DIFFERS, ORDER DIFFERS and a COUNT line.
+Dot, dash and space in sheet numbers are ignored ("XX1.0" = "XX1-0").
+
+--edit removes sheets from a PDF that exists, with no rebuild. It finds the pages from the
+/SheetManifest when that fits the pages and bookmarks, else from the bookmarks, and then checks the
+title block of each page to remove. A sheet not in the PDF, or a bookmark that the title block
+contradicts, stops it (exit 8) before it writes. Without --out, --overwrite replaces the PDF and
+keeps "<name>.backup-<date>-<time>.pdf" next to it.
 
 --plan builds from the page plan of find_sources.py (many folders, pages inside combined PDFs).
 The scan rules below then belong to find_sources.py; the build, overwrite, manifest and verify
@@ -33,7 +46,7 @@ Rules (fixed, so every package compiles the same way):
   what changed.
 Exit codes: 0 ok, 2 bad arguments, 3 pypdf missing, 4 output exists (no --overwrite),
 5 output locked (open in another program), 6 a source PDF has more than one page,
-7 verification failed.
+7 verification failed, 8 --edit stopped (sheet not in the PDF, or bookmark and title block disagree).
 """
 import argparse
 import datetime
@@ -264,6 +277,208 @@ def read_manifest(path):
         return None
 
 
+LEAD_SHEET = re.compile(r"^\s*([A-Z]{1,3}\s?-?\s?\d{1,4}(?:[.\-]\d{1,3})?[A-Z]?)(?![0-9A-Za-z])", re.I)
+
+
+def norm_sheet(s):
+    """'XX1.0', 'XX1-0' and 'XX 1 0' compare as equal. Pure logic."""
+    return re.sub(r"[\s\-\.]", "", s or "").upper()
+
+
+def lead_sheet(title):
+    """The sheet number at the start of a bookmark title, or None. Pure logic."""
+    m = LEAD_SHEET.match(title or "")
+    return re.sub(r"\s+", "", m.group(1)).upper() if m else None
+
+
+def outline_flat(reader):
+    """[(title, page index)] for every bookmark, in outline order. Page -1 = no page."""
+    out = []
+
+    def walk(ol):
+        for o in ol:
+            if isinstance(o, list):
+                walk(o)
+                continue
+            try:
+                pg = reader.get_destination_page_number(o)
+            except Exception:
+                pg = None
+            out.append((getattr(o, "title", "") or "", -1 if pg is None else pg))
+    try:
+        walk(reader.outline)
+    except Exception:
+        pass
+    return out
+
+
+def manifest_matches(manifest, n, outline):
+    """True when the stored page list fits the file: one entry per page, and the first bookmark of
+    each page is the bookmark in the list. A file edited in another program fails this."""
+    if not isinstance(manifest, list) or len(manifest) != n or n == 0:
+        return False
+    first = {}
+    for title, pg in outline:
+        first.setdefault(pg, title)
+    return all(isinstance(m, dict) and m.get("bookmark") == first.get(i) for i, m in enumerate(manifest))
+
+
+def compare_list(listed, in_pdf):
+    """Pure logic: compare drawing list sheets with the sheets of a built PDF (both in order).
+    Dot, dash and space in numbers are ignored. Returns the report lines."""
+    lk = {}
+    for s in listed:
+        lk.setdefault(norm_sheet(s), s)
+    pk = {}
+    for s in in_pdf:
+        pk.setdefault(norm_sheet(s), s)
+    lines = ["IN LIST NOT IN PDF  " + s for k, s in lk.items() if k not in pk]
+    lines += ["IN PDF NOT IN LIST  " + s for k, s in pk.items() if k not in lk]
+    both = [k for k in lk if k in pk]
+    for k in both:
+        if re.sub(r"\s+", "", lk[k]).upper() != re.sub(r"\s+", "", pk[k]).upper():
+            lines.append("NUMBER FORMAT DIFFERS  list %s, PDF %s" % (lk[k], pk[k]))
+    pdf_order = [k for k in pk if k in lk]
+    for i, (x, y) in enumerate(zip(both, pdf_order)):
+        if x != y:
+            lines.append("ORDER DIFFERS  first at position %d of the shared sheets: list %s, PDF %s" % (i + 1, lk[x], pk[y]))
+            break
+    lines.append("COUNT     list %d, PDF %d, in both %d" % (len(lk), len(pk), len(both)))
+    return lines
+
+
+def check_list(sheets_path, pdf_path):
+    """--check-list: read only. Prints the compare lines. Builds and changes nothing."""
+    from pypdf import PdfReader
+    with open(sheets_path, encoding="utf-8") as fh:
+        listed = [s["sheet"].strip() for s in json.load(fh)]
+    r = PdfReader(long_path(pdf_path))
+    outline = outline_flat(r)
+    manifest = read_manifest(long_path(pdf_path))
+    if manifest_matches(manifest, len(r.pages), outline):
+        in_pdf = [m["sheet"] for m in manifest]
+    else:
+        print("NOTE      no matching page list in the PDF: sheet numbers come from the bookmarks")
+        in_pdf = [s for s in (lead_sheet(t) for t, pg in outline if pg >= 0) if s]
+    for line in compare_list(listed, in_pdf):
+        print(line)
+    return 0
+
+
+def edit_pdf(path, remove, out, overwrite, dry, read_title_block=True):
+    """--edit: remove sheets from a PDF that exists, with no rebuild. Returns an exit code."""
+    import shutil
+    from pypdf import PdfReader, PdfWriter
+    r = PdfReader(long_path(path))
+    n = len(r.pages)
+    outline = outline_flat(r)
+    manifest = read_manifest(long_path(path))
+    use_manifest = manifest_matches(manifest, n, outline)
+    if manifest and not use_manifest:
+        print("MANIFEST NOT USED  the page list stored in the PDF does not match its pages and bookmarks. "
+              "Bookmarks are used.")
+    pages_of, names = {}, {}
+    if use_manifest:
+        for i, m in enumerate(manifest):
+            pages_of.setdefault(norm_sheet(m["sheet"]), set()).add(i)
+            names.setdefault(norm_sheet(m["sheet"]), m["sheet"])
+    else:
+        for title, pg in outline:
+            sh = lead_sheet(title)
+            if sh and 0 <= pg < n:
+                pages_of.setdefault(norm_sheet(sh), set()).add(pg)
+                names.setdefault(norm_sheet(sh), sh)
+    sheets_on = {}
+    for k, pgs in pages_of.items():
+        for pg in pgs:
+            sheets_on.setdefault(pg, []).append(k)
+    stop, drop = [], {}
+    for s in remove:
+        k = norm_sheet(s)
+        if k not in pages_of:
+            stop.append("NOT IN PDF  " + s.strip().upper())
+            continue
+        pgs = sorted(pages_of[k])
+        if len(pgs) > 1:
+            stop.append("SHEET ON TWO PAGES  %s: %s" % (names[k], ", ".join("p%d" % (p + 1) for p in pgs)))
+            continue
+        if len(sheets_on[pgs[0]]) > 1:
+            stop.append("PAGE WITH TWO BOOKMARKS  p%d: %s" % (pgs[0] + 1, ", ".join(names[x] for x in sheets_on[pgs[0]])))
+            continue
+        drop[pgs[0]] = names[k]
+    if not use_manifest and read_title_block and drop:
+        try:
+            import pdfplumber  # noqa: F401
+            import find_sources as fs
+        except ImportError:
+            fs = None
+            print("NOTE      pdfplumber missing: the title blocks of the pages to remove are not checked")
+        if fs is not None:
+            want = {k: names[k] for k in names}
+            for pg, sh in sorted(drop.items()):
+                toks = fs.title_block_tokens((path, pg))[2]
+                tsh, sure = fs.pick_title_block_ex(toks, want)
+                if tsh and sure and norm_sheet(tsh) != norm_sheet(sh):
+                    stop.append("BOOKMARK MISMATCH  %s p%d: bookmark %s, title block %s" % (
+                        os.path.basename(path), pg + 1, sh, tsh))
+                elif not tsh:
+                    print("TITLE BLOCK NOT READ  p%d %s: the bookmark is used" % (pg + 1, sh))
+    for line in stop:
+        print(line)
+    if stop:
+        print("STOP: nothing was written. Check the lines above with the user.")
+        return 8
+    target = out or path
+    same = os.path.normcase(os.path.abspath(target)) == os.path.normcase(os.path.abspath(path))
+    if not out and not overwrite:
+        print("Give --out <new.pdf>, or --overwrite to replace the PDF (a backup goes next to it).")
+        return 2
+    if out and os.path.exists(out) and not overwrite:
+        print("STOP: the output exists. Ask the user, then run again with --overwrite or a new name.")
+        return 4
+    for pg, sh in sorted(drop.items()):
+        print("REMOVED   %s  p%d" % (sh, pg + 1))
+    if dry:
+        return 0
+    keep = [i for i in range(n) if i not in drop]
+    w = PdfWriter()
+    expected = []
+    for j, i in enumerate(keep):
+        w.add_page(r.pages[i])
+        for title, pg in outline:
+            if pg == i:
+                w.add_outline_item(title=title, page_number=j)
+                expected.append(title)
+    w.page_mode = "/UseOutlines"
+    meta = {k: v for k, v in (r.metadata or {}).items() if k != "/SheetManifest" and isinstance(v, str)}
+    kept = [manifest[i] for i in keep] if use_manifest else None
+    if kept is not None:
+        meta["/SheetManifest"] = json.dumps(kept, ensure_ascii=False)
+    w.add_metadata(meta)
+    if same:
+        stem = os.path.splitext(path)[0]
+        backup = "%s.backup-%s.pdf" % (stem, datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        shutil.copy2(long_path(path), long_path(backup))
+        print("BACKUP    " + backup)
+    tmp = target + ".partial"
+    with open(long_path(tmp), "wb") as fh:
+        w.write(fh)
+    try:
+        os.replace(long_path(tmp), long_path(target))
+    except PermissionError:
+        os.remove(long_path(tmp))
+        print("STOP: the output is locked. Close it in Bluebeam or Acrobat, then run again.")
+        return 5
+    r2 = PdfReader(long_path(target))
+    got = [t for t, pg in outline_flat(r2)]
+    ok = len(r2.pages) == len(keep) and got == expected
+    if kept is not None:
+        ok = ok and read_manifest(long_path(target)) == kept
+    print("VERIFY    pages %d, bookmarks %d, removed %d, %s" % (len(r2.pages), len(got), len(drop), "OK" if ok else "FAILED"))
+    print("OUTPUT    " + target)
+    return 0 if ok else 7
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("src", nargs="?")
@@ -281,6 +496,11 @@ def main(argv=None):
     ap.add_argument("--compress", action="store_true", help="compress page content and merge identical objects")
     ap.add_argument("--no-title-block", action="store_true",
                     help="do not read title blocks of files that share one sheet number")
+    ap.add_argument("--check-list", nargs=2, metavar=("SHEETS_JSON", "BUILT_PDF"),
+                    help="compare a built PDF with the drawing list; builds nothing")
+    ap.add_argument("--edit", metavar="EXISTING_PDF", help="remove sheets from this PDF, with no rebuild")
+    ap.add_argument("--remove", action="append", default=[], help="sheet to remove with --edit (repeatable)")
+    ap.add_argument("--out", dest="edit_out", help="new file for --edit (without it, --overwrite replaces the PDF after a backup)")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # file names can hold characters the Windows console code page lacks
         if hasattr(stream, "reconfigure"):
@@ -296,6 +516,13 @@ def main(argv=None):
         print("pypdf", pypdf.__version__)
         return 0
     raise_pypdf_limits()
+    if a.check_list:
+        return check_list(*a.check_list)
+    if a.edit:
+        if not a.remove:
+            print("Give one --remove <sheet> for each sheet to remove.")
+            return 2
+        return edit_pdf(a.edit, a.remove, a.edit_out, a.overwrite, a.dry, not a.no_title_block)
     drop = {x.strip().upper() for x in a.exclude}
     if a.plan:
         a.out = a.out or a.sheets or a.src

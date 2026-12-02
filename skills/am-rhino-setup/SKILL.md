@@ -62,6 +62,8 @@ Read these pages before you script or model in Rhino:
 - `references/rhino-gotchas.md`: slot ids and renamed slots, what to do after a timeout or a dropped call, unit and tolerance loss on `open_doc`, viewport capture size and mirror problems, and a RhinoCommon symptom-cause-fix table.
 - `references/massing-iteration.md`: make the next massing option in a new file (naming, hidden layers, Booleans, checks, units and tolerance).
 - `references/texture-repath.md`: move texture images to a project folder and repath them without embedding them again.
+- `references/floor-layout-study.md`: typical floor layout study on a tower outline (zones, rooms, cores, support, smoke compartments), with the division rules and the programme check.
+- `references/write-back-working-file.md`: write results back into the working `.3dm` (lock check, backup, `OpenHeadless`, save with render meshes, read back and count).
 
 ## Fallback: RhinoCode CLI and the script server
 

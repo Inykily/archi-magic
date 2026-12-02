@@ -1,0 +1,94 @@
+# Recipe: simulated presentation page (issues #324, #325)
+
+Use this recipe when the user wants a live page that shows a model with life in it: people on a floor plan, traffic on a site, a walk-through, a guided tour or a video. It is the working method and the list of known traps. It is not a feature of the viewer page in this skill yet. Build the simulation in a custom page, and follow these steps.
+
+Status: the viewer in this skill has no people, traffic, ambient occlusion or post-processing. The follow-up work is in #318 (site traffic), #321 (foot traffic), #322 (walk-through) and #323 (figures). Each of them needs layer or room data that the `am-model-viewer/1` schema does not carry yet.
+
+## 1. Organise the work
+
+- **Use a live review loop.** The designer watches the page and sends short notes, for example "the label is in the wall". Edit, load, look. Do not add review agents or review packages to a loop where a person reviews at a glance.
+- **Keep one running list.** Requests often arrive during a task. When one message holds several separate requests, file them first as one epic with one item for each request. Then do them in order.
+- **Use subagents only for independent work.** Good examples are web research with cited sources, an asset licence check and a colour palette. Keep all edits to the one page script in the main session.
+- **Make small pull requests.** Merge each one with a merge commit. Deploy from a clean checkout of `main`.
+
+## 2. Put the plan in config, not in code
+
+The client team will change the plan. So every number that the team can change goes into one config object, with its source in a comment.
+
+- Examples: head counts by hour as `[from, to, count]` ranges, staff-to-room ratios, call rates, task minutes, station positions as points, and the plan's label.
+- A page overrides any part of the default plan. Objects merge. Arrays replace.
+- Generate the rule text that the page shows from the same numbers. Then a new plan reads correctly with no code change.
+- Write each default with its source. Every number on an efficiency card must trace to a config value or a cited source.
+- **Read back each config edit.** A comment pasted into a one-line object can remove a value. That is still valid syntax, so a syntax check does not find it.
+
+## 3. The verification ladder
+
+Each check must be able to fail. Show it failing once on a known-bad input before you trust a pass.
+
+| Step | What to do | Why |
+|---|---|---|
+| 1. Independent oracle | Test sampled positions (walkers, cars) against the designer's own outlines from the model, not against the simulation's own grid. Ask for at least 99% inside. | The simulation's grid can be wrong in the same way as the simulation. An approximate outline gives an approximate result: do not accept it as evidence. |
+| 2. Positive controls | Run the private-data scan and the syntax check once on a known-bad file. | A check that never fails proves nothing. This is how the `node --check` trap below was found. |
+| 3. Behaviour metrics | Compare rates with the source: events per hour, waits (mean and 90th percentile), distance per shift, where people gather. | A count that looks right can give the wrong behaviour. Compare rates per hour with the source, not the number of people on screen. |
+| 4. Deterministic stepping | Give the page a debug hook, for example `debug.frame(t)`, that draws one frame at time `t`. Step tour shots and motion phases by hand. | A background tab throttles animation frames. Free-running captures are not repeatable. |
+| 5. Render hooks for short-lived artefacts | Count what each render pass draws with a `scene.onBeforeRender` hook, for 10 frames. | Some artefacts show only with moving content. A screenshot of a moving crowd is not a reliable test. A count is. |
+| 6. Side views for motion | Judge a walk cycle from the side, at four phases. | A chase camera behind the figure hides knee and arm errors. |
+| 7. Live state | After each deploy, hash the files at the public URL. Compare them with the merged commit. Check that a retired file returns 404. Open the live page. | A merged pull request is not a deployed page. |
+
+## 4. Known traps
+
+### Rendering
+
+- **An ambient-occlusion pass renders rigged meshes without the rig.** GTAO (three.js `GTAOPass`) draws the scene again with its own normal material through `renderOverride`. That material does not know the vertex-shader rig. So the AO buffer holds each figure in its rest pose, and a still "ghost" shows behind each walker.
+  - Fix: wrap the pass's `renderOverride` and hide the rigged meshes for that pass only. Shadows still come from the rigged depth material.
+  - Rule: any pass that renders with an override material (AO, outlines, picking, depth pre-pass) must apply the same vertex deformation, or leave the deformed meshes out.
+  - Check: count the figure meshes that are visible in each pass (step 5 of the ladder). Expect 0 in the AO normal pass.
+- **Sprites under an orthographic camera.** A sprite with `sizeAttenuation: false` is sized in world units under an orthographic (plan) camera, so it becomes very small. A canvas texture can also show dark boxes around the text. Use HTML labels that you project each frame. They stay sharp and keep their size in plan and in perspective.
+- **Signs on walls.** A camera-facing sprite cuts into the wall at an angle. Use a flat sign mounted on the corridor face of the wall.
+- **A large polygon offset draws an overlay over everything.** A heat-map layer on the floor flickers at a distance (z-fighting). A large `polygonOffset` (for example -8) stops the flicker, but at an angle it draws the heat in front of wall bases and feet. Use a small offset (-1 or -2) and lift the layer a little (about 0.1 ft).
+- **Edge lines can count as floor.** `LineSegments2` objects have `isMesh` true. Filter `isLineSegments2`, `isLine2` and `LineMaterial` before you sample surfaces. Take the floor height from the top of the surfaces.
+- **Ambient occlusion at eye level.** Site-scale AO shows as grain on interior walls. Turn it off while the camera is at eye level.
+
+### Geometry and pairing
+
+- **Nearest-only pairing leaves every other item out.** Doors were placed between partition ends that face a corridor. When each end paired only with its nearest neighbour, evenly spaced ends paired off two by two, and every other room got no door. Pair each end with its nearest neighbour and also with the nearest end in the opposite direction.
+- **Check what a layer holds before you use it.** A layer with "room" in its name held the partitions. The rooms were one zone surface.
+- **Check a morph before you plan it.** Two exported poses can have the same vertex count and a different vertex order. Compare edge lengths between the two meshes before you plan to morph one into the other.
+- **Check an asset before you build on it.** Read the GLB JSON for `skins` and `animations`. "The figures are rigged" was not true.
+
+### Motion and camera
+
+- **Do not fake a walk by mirroring.** A mirrored pose (negative scale) flips the normals, so the light jumps each step, and it reads as a flip-book.
+- **Keep the modelled normals.** Normals recomputed on a non-indexed triangle list give flat shading.
+- **Ease by elapsed time.** A fixed share per frame drags at a low frame rate. Use `k = 1 - (1 - k60) ** (dt * 60)`, where `k60` is the share for one 60 Hz frame.
+- **Turn the heading by angle.** A vector lerp passes through zero on a U-turn and flips the camera. Ease the angle the short way round, and cap the turn rate.
+- **Hide people near an eye-level camera.** Do not draw people within about 3 ft of the camera.
+- **Pick small things by distance to the ray.** People are a few pixels wide. Pick the nearest one within about 18 px, not by mesh raycast.
+
+### Tooling and release
+
+- **`node --check` is not an ES module check.** `node --check file.js` does not parse a browser ES module as a module. Use `node --input-type=module --check < file.js`. For a script inside an HTML page, copy the script body to a `.mjs` file and check that.
+- **Merged is not deployed.** Hash the files at the public URL and compare them with the merged commit (ladder step 7). Better: let the hosting deploy `main`, or let the merge step start the deploy and the hash check.
+
+## 5. Rigged walking figures (pattern for #323)
+
+Use this when the page shows people as static figures with no skeleton. `SkinnedMesh` does not instance, so do the rig in the vertex shader.
+
+1. **Start from neutral figures.** Assign roles in data, so any figure can take any role. Offer the generic path first. A ready-made avatar library can tie roles to one look, and a team can reject it for that.
+2. **Rig at load.** Measure the joints on each mesh as a share of its height.
+   - Legs: assign by side (+1 or -1 from the lateral position). Fade the leg weight over the hips. Add a shin weight below the knee.
+   - Arms: below the armpit, each arm is its own connected piece of the mesh. The largest piece is the body. Measure the shoulder and elbow pivots on the mesh.
+3. **Give each instance a gait attribute.** The phase comes from the ground covered. The amplitude comes from the speed.
+4. **Deform in the vertex shader.** Rotate the shin about the knee, then the leg about the hip. Swing the arms against the legs. Lift the body a little at mid-stance. Typical ranges: thigh about +/- 23 degrees, knee 6 to 60 degrees with the peak in the swing.
+5. **Use the same deformation in every material that draws the figure.** That is the colour material and the shadow depth material. Hide the figures in every other override pass (see "An ambient-occlusion pass renders rigged meshes without the rig").
+6. **Dress by role with vertex colours.** Split each mesh by height bands and connected pieces. Keep one palette for each role. Share the position, normal and rig buffers between the variants, so only the colours cost memory.
+7. **Choose role colours by hue distance.** Keep the interface accent colour for the interface only. Note: the viewer in this skill uses grays only (`design/DESIGN-SYSTEM.md`). Role colours need an exception from the maintainer.
+8. **Check from the side at four phases** (ladder step 6), and count the figures in each render pass (ladder step 5).
+
+## 6. Acceptance checks
+
+- A new floor or building type can be set up from this recipe alone.
+- At least 99% of sampled positions are inside the designer's outlines.
+- The hashes of the live files match the merged commit.
+- The console shows no errors.
+- Each number on the efficiency card traces to a config value or a cited source.

@@ -5,7 +5,7 @@ Runs under IronPython 2.7 (inside Revit) and CPython 3 (tests). No f-strings,
 no type annotations, no nonlocal. No Revit imports: this module never touches
 the model.
 
-Request contract (what the am-bim-viewer "Copy changes for Revit" button makes):
+Request contract (what the am-model-viewer "Copy changes for Revit" button makes):
     {"kind": "element-transforms", "source": "am-bim-viewer", "units": "ft",
      "items": [{"id": 123, "name": "...", "category": "...",
                 "move": [dx, dy, dz], "rotateZ": 15.0, "pivot": [x, y, z]}]}
