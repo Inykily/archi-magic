@@ -32,6 +32,7 @@ With the archi-magic plugin installed, ask Claude Code to "set up pyRevit 7". Th
 
 ## Good to know
 
+- **Updates:** each run compares the installed pyRevit with the latest release on GitHub. It installs when the installed version is older, and skips when it is the same or newer. `-Verify` prints `pyRevit X installed, Y available` when an update exists. To update, close Revit and run `Setup-pyRevit7.cmd` (or `-Install -Repoint -Verify`). If GitHub cannot be reached and pyRevit 7 is already installed, the script prints a warning and continues.
 - **Re-run the kit after any pyRevit update.** The pyRevit installer and `pyrevit attach` remove the per-user fix, so Revit can fall back to 6.x. Re-running is safe; `Setup-pyRevit7.cmd -Repoint -Verify` only repoints and checks.
 - **Approvals:** every model change Claude makes asks for your approval inside Revit. **Keep** commits it as one undo step. **Discard** rolls it back.
 - **Data:** see "Read this first: your data" above.
@@ -56,7 +57,7 @@ Undo does not need admin rights and does not stop Revit. If Revit is running, th
 
 ## Script switches
 
-`pyrevit7-setup.ps1 [-Install] [-Repoint] [-EnableAgent] [-Verify] [-Force] [-Policy ask|readonly]`, or `pyrevit7-setup.ps1 -Undo [-Stamp <timestamp>] [-Force]`. With no switch, it runs all four setup steps. `-Force` reinstalls even when 7.x is present.
+`pyrevit7-setup.ps1 [-Install] [-Repoint] [-EnableAgent] [-Verify] [-Force] [-StopMcp] [-Policy ask|readonly]`, or `pyrevit7-setup.ps1 -Undo [-Stamp <timestamp>] [-Force]`. With no switch, it runs all four setup steps. `-Install` installs the latest release only when the installed version is missing or older; `-Force` reinstalls even when the latest is present. `-StopMcp` stops the `pyrevit.exe` processes that run from the per-user install before the installer runs (see exit code 9); without it the script never stops them. After `-Install` alone, run `-Repoint` too: the installer removes the per-user fix.
 
 `-EnableAgent` sets the agent policy to `ask`, so every model change needs Keep/Discard in Revit. Use `-Policy readonly` to block all model changes. A re-run keeps an existing `readonly` policy unless you pass `-Policy`. The script never sets `auto` (changes without approval). `-Verify` reports a problem when the policy is not `ask` or `readonly`.
 
@@ -73,3 +74,4 @@ Exit codes:
 | 6 | Verify found problems |
 | 7 | Nothing to undo (no journal, or the run is already undone) |
 | 8 | Undo finished with problems (some items were skipped or failed) |
+| 9 | pyRevit files are in use: a `pyrevit.exe` from the per-user install still runs, usually the `pyrevit mcp` server of an open Claude Code session. Close all Claude Code sessions and run again, or run again with `-StopMcp` (stops those processes; the sessions lose the pyrevit tools until they restart) |

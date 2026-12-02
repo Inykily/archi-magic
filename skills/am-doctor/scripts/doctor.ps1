@@ -27,6 +27,8 @@
   at other folders or programs.
   -Py7Exe replaces <Py7Root>\bin\pyrevit.exe (for example with a test stub), as in pyrevit7-setup.ps1.
   Defaults are the real locations. The deps check only reads those two JSON files (no network).
+  The py7 group also checks for a pyRevit update (one GitHub call): PY7_UPDATE is info, never a
+  problem. -ReleaseJson <file|offline> and -Py7Version <x.y.z> are its test parameters.
   The Claude Code files follow CLAUDE_CONFIG_DIR when it is set, else %USERPROFILE%\.claude.
 
   Groups for -Only: py7, repoint, install, agent, revit, mcp, docs, deps,
@@ -47,7 +49,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('', 'PY7_MISSING', 'REPOINT_NEEDED', 'YEAR_NOT_ATTACHED', 'INSTALL_CRASH', 'AGENT_DISABLED', 'AGENT_NOT_RESPONDING',
+    [ValidateSet('', 'PY7_MISSING', 'PY7_UPDATE', 'REPOINT_NEEDED', 'YEAR_NOT_ATTACHED', 'INSTALL_CRASH', 'AGENT_DISABLED', 'AGENT_NOT_RESPONDING',
         'AGENT_BLOCKED_DIALOG', 'AGENT_BUSY_SESSION', 'NO_MODEL_OPEN', 'MCP_MISSING', 'MCP_WRONG_PATH', 'POLICY_AUTO', 'DOCS_OFFLINE', 'DEPS_MISSING', 'HEADLESS_OLD_PYREVIT',
         'ADDIN_NAME_CLASH', 'ADDIN_DUPLICATE', 'ADDIN_OTHER_ID', 'ADDIN_SHARED_ID',
         'CONFIG_BOM', 'CONFIG_BAD_JSON', 'SKILL_SHADOW', 'GIT_MISSING', 'GH_MISSING', 'GH_SIGNED_OUT', 'PYTHON_MISSING', 'PYTHON_PYREVIT_ONLY', 'PYTEST_MISSING')]
@@ -83,7 +85,11 @@ param(
     # succeeded) or the user says Revit just closed. Without it, "no Revit process" is only an
     # info line: the doctor cannot tell a Revit that never started from one that just closed.
     [switch]$RevitWasRunning,
-    [string[]]$Only = @()
+    [string[]]$Only = @(),
+    # Test parameters for the pyRevit update check: a file with the GitHub 'releases/latest' answer
+    # ('offline' = no network), and the installed version to use instead of pyrevit.exe's file version.
+    [string]$ReleaseJson = '',
+    [string]$Py7Version = ''
 )
 # -Only accepts 'a,b' as one string too (powershell -File passes it that way).
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
@@ -176,6 +182,7 @@ function Find-ClaudeCli {
 }
 
 function Get-Py7FileVersion {
+    if ($Py7Version) { return [version]$Py7Version }
     if (-not (Test-Path -LiteralPath $Py7)) { return $null }
     try {
         $fv = [string](Get-Item -LiteralPath $Py7).VersionInfo.FileVersion
@@ -183,6 +190,24 @@ function Get-Py7FileVersion {
         if ($m.Success) { return [version]$m.Value }
     } catch { }
     return [version]'0.0.0'
+}
+
+# Latest pyRevit release as major.minor.build (the same parts as Get-Py7FileVersion), from the
+# per-user installer name, else from the tag ('v7.1.0.26319+1907'). Returns @{ Version; Error }.
+function Get-Py7Latest {
+    $res = @{ Version = $null; Error = $null }
+    try {
+        if ($ReleaseJson -eq 'offline') { throw 'test mode: no network (-ReleaseJson offline)' }
+        $rel = if ($ReleaseJson) { [IO.File]::ReadAllText($ReleaseJson) | ConvertFrom-Json }
+               else { Invoke-RestMethod 'https://api.github.com/repos/pyrevitlabs/pyRevit/releases/latest' -Headers @{ 'User-Agent' = 'am-doctor' } -TimeoutSec 15 }
+        $names = @(@($rel.assets | Where-Object { $_.name -match '^pyRevit_[\d\.]+_signed\.exe$' } | ForEach-Object { $_.name }) + @([string]$rel.tag_name))
+        foreach ($s in $names) {
+            $m = [regex]::Match([string]$s, '(\d+)\.(\d+)\.(\d+)')
+            if ($m.Success) { $res.Version = [version]("{0}.{1}.{2}" -f $m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value); break }
+        }
+        if (-not $res.Version) { $res.Error = "the latest release '$($rel.tag_name)' has no readable version" }
+    } catch { $res.Error = "could not read the latest pyRevit release from GitHub ($($_.Exception.Message))" }
+    return $res
 }
 
 function Get-LogEntries {
@@ -331,6 +356,7 @@ $RenamedMods = @{ 'am-bim-viewer' = 'am-model-viewer' }
 
 $FixMap = @{
     PY7_MISSING          = @{ Kind = 'setup'; Args = @('-Install', '-Repoint', '-EnableAgent', '-Verify'); Text = 'am-pyrevit7-setup: run setup (Install, Repoint, EnableAgent, Verify).' }
+    PY7_UPDATE           = @{ Kind = 'setup'; Args = @('-Install', '-Repoint', '-Verify'); Text = 'User: save your work and close Revit. Then am-pyrevit7-setup -Install -Repoint -Verify (installs the latest release, then repoints Revit).' }
     REPOINT_NEEDED       = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify' }
     YEAR_NOT_ATTACHED    = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify' }
     INSTALL_CRASH        = @{ Kind = 'setup'; Args = @('-Install', '-Force'); Text = 'am-pyrevit7-setup -Install -Force (the script no longer passes /LOG). Close Revit first.' }
@@ -471,6 +497,16 @@ if (Test-Want 'py7') {
         } else {
             $py7Ok = $true
             Add-Finding 'PY7_INSTALLED' 'ok' "pyRevit $py7Ver at $(Redact $Py7)" '-'
+            # Update check: info only (the setup works; an update needs Revit closed), so the exit code
+            # does not change. No answer from GitHub is info too, never 'unchecked' (exit 2).
+            $upd = Get-Py7Latest
+            if ($upd.Version -and $py7Ver -lt $upd.Version) {
+                Add-Finding 'PY7_UPDATE' 'info' "pyRevit $py7Ver installed, $($upd.Version) available" $FixMap.PY7_UPDATE.Text
+            } elseif ($upd.Version) {
+                Add-Finding 'PY7_UPDATE' 'ok' "pyRevit $py7Ver installed, latest release $($upd.Version): up to date" '-'
+            } else {
+                Add-Finding 'PY7_UPDATE' 'info' "update check skipped: $($upd.Error)" 'No action needed. Run the doctor again later.'
+            }
         }
     } catch { Add-Finding 'PY7_INSTALLED' 'unchecked' "could not read $(Redact $Py7): $($_.Exception.Message)" 'Run: Test-Path "%APPDATA%\pyRevit-Master\bin\pyrevit.exe"' }
 } elseif (Test-Path -LiteralPath $Py7) { $py7Ok = $true }
