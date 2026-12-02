@@ -21,10 +21,15 @@ Controls: W A S D move. Move the mouse to look (arrow keys also turn). Left clic
 
 ## Demo (argument `demo`)
 
-Only when the user asks for the demo, and only when the rhino-mcp tools work. Ask before you use a Rhino that has a document open. Read the file, then call `run_python` with this line before the file text:
+Only when the user asks for the demo, and only when the rhino-mcp tools work. Call `get_context` first. If the document has objects, ask before you use that Rhino. Call `run_python` with this script (put in the real paths):
 
 ```
-INPUTS = {"demo_seconds": 8, "capture": "<scratch folder>/atrium-sweep.png"}
+p = r"<full path>/atrium_sweep.py"
+with open(p, "r") as f:
+    src = f.read()
+ns = {"__name__": "__main__", "__rhino_doc__": __rhino_doc__,
+      "INPUTS": {"demo_seconds": 8, "capture": r"<scratch folder>/atrium-sweep.png"}}
+exec(compile(src, p, "exec"), ns)
 ```
 
-The game plays itself for 8 seconds and prints one line that starts with `AM_RESULT `. Parse the JSON after it. Report the frame count, the median frame time and `avg_fps`, the round state, and `doc_modified_before` / `doc_modified_after`. Show the captured picture.
+The game plays itself for 8 seconds and prints one line that starts with `AM_RESULT `. Parse the JSON after it. Report the frame count, `measured_fps` (frames divided by time), the round state, and `doc_modified_before` / `doc_modified_after`. Show the captured picture.

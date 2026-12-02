@@ -53,7 +53,7 @@ Press **Esc**. Alt+F4 on the black bar also ends the game. If you switch to anot
 
 ## Self-playing demo
 
-Claude can run a short demo through the rhino-mcp tool `run_python` (`/am-rhino-fps demo`). Put this line before the script:
+Claude can run a short demo through the rhino-mcp tool `run_python` (`/am-rhino-fps demo`). The command file `commands/am-rhino-fps.md` has the exact script. It runs the game file with these inputs:
 
 ```
 INPUTS = {"demo_seconds": 8, "capture": "C:/temp/atrium-sweep.png"}
@@ -64,8 +64,13 @@ The player plays itself. The script prints one line that starts with `AM_RESULT 
 ## Tested
 
 - Pure game logic: `py -3 -m pytest -q tests` in this folder (map, hit tests, walls, robots, rounds).
-- Rhino 8 on Windows, through rhino-mcp `run_python`, self-playing demo, three runs: 47 to 52 frames per second measured. The frame images showed the atrium, robots, hits and the readouts. In an empty file the object count stayed 0 and the "modified" flag stayed off.
-- **Not tested yet: the interactive mode** (the black bar, keyboard, mouse look and Esc in a real hand-played round). The demo does not use it.
+- Rhino 8 on Windows, self-playing demo through rhino-mcp `run_python` (the script in the command file), three runs: 47 to 52 frames per second measured (frames divided by time). The frame images showed the atrium, robots, hits and the readouts. In an empty file the object count stayed 0 and the "modified" flag stayed off.
+
+Not tested yet:
+
+- Start with `_-RunPythonScript` or ScriptEditor > Run (and the `#! python3` first line).
+- The interactive mode: the bar position, keys not reaching the command line, clicks with no Windows "ding", mouse look, pause on Alt+Tab, and Esc restoring the view. Please test these in an empty file and report what you see.
+- CI does not run the tests in this folder (`scripts/run-python-tests.ps1` reads only `skills/*/tests`).
 
 ## Files
 
