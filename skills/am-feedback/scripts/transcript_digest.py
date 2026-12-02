@@ -99,18 +99,11 @@ _VALUE = (r"(\"[^\"]*\"|'[^']*'|(?:[^\s\"',;&\\]|\\(?![\r\n]))+"
 # where the previous character is not part of a key, so each run is read once (the cost is linear),
 # and no limit on its length is needed: a long key name is still redacted.
 _KEY_RUN = r"(?<![\w.-])(?=[\w.-]*?" + _KEY_WORDS + r")([\w.-]+)"
-_NUMBER_RX = re.compile(r"[\"']?\d+[\"']?[}\])]*\Z")
-_COUNT_KEY_RX = re.compile(r"tokens\Z|(?:^|[._-])(?:max|min)[_-]", re.IGNORECASE)
 
 
 def _redact_value(m: "re.Match") -> str:
-    """key=value: keep the key and the separator, hide the value.
-
-    A number under a count key (max_tokens=100, num_tokens: 2048, max_password_length=64) is a
-    setting, not a secret. Any other value, including a number under token=, is hidden.
-    """
-    if _NUMBER_RX.match(m.group(3)) and _COUNT_KEY_RX.search(m.group(1)):
-        return m.group(0)
+    """key=value: keep the key and the separator, hide the value. No exemption: a number is hidden too
+    (max_tokens=100 is over-redacted on purpose; a PIN under max_password must never leak)."""
     return m.group(1) + m.group(2) + REDACTED
 
 

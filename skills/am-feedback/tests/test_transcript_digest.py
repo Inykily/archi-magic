@@ -342,11 +342,15 @@ def test_digest_redacts_a_yaml_block_value_and_a_continuation_tail(tmp_path):
     assert PW[5:] not in "".join(got)
 
 
-def test_a_numeric_value_under_a_tokens_or_max_key_is_not_a_secret(tmp_path):
-    cmds = ["run --max_tokens=100", 'echo {"max_tokens": 4096}', "num_tokens: 2048", "export max_password_length=64"]
-    assert _tool_texts(tmp_path, cmds) == cmds
-    assert _tool_texts(tmp_path, ["export token=123456", "max_tokens=abc" + PW]) == [
-        "export token=[REDACTED]", "max_tokens=[REDACTED]"]
+def test_a_number_under_a_secret_word_key_is_always_redacted_even_max_tokens(tmp_path):
+    # Fail closed: no exemption for count-shaped keys. max_tokens=100 is over-redacted on purpose,
+    # because a numeric PIN or code under max_password / min_secret / api_tokens is a real secret.
+    cmds = ["run --max_tokens=100", 'echo {"max_tokens": 4096}', "num_tokens: 2048", "max_password=123456",
+            "min_secret=4821", "api_tokens=90210", "export max_password_length=64", "export token=123456"]
+    assert _tool_texts(tmp_path, cmds) == [
+        "run --max_tokens=[REDACTED]", 'echo {"max_tokens": [REDACTED]', "num_tokens: [REDACTED]",
+        "max_password=[REDACTED]", "min_secret=[REDACTED]", "api_tokens=[REDACTED]",
+        "export max_password_length=[REDACTED]", "export token=[REDACTED]"]
 
 
 def test_ten_ordinary_commands_are_unchanged(tmp_path):
