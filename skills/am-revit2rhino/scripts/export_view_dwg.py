@@ -129,7 +129,7 @@ def _run(doc, inp):
         pass
 
     opts = DB.DWGExportOptions()
-    opts.SolidMode = DB.SolidGeometry.ACIS
+    opts.ExportOfSolids = DB.SolidGeometry.ACIS
     opts.SharedCoords = False  # internal origin: the same frame as the Revit internal coordinates
     opts.TargetUnit = getattr(DB.ExportUnit, export_unit)
     opts.MergedViews = True

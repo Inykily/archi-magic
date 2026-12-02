@@ -93,7 +93,7 @@ Never guess a unit. If a unit is `None` or a custom unit, ask the user.
 ## Not verified
 
 Nothing in this skill was run against a live Revit or Rhino yet. The scripts follow the Revit 2024 to 2026 and RhinoCommon (Rhino 8) API names from the documentation. The pure helpers have offline tests.
-- `DWGExportOptions` members (`SolidMode = SolidGeometry.ACIS`, `SharedCoords = False`, `TargetUnit`, `MergedViews`) and `Document.Export` inside `run_query`. Check them with am-revit-api-docs for the user's Revit year. Not known: whether the pyRevit runtime reports the export as a model change.
+- `DWGExportOptions` members (`ExportOfSolids = SolidGeometry.ACIS`, `SharedCoords = False`, `TargetUnit`, `MergedViews`) and `Document.Export` inside `run_query`. Check them with am-revit-api-docs for the user's Revit year. Not known: whether the pyRevit runtime reports the export as a model change.
 - The `.pcp` file name that Revit writes (assumed `<name>.pcp`).
 - `RhinoDoc.Import` for a DWG, and which unit Rhino's DWG importer applies with its saved options. The scale check after the import is the guard.
 - `RhinoDoc.CreateHeadless`, `OpenHeadless` with `Import`, and `Write3dmFile` for a file target.
