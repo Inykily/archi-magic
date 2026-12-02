@@ -2,6 +2,8 @@
 """Fake credentials for the am-feedback tests. Every value is built from pieces at run time,
 so no secret-shaped literal sits in a source file (GitHub push protection)."""
 
+import base64
+
 PW = "hunter2" + "xyz"  # the value that the key=value cases must never let through
 
 
@@ -38,3 +40,27 @@ FAMILIES = {
     "bearer": ("Bearer " + PW + "zz", PW + "zz", "cred-bearer"),
     "url-userinfo": ("https://jdoe:" + PW + "@host.example/repo", PW, "cred-url-userinfo"),
 }
+
+# Second-layer shapes. Built from pieces at run time.
+# name -> dict(text=<what the draft or command holds>, part=<must never reach an output>,
+#              rule=<deny rule the scan must report on line 1>,
+#              digest=<what the digest keeps of that text>)
+_B64 = base64.b64encode(("jdoe:" + PW).encode("ascii")).decode("ascii")
+SECOND_LAYER = {
+    "basic-other-header": dict(
+        text="X-Auth: Basic " + _B64, part=_B64, rule="cred-basic-auth",
+        digest="X-Auth: Basic [REDACTED]"),
+    "mysql-glued-flag": dict(
+        text="mysql -u root -p" + PW + " db", part=PW, rule="cred-flag-glued-password",
+        digest="mysql -u root -p[REDACTED] db"),
+    "cookie-header": dict(
+        text="Cookie: sid=" + PW + "; theme=dark", part=PW, rule="cred-cookie",
+        digest="Cookie: [REDACTED]"),
+    "curl-user-flag": dict(
+        text="curl -u jdoe:" + PW + " host", part=PW, rule="cred-curl-user",
+        digest="curl -u jdoe:[REDACTED] host"),
+}
+# Shapes that need a newline: the digest joins the lines, the scan reads each line alone.
+YAML_BLOCK = "password: |\n  " + PW + "\n"
+CONTINUATION_TAIL = PW[5:]
+CONTINUATION = "token=" + PW[:5] + "\\\n" + CONTINUATION_TAIL + " && run"

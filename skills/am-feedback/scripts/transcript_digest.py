@@ -75,14 +75,48 @@ def parse_utc(text: str) -> dt.datetime:
     when = dt.datetime(int(y), int(mo), int(d), int(h or 0), int(mi or 0), int(s or 0), micro, tzinfo=tz)
     return when.astimezone(UTC)
 
+# Work per field is bounded: the redaction patterns cost time for each character, and one transcript line
+# can hold a whole tool result. A field longer than this is replaced by a marker. It is never cut and
+# then scanned, so no part of a secret can be left in the digest.
+FIELD_MAX = 10000
+
+
+def bound(text: Any) -> str:
+    """Return the text, or "[TRUNCATED n chars]" when it is longer than FIELD_MAX characters."""
+    s = str(text or "")
+    if len(s) > FIELD_MAX:
+        return "[TRUNCATED %d chars]" % len(s)
+    return s
+
+
 
 REDACTED = "[REDACTED]"
 _KEY_WORDS = r"(?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)"
+# A value: quoted, or a run of plain characters that may continue on the next line after a backslash.
+_VALUE = (r"(\"[^\"]*\"|'[^']*'|(?:[^\s\"',;&\\]|\\(?![\r\n]))+"
+          r"(?:\\\r?\n[ \t]*(?:[^\s\"',;&\\]|\\(?![\r\n]))+)*)")
+# A key: a whole run of word characters, dots and hyphens that holds a secret word. The run starts
+# where the previous character is not part of a key, so each run is read once (the cost is linear),
+# and no limit on its length is needed: a long key name is still redacted.
+_KEY_RUN = r"(?<![\w.-])(?=[\w.-]*?" + _KEY_WORDS + r")([\w.-]+)"
+
+
+def _redact_value(m: "re.Match") -> str:
+    """key=value: keep the key and the separator, hide the value. No exemption: a number is hidden too
+    (max_tokens=100 is over-redacted on purpose; a PIN under max_password must never leak)."""
+    return m.group(1) + m.group(2) + REDACTED
+
+
+def _redact_block(m: "re.Match") -> str:
+    """key: | then an indented block (YAML): keep the key, hide the block."""
+    return m.group(1) + m.group(2) + REDACTED + "\n"
+
+
 # Each rule is (pattern, replacement). Rules run in order, before text is cut or joined.
 # They keep the key name and replace only the value, so the digest stays readable.
 REDACTIONS = [
     # A private key block, also one that is cut off (no END line): hide everything up to the end.
-    (re.compile(r"-{3,}\s*BEGIN [A-Z ]*PRIVATE KEY.*?(?:PRIVATE KEY\s*-{3,}|\Z)", re.DOTALL | re.IGNORECASE), REDACTED),
+    (re.compile(r"(?<!-)-{3,}\s*BEGIN [A-Z ]*PRIVATE KEY.*?(?:PRIVATE KEY\s*-{3,}|\Z)", re.DOTALL | re.IGNORECASE), REDACTED),
     # Known token shapes.
     (re.compile(r"(?<![A-Za-z0-9])(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{10,}"), REDACTED),
     (re.compile(r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}"), REDACTED),
@@ -96,9 +130,21 @@ REDACTIONS = [
     (re.compile(r"(\bauthorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|token)\s+)?[^\s\"',;]+", re.IGNORECASE),
      r"\1" + REDACTED),
     (re.compile(r"(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE), r"\1" + REDACTED),
+    # A Basic credential in any header (the Authorization header is handled above). A word like
+    # "Basic configuration" is not base64: a real value holds a digit, "+", "/" or "=".
+    (re.compile(r"(\bbasic\s+)(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}", re.IGNORECASE), r"\1" + REDACTED),
+    # Cookie: name=value; name=value. Hide the whole list on that line.
+    (re.compile(r"(\bcookie\s*:\s*)(?=[^\s=;]+=)[^\r\n\"']+", re.IGNORECASE), r"\1" + REDACTED),
+    # curl -u user:password and curl --user user:password.
+    (re.compile(r"(\bcurl\b[^\r\n]{0,200}?\s(?:-u\s*|--user[\s=]+)[^\s:]+:)[^\s]+", re.IGNORECASE), r"\1" + REDACTED),
+    # mysql -pPASSWORD: the glued short flag. Only a lower-case -p (-P is the port).
+    (re.compile(r"((?i:\bmysql\w*)[^\r\n]{0,200}?\s-p)[^\s]+"), r"\1" + REDACTED),
+    # key: | followed by an indented block (YAML multi-line value).
+    (re.compile(_KEY_RUN + r"([\"']?\s*:\s*)[|>][+-]?[ \t]*\r?\n(?:[ \t]+[^\n]*(?:\n|\Z))+", re.IGNORECASE),
+     _redact_block),
     # key=value, key: value, "key": "value" for a key that names a secret.
-    (re.compile(r"(\b[\w.-]*" + _KEY_WORDS + r"[\w.-]*[\"']?\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s\"',;&]+)", re.IGNORECASE),
-     r"\1" + REDACTED),
+    (re.compile(_KEY_RUN + r"([\"']?\s*[:=]\s*)" + _VALUE, re.IGNORECASE), _redact_value),
+    (re.compile(r"((?:api|access) key[\"']?\s*[:=]\s*)" + _VALUE, re.IGNORECASE), r"\1" + REDACTED),
     # A flag with its value in the next word: --token abc, --password abc.
     (re.compile(r"(\s--?(?:password|passwd|secret|token|api-key|access-key)\s+)(?!-)[^\s]+", re.IGNORECASE),
      r"\1" + REDACTED),
@@ -107,13 +153,14 @@ REDACTIONS = [
 
 def redact(text: str) -> str:
     """Replace secret-shaped values with [REDACTED]. Runs on all digest text before it is cut."""
+    text = bound(text)
     for rx, repl in REDACTIONS:
         text = rx.sub(repl, text)
     return text
 
 
 def _clean(text: Any, limit: int) -> str:
-    s = redact(REMINDER_RX.sub(" ", str(text or "")))
+    s = redact(REMINDER_RX.sub(" ", bound(text)))
     s = SPACE_RX.sub(" ", s).strip()
     if len(s) > limit:
         s = s[: max(limit - 3, 1)] + "..."
@@ -215,6 +262,8 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                 continue
             msg = rec.get("message") or {}
             content = msg.get("content")
+            if isinstance(content, str):
+                content = bound(content)
             # Remember every tool id, also before `since`, to name a later result.
             if isinstance(content, list):
                 for b in content:
@@ -251,7 +300,7 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                         continue
                     if b.get("type") == "tool_result":
                         name = tool_names.get(str(b.get("tool_use_id")), "?")
-                        body = _block_text(b.get("content"))
+                        body = bound(_block_text(b.get("content")))
                         if b.get("is_error"):
                             add("result", _first_line(body), tool=name, error=True)
                         else:
@@ -259,7 +308,7 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                             if sig:
                                 add("signal", sig.group(0) + ": " + _first_line(body), tool=name)
                     elif b.get("type") == "text":
-                        text = REMINDER_RX.sub(" ", str(b.get("text") or ""))
+                        text = REMINDER_RX.sub(" ", bound(b.get("text")))
                         if text.strip():
                             add("user", text, correction=bool(CORRECTION_RX.search(text)))
             else:
