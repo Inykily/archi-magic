@@ -239,6 +239,8 @@ Logs: archi-magic writes one JSON line per event to `%LOCALAPPDATA%\archi-magic\
 
 A mod changes Claude Code itself (a slash command and a pane), or ships a small extra for Rhino or Revit with a slash command that starts it. Each mod is a separate plugin in this marketplace. Install one only when you want it.
 
+**Games run only when you start them.** This keeps Rhino and Revit fast. A game mod has no hooks, no startup script and no background task. Installing it adds one slash command, and that command only tells you how to start the game. The game runs when you start its script, and it switches all its drawing off when you exit. An agent runs a game's self-playing demo only when you ask for it, and the demo also switches itself off.
+
 | Mod | What it does |
 |---|---|
 | `am-model-viewer` | `/model-view [model.json] [--open]` (old name: `/bim-view`) opens a BIM view pane in the session (a picture with view, rotate, zoom and category buttons) and builds the interactive 3D page for the Browser pane. Mod panes cannot run 3D themselves. |

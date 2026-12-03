@@ -71,19 +71,17 @@ sc.doc = __rhino_doc__                      # in rhino-mcp run_python
 ns = {"__name__": "buildlings_test"}
 with open(r"<path>\buildlings.py") as f:
     exec(compile(f.read(), "buildlings.py", "exec"), ns)
-print("AM_RESULT", ns["rhino_selftest"](7, "battle"))
-# take a viewport capture, then:
-ns["rhino_cleanup"]()
+print("AM_RESULT", ns["rhino_selftest"](7, "battle", r"<scratch folder>\buildlings.png"))
 ```
 
-`rhino_selftest` plays one full game by itself, then leaves one screen drawn: `"title"`, `"map"` or `"battle"`. It returns whether the self-play beat the rival, how many creatures it commissioned and its final portfolio. `rhino_cleanup` switches the drawing off.
+`rhino_selftest` plays one full game by itself, draws one screen (`"title"`, `"map"` or `"battle"`), saves it to the `.png` path you give, and then switches the drawing off. Nothing stays running after it returns. It returns whether the self-play beat the rival, how many creatures it commissioned, its final portfolio and the picture path.
 
 ## Tested / Not tested
 
 Tested:
 
 - Pure game logic: `py -3 -m pytest -q tests` in this folder, 30 tests (material ring, damage, brace, commission chance, walls, rival gate, full portfolio, defeat, 12 self-played games).
-- Rhino 8 on Windows, self-test through rhino-mcp `run_python` in an empty file that rhino-mcp started for the test. The title, site-walk and battle screens drew as expected (checked in viewport captures). A self-played game beat the rival. The object count stayed 0 and the "modified" flag stayed off. After `rhino_cleanup` no panel stayed.
+- Rhino 8 on Windows, self-test through rhino-mcp `run_python` in an empty file that rhino-mcp started for the test. The title, site-walk and battle screens drew as expected (checked in viewport captures). A self-played game beat the rival. The object count stayed 0 and the "modified" flag stayed off. After `rhino_cleanup` no panel stayed. That run used the older self-test, which left the screen drawn until `rhino_cleanup`. The current self-test, which saves the picture and switches the drawing off by itself, is not yet tested in Rhino.
 
 Not tested yet:
 

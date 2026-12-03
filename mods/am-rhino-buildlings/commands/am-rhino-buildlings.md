@@ -9,4 +9,4 @@ Tell the user how to start the Buildlings game in Rhino 8. Use short, plain sent
 3. Play with the options on the Rhino command line. Press Esc or pick Quit to leave.
 4. The game only draws on screen. It does not add, change or save anything in the document.
 
-Do not run the game for the user through `run_python`: the game waits for input on the Rhino command line, and that call would block. If the user wants a check, run `rhino_selftest()` and then `rhino_cleanup()` from the file instead (see the mod README).
+Do not run the game for the user through `run_python`: the game waits for input on the Rhino command line, and that call would block. Only when the user asks for a check, run `rhino_selftest(7, "battle", "<scratch folder>/buildlings.png")` from the file instead (see the mod README). It saves a picture and switches its drawing off before it returns. Show the picture.

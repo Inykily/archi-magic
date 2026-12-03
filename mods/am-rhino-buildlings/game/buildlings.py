@@ -986,9 +986,10 @@ def run(seed=None):
         Rhino.RhinoApp.WriteLine("%s closed. Your document was not changed." % TITLE)
 
 
-def rhino_selftest(seed=7, show="battle"):
-    """Non-interactive check inside Rhino: play a full game, then leave one screen
-    drawn so a viewport capture can be taken. Call rhino_cleanup() after."""
+def rhino_selftest(seed=7, show="battle", capture=None):
+    """Non-interactive check inside Rhino: play a full game, draw one screen,
+    save it to `capture` (a .png path) if given, then switch the drawing off.
+    Nothing stays running after this returns."""
     Rhino, System, sc = _rhino()
     _disable_stale(sc)
     done = autoplay(seed)
@@ -1002,13 +1003,26 @@ def rhino_selftest(seed=7, show="battle"):
         g = Game(seed)
     conduit = make_conduit(g)
     sc.sticky[STICKY_KEY] = conduit
-    conduit.Enabled = True
-    sc.doc.Views.Redraw()
-    return {"autoplay_won": done.won, "autoplay_caught": done.caught,
-            "autoplay_party": [m.species for m in done.party], "shown": g.mode}
+    result = {"autoplay_won": done.won, "autoplay_caught": done.caught,
+              "autoplay_party": [m.species for m in done.party], "shown": g.mode}
+    try:
+        conduit.Enabled = True
+        view = sc.doc.Views.ActiveView
+        view.Redraw()
+        if capture:
+            bmp = view.CaptureToBitmap()
+            if bmp is not None:
+                bmp.Save(capture)
+                result["capture"] = capture
+    finally:
+        conduit.Enabled = False
+        sc.sticky.pop(STICKY_KEY, None)
+        sc.doc.Views.Redraw()
+    return result
 
 
 def rhino_cleanup():
+    """Kept for older scripts. rhino_selftest already switches its drawing off."""
     Rhino, System, sc = _rhino()
     _disable_stale(sc)
     sc.doc.Views.Redraw()

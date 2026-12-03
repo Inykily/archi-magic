@@ -213,7 +213,7 @@ foreach ($f in $AmSharedFiles) {
 # and mod state are namespaced under the manifest name, and enabledPlugins and /plugin install use
 # the entry name; a mismatch breaks both. A rename (am-bim-viewer -> am-model-viewer) must change both.
 $market = [IO.File]::ReadAllText((Join-Path $Root '.claude-plugin/marketplace.json')) | ConvertFrom-Json
-$splitManifests = @(); $modManifests = @()
+$splitManifests = @(); $modManifests = @(); $gameMods = 0
 foreach ($kind in 'plugins', 'mods') {
     $base = Join-Path $Root $kind
     if (-not (Test-Path -LiteralPath $base)) { continue }
@@ -228,6 +228,17 @@ foreach ($kind in 'plugins', 'mods') {
         $entry = @($market.plugins | Where-Object { $_.source -is [string] -and ($_.source.TrimEnd('/') -eq "./$kind/$($dir.Name)") }) | Select-Object -First 1
         if (-not $entry) { $problems.Add("$kind/$($dir.Name) : no marketplace.json entry with source ./$kind/$($dir.Name)") }
         elseif ($entry.name -ne $man.name) { $problems.Add("$kind/$($dir.Name) : plugin.json name '$($man.name)' differs from marketplace entry name '$($entry.name)'") }
+        # A game mod (a mods/<x>/game/ folder) runs only when the user starts it, to keep Rhino and
+        # Revit fast: nothing that can run on its own (hooks, MCP servers, agents, skills that trigger).
+        if ($kind -eq 'mods' -and (Test-Path -LiteralPath (Join-Path $dir.FullName 'game'))) {
+            $gameMods++
+            foreach ($sub in 'hooks', 'skills', 'agents') {
+                if (Test-Path -LiteralPath (Join-Path $dir.FullName $sub)) { $problems.Add("mods/$($dir.Name) : game mod has a $sub/ folder (a game must run only when the user starts it)") }
+            }
+            foreach ($key in 'hooks', 'mcpServers', 'agents', 'skills') {
+                if ($man.PSObject.Properties.Name -contains $key) { $problems.Add("mods/$($dir.Name) : game mod plugin.json declares '$key' (a game must run only when the user starts it)") }
+            }
+        }
     }
 }
 # The other side: a marketplace entry that points at a plugins/ or mods/ folder without a manifest
@@ -274,7 +285,7 @@ Write-Host ("Checked skill Python scripts: {0}" -f $pyChecked)
 Write-Host ("Checked private terms: {0}" -f $(if (-not $denyFound) { 'no local deny list' } else { "$($denyTerms.Count) pattern(s) from the local deny list in $denyScanned skill file(s)" }))
 Write-Host ("Checked shared files: {0} of {1} copies in sync" -f $sharedOk, @($AmSharedFiles).Count)
 Write-Host ("Checked split plugin manifests: {0}; rules hook in {1} hooks.json" -f $splitManifests.Count, $rulesOwners.Count)
-Write-Host ("Checked mod manifests: {0} (name equals the marketplace entry name)" -f $modManifests.Count)
+Write-Host ("Checked mod manifests: {0} (name equals the marketplace entry name); game mods with nothing that runs on its own: {1}" -f $modManifests.Count, $gameMods)
 Write-Host ("Checked SessionStart rules hook: {0}" -f $(if (Test-Path -LiteralPath $rulesMd) { "$(@(([IO.File]::ReadAllText($rulesMd) -replace "`r`n", "`n").Trim() -split "`n").Count) line(s)" } else { 'missing' }))
 if ($problems.Count -gt 0) {
     Write-Host "FAIL: $($problems.Count) problem(s)"
