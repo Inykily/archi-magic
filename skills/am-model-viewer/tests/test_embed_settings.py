@@ -1,4 +1,5 @@
 """embed_settings.py: URL settings and link checks for a public embed page (issue #288)."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -83,3 +84,75 @@ def test_cli():
     run = subprocess.run([sys.executable, str(SCRIPT), "check-path", "/embed/..%2fx", "--allow", "/embed/x"],
                          capture_output=True, text=True)
     assert run.returncode == 1 and "REFUSED" in run.stdout
+
+
+# Folder guard (#288 follow-up): the public folder holds exactly the allowed files, file by file
+# inside each asset subfolder. Each case below must go red; the clean case must stay green.
+PUBLIC = ["viewer.js", "a1b2.html", "a1b2-1.3dm", "figures/nurse.glb", "figures/patient.glb", "cars/sedan.glb"]
+
+
+def _public_folder(tmp_path):
+    root = tmp_path / "embed"
+    for rel in PUBLIC:
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("x")
+    return root
+
+
+def test_folder_guard_passes_on_exact_files(tmp_path):
+    root = _public_folder(tmp_path)
+    (root / "empty-asset-folder").mkdir()  # a folder alone is never a stray
+    assert es.folder_problems(root, PUBLIC) == []
+    assert es.folder_problems(root, [p.replace("/", "\\") for p in PUBLIC]) == []
+
+
+def test_folder_guard_finds_a_stray_file_in_an_asset_folder(tmp_path):
+    root = _public_folder(tmp_path)
+    (root / "figures" / "nurse.glb.map").write_text("x")
+    assert es.folder_problems(root, PUBLIC) == ["stray file: figures/nurse.glb.map"]
+
+
+def test_folder_guard_finds_a_name_dropped_from_the_allowlist(tmp_path):
+    root = _public_folder(tmp_path)
+    assert es.folder_problems(root, [p for p in PUBLIC if p != "cars/sedan.glb"]) == ["stray file: cars/sedan.glb"]
+
+
+@pytest.mark.parametrize("prefix", ["figures", "figures/", "figures/*", "*.glb", "../embed/viewer.js", "./viewer.js"])
+def test_folder_guard_refuses_a_prefix_or_pattern(tmp_path, prefix):
+    root = _public_folder(tmp_path)
+    allow = [p for p in PUBLIC if not p.startswith("figures/")] + [prefix]
+    problems = es.folder_problems(root, allow)
+    assert "not a file: allowlist entry '%s' must name exactly one file" % prefix in problems
+    assert "stray file: figures/nurse.glb" in problems and "stray file: figures/patient.glb" in problems
+
+
+def test_folder_guard_finds_a_missing_file(tmp_path):
+    root = _public_folder(tmp_path)
+    (root / "a1b2-1.3dm").unlink()
+    assert es.folder_problems(root, PUBLIC) == ["missing file: a1b2-1.3dm"]
+
+
+def test_folder_guard_reports_a_link(tmp_path):
+    root = _public_folder(tmp_path)
+    outside = tmp_path / "private"
+    outside.mkdir()
+    (outside / "secret.3dm").write_text("x")
+    try:
+        os.symlink(outside, root / "figures" / "more", target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("this account cannot make symbolic links")
+    assert es.folder_problems(root, PUBLIC) == ["link: figures/more"]
+
+
+def test_folder_guard_cli(tmp_path):
+    root = _public_folder(tmp_path)
+    listing = tmp_path / "public-files.txt"
+    listing.write_text("# public files\n" + "\n".join(PUBLIC) + "\n", encoding="utf-8")
+    ok = subprocess.run([sys.executable, str(SCRIPT), "check-folder", str(root), "--allow-file", str(listing)],
+                        capture_output=True, text=True)
+    assert ok.returncode == 0 and ok.stdout.startswith("PASS"), ok.stdout
+    (root / "stray.txt").write_text("x")
+    bad = subprocess.run([sys.executable, str(SCRIPT), "check-folder", str(root), "--allow-file", str(listing)],
+                         capture_output=True, text=True)
+    assert bad.returncode == 1 and "stray file: stray.txt" in bad.stdout, bad.stdout

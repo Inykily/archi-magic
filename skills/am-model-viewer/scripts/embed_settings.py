@@ -16,17 +16,21 @@ It also checks the public side of the link:
   is_allowed_path   an exact-file allowlist. It refuses encoded separators and dot segments
                     (for example "..%2f"), which a prefix rule lets through.
   missing_headers   the response headers a public embed needs (no referrer, no index).
+  folder_problems   a folder guard: the public folder, with its asset subfolders, holds exactly the
+                    files on an exact allowlist. A subfolder is not a stray; the files in it are checked.
 
 Usage:
   python embed_settings.py parse "https://example.com/embed/a1b2.html?option=2&bar=0&view=e"
   python embed_settings.py build --option 2 --bar 0 --view e --display pen
   python embed_settings.py check-path "/embed/a1b2.html" --allow /embed/a1b2.html
+  python embed_settings.py check-folder public/embed --allow-file public-files.txt
 
 Pure Python 3. It does not build the embed page itself.
 """
 
 import argparse
 import json
+import os
 import posixpath
 import sys
 
@@ -138,6 +142,51 @@ def is_allowed_path(raw_path, allowlist):
     return path in set(allowlist or [])
 
 
+def folder_problems(folder, allowlist):
+    """Problems in a public folder, checked file by file against an exact allowlist.
+
+    The allowlist holds the paths of the files that may be in the folder, relative to it, with "/"
+    as the separator (for example "viewer.js" or "figures/nurse.glb"). The check goes into every
+    subfolder. A subfolder is never a problem on its own; only the files in it are checked.
+
+    Returns a sorted list of problem lines. An empty list means the folder holds exactly the
+    allowed files. A problem is one of these:
+      stray file      a file that is not on the allowlist
+      link            a symbolic link (it can point outside the folder)
+      not a file      an allowlist entry that is a folder, a prefix or a pattern, not one file
+      missing file    an allowlist entry with no file (for example a revoked link with its rule left)
+    """
+    root = os.path.abspath(folder)
+    if not os.path.isdir(root):
+        return ["not a folder: %s" % folder]
+    problems = []
+    allowed = set()
+    for entry in allowlist or []:
+        e = str(entry).strip().replace("\\", "/")
+        parts = e.split("/")
+        if (not e or e.endswith("/") or e.startswith("/") or any(c in e for c in "*?[")
+                or any(p in ("", ".", "..") for p in parts)
+                or os.path.isdir(os.path.join(root, *parts))):
+            problems.append("not a file: allowlist entry '%s' must name exactly one file" % entry)
+            continue
+        allowed.add(e)
+    found = set()
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        for name in sorted(dirnames + filenames):
+            full = os.path.join(dirpath, name)
+            rel = os.path.relpath(full, root).replace(os.sep, "/")
+            if os.path.islink(full):
+                problems.append("link: %s" % rel)
+            elif name in filenames:
+                found.add(rel)
+                if rel not in allowed:
+                    problems.append("stray file: %s" % rel)
+        dirnames[:] = [d for d in dirnames if not os.path.islink(os.path.join(dirpath, d))]
+    for rel in sorted(allowed - found):
+        problems.append("missing file: %s" % rel)
+    return sorted(problems)
+
+
 def missing_headers(headers):
     """Names of required public-embed headers that are absent or have the wrong value."""
     have = dict((str(k).lower(), str(v).lower()) for k, v in (headers or {}).items())
@@ -158,7 +207,24 @@ def main(argv=None):
     c = sub.add_parser("check-path", help="check one request path against the exact-file allowlist")
     c.add_argument("path")
     c.add_argument("--allow", action="append", default=[], help="one allowed file path (repeat)")
+    f = sub.add_parser("check-folder", help="check that a public folder holds exactly the allowed files")
+    f.add_argument("folder")
+    f.add_argument("--allow", action="append", default=[], help="one allowed file, relative to the folder (repeat)")
+    f.add_argument("--allow-file", help="a text file with one allowed file on each line (# starts a comment)")
     args = ap.parse_args(argv)
+    if args.cmd == "check-folder":
+        allow = list(args.allow)
+        if args.allow_file:
+            with open(args.allow_file, encoding="utf-8") as fh:
+                allow += [ln.split("#", 1)[0].strip() for ln in fh if ln.split("#", 1)[0].strip()]
+        if not allow:
+            print("FAIL: give the allowed files with --allow or --allow-file")
+            return 2
+        problems = folder_problems(args.folder, allow)
+        for line in problems:
+            print(line)
+        print("FAIL: %d problem(s)" % len(problems) if problems else "PASS: the folder holds exactly the %d allowed file(s)" % len(allow))
+        return 1 if problems else 0
     if args.cmd == "parse":
         settings, warnings = parse_embed_query(args.link)
         print(json.dumps({"settings": settings, "warnings": warnings}, indent=2))
