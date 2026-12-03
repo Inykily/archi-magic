@@ -668,6 +668,7 @@ def _run_interactive(city, ui, view, scale):
                 prompt = "%s: click a plot (Esc exits, Enter pauses or runs the clock)" % name
             gp.SetCommandPrompt(prompt)
             gp.Constrain(Plane.WorldXY, False)
+            gp.PermitObjectSnap(False)          # your objects are hidden here: never snap to them
             gp.AcceptNothing(True)
             i_tool = gp.AddOptionList("Tool", [t[0] for t in TOOLS], ui["tool"])
             i_brush = gp.AddOptionList("Brush", ["Plot", "Area"], 1 if ui["area"] else 0)
