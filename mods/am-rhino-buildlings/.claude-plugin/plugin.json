@@ -1,0 +1,7 @@
+{
+  "name": "am-rhino-buildlings",
+  "description": "archi-magic game mod: Buildlings, an original creature-collector mini-game that runs inside Rhino 8. Walk a site plan, commission building-element creatures, and beat the rival studio. Draw-only: it never changes your Rhino document.",
+  "author": {
+    "name": "zsenarchitect"
+  }
+}
