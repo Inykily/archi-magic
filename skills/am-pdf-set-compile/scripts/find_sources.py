@@ -60,6 +60,39 @@ import os
 import re
 import sys
 
+
+def isolated_hint(packages, no_user_site=None, user_site=None):
+    """Issue #254: `python -I` (or -s) does not read the per-user packages folder, where
+    `pip install --user` puts packages. If one of the packages is there, return a message
+    that names the cause. Else return "". This function is in each script, not in a shared
+    module, because -I also removes the script folder from sys.path. The arguments are for tests."""
+    if no_user_site is None:
+        no_user_site = bool(sys.flags.no_user_site)
+    if not no_user_site:
+        return ""
+    if user_site is None:
+        try:
+            import site
+            user_site = site.getusersitepackages()
+        except Exception:  # no user site on this Python: there is nothing to name
+            return ""
+    if not user_site or not os.path.isdir(user_site):
+        return ""
+    found = [p for p in packages
+             if os.path.isdir(os.path.join(user_site, p)) or os.path.isfile(os.path.join(user_site, p + ".py"))]
+    if not found:
+        return ""
+    return ("ISOLATED-MODE: %s is installed for this user in %s, but Python runs in isolated mode "
+            "(-I or -s), so it cannot see that folder.\n"
+            "Run this script again without -I and -s. Give file paths as arguments, and do not run it "
+            "from the folder that holds the input files." % (", ".join(found), user_site))
+
+
+def missing_message(package):
+    hint = isolated_hint([package])
+    msg = "%s is missing. Install it with: python -m pip install --user %s" % (package, package)
+    return msg + ("\n" + hint if hint else "")
+
 SKIP_DIRS = ("archive", "superseded", "superceded", "combined", "specification", "__macosx")
 TOK = re.compile(r"(?<![A-Za-z0-9])([A-Z]{1,3})\s?-?\s?(\d{1,4})(?:[.\-](\d{1,2}))?([A-Z])?(?![0-9A-Za-z])", re.I)
 TITLE_TOK = re.compile(r"^([A-Z]{1,3})-?(\d{1,4})(?:[.\-](\d{1,2}))?([A-Z])?$", re.I)
@@ -572,7 +605,7 @@ def main(argv=None):
     try:
         import pypdf  # noqa: F401
     except ImportError:
-        print("pypdf is missing. Install it with: python -m pip install --user pypdf")
+        print(missing_message("pypdf"))
         return 3
     if a.check:
         import pypdf
@@ -582,6 +615,9 @@ def main(argv=None):
             print("pdfplumber", pdfplumber.__version__)
         except ImportError:
             print("pdfplumber missing (optional: reads sheet numbers from title blocks)")
+            hint = isolated_hint(["pdfplumber"])
+            if hint:
+                print(hint)
         return 0
     a.plan = a.plan or a.add_to_plan
     try:
