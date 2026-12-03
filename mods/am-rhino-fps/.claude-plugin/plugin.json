@@ -1,0 +1,7 @@
+{
+  "name": "am-rhino-fps",
+  "description": "archi-magic mod: Atrium Sweep, a small original first-person shooter that runs in the Rhino 8 viewport (Python 3 script, display conduit, no document changes). /am-rhino-fps tells you how to start it.",
+  "author": {
+    "name": "zsenarchitect"
+  }
+}
