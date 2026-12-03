@@ -82,7 +82,7 @@ const MUTANTS = [
   ['adaptive: raise ignores the 1.44 x pixel cost of the next step',
     'g * ADAPT.up * ADAPT.up < ADAPT.raiseMs', 'g < ADAPT.raiseMs'],
 ];
-const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs'].map(f => join(here, f));
+const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs', 'pet.test.mjs'].map(f => join(here, f));
 let survivors = 0;
 for (const [name, from, to] of MUTANTS) {
   let text = source;
@@ -93,7 +93,7 @@ for (const [name, from, to] of MUTANTS) {
   }
   const file = join(outDir, name.replace(/[^a-z0-9]+/gi, '-') + '.mjs');
   writeFileSync(file, text);
-  const run = spawnSync(process.execPath, ['--test', ...tests], {
+  const run = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...tests], {
     env: { ...process.env, AM_CORE_PATH: file }, encoding: 'utf8', cwd: resolve(here, '..'),
   });
   const pass = Number((run.stdout.match(/^# pass (\d+)/m) || [])[1]);
