@@ -79,7 +79,7 @@ INPUTS = {"demo_seconds": 8, "capture": "C:/temp/plot-twist.png"}
 
 A planner builds the city by itself, one game month every 0.05 seconds (`"month_seconds"` changes this). The script prints one line that starts with `AM_RESULT ` with the month, the round state, residents, happiness, budget, the measured frame rate, and the document "modified" flag and object count before and after.
 
-## Tested
+## Tested / Not tested
 
 - Pure game logic: `py -3 -m pytest -q tests` in this folder, 21 tests (costs, street network, access, civic and park reach, setback FAR numbers, permits per month, decline, taxes, happiness, win and loss, the planner). Three deliberate rule breaks (no access check, no debt check, no decline) each made the tests fail.
 - `py -3 game/plot_twist.py` outside Rhino runs the planner headless: it wins in month 36 with about 2,040 residents and 91% happiness. Its budget dips to about -160 before the taxes catch up.
