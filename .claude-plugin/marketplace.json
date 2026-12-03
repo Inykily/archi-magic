@@ -55,6 +55,11 @@
       "description": "Game mod: Buildlings, an original creature-collector mini-game inside Rhino 8 (one Python script, draw-only, never changes the document). /am-rhino-buildlings shows how to start it."
     },
     {
+      "name": "am-rhino-city",
+      "source": "./mods/am-rhino-city",
+      "description": "Mod: Plot Twist, a small original zoning game in the Rhino 8 viewport (streets, zones, setbacks, FAR; one Python 3 script, display conduit, no document changes). /am-rhino-city tells you how to start it. Needs Rhino 8."
+    },
+    {
       "name": "rhino-mcp",
       "source": {
         "source": "git-subdir",

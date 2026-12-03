@@ -101,6 +101,7 @@ Optional add-ons, installed only when the user needs them:
 | Schedule viewer mod | `/plugin install am-schedule-view@archi-magic` | Claude Code 2.1.299 or later |
 | Rhino game mod (Atrium Sweep) | `/plugin install am-rhino-fps@archi-magic` | Rhino 8 |
 | Rhino game mod (Buildlings) | `/plugin install am-rhino-buildlings@archi-magic` | Rhino 8 |
+| Rhino game mod (Plot Twist) | `/plugin install am-rhino-city@archi-magic` | Rhino 8 |
 | Rhino MCP (McNeel, official) | Run `am-rhino-setup` first; it tells you when to run `/plugin install rhino-mcp@archi-magic` | Rhino 8, Node.js |
 
 **The 3D viewer mod has a new name.** It was `am-bim-viewer`. It is now `am-model-viewer`. If you installed the old mod, run `/plugin install am-model-viewer@archi-magic` one time. If `/plugin` still lists `am-bim-viewer` after that, remove it there. The `/bim-view` command still works as a second name for `/model-view`. `am-doctor` shows `MOD_RENAMED` while the old mod is installed.
@@ -244,6 +245,7 @@ A mod changes Claude Code itself (a slash command and a pane), or ships a small 
 | `am-schedule-view` | `/am-schedule-view <file.json>` shows a schedule or an `am-safe-change` preview as a paged table with a filter box and Copy as TSV. The full interactive table opens in the Browser pane. |
 | `am-rhino-fps` | A game, not a work tool. Atrium Sweep is a small first-person shooter in the Rhino 8 viewport: one Python 3 script, drawn through display events, with no change to your file. `/am-rhino-fps` tells you how to start it. A Revit game would sit next to it as `am-revit-<name>`. |
 | `am-rhino-buildlings` | A game, not a work tool. Buildlings is a small turn-based creature collector in Rhino 8: walk a site plan, commission building-element creatures (steel, timber, masonry, glass, concrete) and beat the rival studio. One Python 3 script, drawn through display events, with no change to your file. `/am-rhino-buildlings` tells you how to start it. |
+| `am-rhino-city` | A game, not a work tool. Plot Twist is a small zoning game in the Rhino 8 viewport: lay out streets, zone plots, and watch buildings grow inside their setbacks to the FAR that access, civic and park reach allow. One Python 3 script, drawn through display events, with no change to your file. `/am-rhino-city` tells you how to start it. |
 
 The pyRevit setup also works without Claude: run `skills/am-pyrevit7-setup/scripts/Setup-pyRevit7.cmd`. See [kit-README.md](skills/am-pyrevit7-setup/kit-README.md).
 
