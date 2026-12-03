@@ -146,6 +146,8 @@ Optional add-ons, installed only when the user needs them:
 | "check my Rhino model", Rhino tolerance, bad objects | `am-rhino-model-health` | Read-only script via `run_python` |
 | Rhino areas by layer, area takeoff, CSV | `am-rhino-area-report` | Read-only script; ask before narrowing layers or keys |
 | "clean up my Rhino layers", empty layers | `am-rhino-layer-cleanup` | Read-only plan, then "Apply" question, then one-Undo apply |
+| "send this view to Rhino", Revit 3D view to Rhino | `am-revit2rhino` | Ask the route (DWG or meshes with element ids) and the target; read-only in Revit; check units and the `.rhl` lock; one Undo per change in Rhino |
+| "send this to Revit", Rhino geometry into the Revit model | `am-rhino2revit` | Read Rhino (read only); plan in Revit feet; preview, dry run, then Keep/Discard (DirectShapes) |
 | Revit API question, "does Revit 20xx have ..." | `am-revit-api-docs` | If connected to that Revit year, `lookup_revit_api`; else search the installed `RevitAPI.xml` for the user's year |
 | pyRevit question, bundles, output window, CLI | `am-pyrevit-docs` | If connected, `lookup_pyrevit_api`; else search the docs index, then confirm in the installed source |
 | "grill me", stress-test a plan | `am-grilling` (user command: `/am-grill-me`) | Start the interview rounds |
@@ -221,6 +223,8 @@ Logs: archi-magic writes one JSON line per event to `%LOCALAPPDATA%\archi-magic\
 | `am-rhino-model-health` | Read-only health check of the open Rhino document: units and tolerance, invalid geometry, small strays, open polysurfaces, objects on Default, empty layers, unused blocks, breps without render meshes, ground that faces down. Ask Claude to "check my Rhino model". |
 | `am-rhino-area-report` | Read-only areas by layer (and by a user text key such as "Room") from closed planar curves, planar surfaces and hatches, in m2 and ft2, with a CSV option. Ask for "Rhino areas by layer". |
 | `am-rhino-layer-cleanup` | Deletes empty layers and moves objects off the Default layer, only after a preview and your "Apply"; one Undo reverses it. Ask Claude to "clean up my Rhino layers". |
+| `am-revit2rhino` | Sends the active Revit 3D view to Rhino 8 on the same PC. DWG route: Revit's own DWG export (solids, internal origin), then an import with an explicit unit and a size check. Mesh route: element meshes with the Revit element id as user text. It never changes the Revit model, never writes into an open .3dm, and reports counts. Ask "send this view to Rhino". |
+| `am-rhino2revit` | Sends selected Rhino geometry to the open Revit model as DirectShape elements (Generic Models, Mass or Site). It scales once to Revit feet, shows a preview, and changes Revit only after a dry run and your Keep/Discard. Each element keeps the Rhino object id for a later round trip. Ask "send this to Revit". |
 | `am-revit-api-docs` | Looks up the Revit API in the documentation installed with **your** Revit version, and compares years. Ask "does Revit 2024 have ElementId.Value?" |
 | `am-pyrevit-docs` | Searches the official pyRevit documentation and the installed pyRevit source. Ask "how do I show a table in the pyRevit output window?" |
 | `am-grill-me` | Type `/am-grill-me` to have Claude interview you hard about a plan until nothing is left assumed. Adapted from Matt Pocock's MIT-licensed [skills](https://github.com/mattpocock/skills). |

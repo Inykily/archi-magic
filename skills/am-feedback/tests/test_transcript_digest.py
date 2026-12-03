@@ -261,3 +261,142 @@ def test_digest_leaves_an_ordinary_command_unchanged(tmp_path):
     events = _events_for(tmp_path, [tool_use("Bash", {"command": c}, tid="c%d" % i) for i, c in enumerate(cmds)])
     assert [e["text"] for e in events if e["kind"] == "tool"][1:] == cmds
     assert MARK not in "\n".join(e["text"] for e in events)
+
+
+# ---- Fix 3: bounded work per field (regex cost) ---------------------------------------------------
+
+import time  # noqa: E402
+
+FIELD_MAX = 10000
+
+
+def run_cli(projects, timeout=5):
+    start = time.perf_counter()
+    res = subprocess.run([sys.executable, "-I", PY, "--projects", projects, "--since", SINCE],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    return res.returncode, res.stdout.decode("utf-8", "replace"), time.perf_counter() - start
+
+
+@pytest.mark.parametrize("unit", ["-", "a.", "<system-reminder>", "token=\"", "bearer "])
+@pytest.mark.parametrize("where", ["command", "user", "result"])
+def test_a_200000_character_field_becomes_a_marker_within_two_seconds(tmp_path, unit, where):
+    big = unit * (200000 // len(unit))
+    if where == "command":
+        records = [tool_use("Bash", {"command": big})]
+    elif where == "user":
+        records = [rec("user", big)]
+    else:
+        records = [tool_use("Bash", {"command": "ls"}, tid="t9"), tool_result(big, tid="t9", is_error=True)]
+    write_jsonl(tmp_path / "projects" / "p" / "s.jsonl",
+                [tool_use("Skill", {"skill": PLUGIN + "am-safe-change"}, tid="s0")] + records)
+    code, out, took = run_cli(str(tmp_path / "projects"))
+    assert code == 0 and took < 2.0, (code, took)
+    assert "[TRUNCATED %d chars]" % len(big) in out
+    assert big[:50] not in out
+
+
+def test_an_over_long_field_never_leaks_a_secret_that_sits_before_the_cut(tmp_path):
+    secret = FAMILIES["kv-password"][1]
+    field = "export password=" + secret + " " + "x" * (FIELD_MAX + 5)
+    out = _digest(tmp_path, [tool_use("Bash", {"command": field})], text_chars=4000)
+    assert secret not in out and "export" not in out
+    assert "[TRUNCATED %d chars]" % len(field) in out
+
+
+def test_the_field_limit_is_exact(tmp_path):
+    at = "echo " + "y" * (FIELD_MAX - 5)
+    over = "echo " + "y" * (FIELD_MAX - 4)
+    assert len(at) == FIELD_MAX
+    out = _digest(tmp_path, [tool_use("Bash", {"command": at}, tid="a"), tool_use("Bash", {"command": over}, tid="b")],
+                  text_chars=20000)
+    assert "tool Bash " + at in out
+    assert "tool Bash [TRUNCATED %d chars]" % len(over) in out
+
+
+def test_redact_is_linear_on_the_two_worst_shapes():
+    for text in ("-" * 9000, "a." * 4500, "token" * 1800):
+        start = time.perf_counter()
+        td.redact(text)
+        assert time.perf_counter() - start < 0.3, text[:6]
+
+
+# ---- Fix 4: second-layer credential shapes --------------------------------------------------------
+
+from fake_creds import SECOND_LAYER, YAML_BLOCK, CONTINUATION, PW  # noqa: E402
+
+
+def _tool_texts(tmp_path, commands):
+    events = _events_for(tmp_path, [tool_use("Bash", {"command": c}, tid="c%d" % i) for i, c in enumerate(commands)])
+    return [e["text"] for e in events if e["kind"] == "tool"][1:]
+
+
+@pytest.mark.parametrize("name", sorted(SECOND_LAYER))
+def test_digest_redacts_a_second_layer_shape_and_keeps_the_rest(tmp_path, name):
+    shape = SECOND_LAYER[name]
+    assert _tool_texts(tmp_path, [shape["text"]]) == [shape["digest"]]
+
+
+def test_digest_redacts_a_yaml_block_value_and_a_continuation_tail(tmp_path):
+    got = _tool_texts(tmp_path, ["cat > c.yml <<EOF\n" + YAML_BLOCK + "name: x\nEOF", "run " + CONTINUATION])
+    assert got == ["cat > c.yml <<EOF password: [REDACTED] name: x EOF", "run token=[REDACTED] && run"]
+    assert PW[5:] not in "".join(got)
+
+
+def test_a_number_under_a_secret_word_key_is_always_redacted_even_max_tokens(tmp_path):
+    # Fail closed: no exemption for count-shaped keys. max_tokens=100 is over-redacted on purpose,
+    # because a numeric PIN or code under max_password / min_secret / api_tokens is a real secret.
+    cmds = ["run --max_tokens=100", 'echo {"max_tokens": 4096}', "num_tokens: 2048", "max_password=123456",
+            "min_secret=4821", "api_tokens=90210", "export max_password_length=64", "export token=123456"]
+    assert _tool_texts(tmp_path, cmds) == [
+        "run --max_tokens=[REDACTED]", 'echo {"max_tokens": [REDACTED]', "num_tokens: [REDACTED]",
+        "max_password=[REDACTED]", "min_secret=[REDACTED]", "api_tokens=[REDACTED]",
+        "export max_password_length=[REDACTED]", "export token=[REDACTED]"]
+
+
+def test_ten_ordinary_commands_are_unchanged(tmp_path):
+    cmds = ["git status --short", "mysql -u root -p db", "mysql --protocol=tcp -h localhost", "cp -pr a b",
+            "curl -s -H 'Accept: application/json' https://api.example/v1", "curl --user-agent test host",
+            "git commit -m 'fix basic usage docs'", "echo Basic configuration steps", "echo Cookie: none",
+            "python -m pytest -k basic_auth_ok --maxfail=1"]
+    assert len(cmds) == 10
+    assert _tool_texts(tmp_path, cmds) == cmds
+
+
+# ---- A cost fix must not shrink what is redacted --------------------------------------------------
+
+def _key_corpus():
+    secret = PW
+    word = "w" * 400
+    cases = []
+    for n in (0, 1, 39, 40, 41, 45, 200):
+        cases.append(("password_" + "x" * n + "=" + secret, secret))
+        cases.append(("my.token." + "p" * n + ": " + secret, secret))
+    cases += [("auth.token." + "seg." * 50 + "leaf=" + secret, secret),
+              ("X_api-key_" + word + '="' + secret + '"', secret),
+              ("pre-" + word + "-secret=" + secret, secret),
+              ("{\"" + "a" * 100 + "_password\": \"" + secret + "\"}", secret),
+              ("api key=" + secret, secret), ("access key: " + secret, secret), ("API_KEY=" + secret, secret)]
+    return cases
+
+
+@pytest.mark.parametrize("text,part", _key_corpus(), ids=lambda v: str(v)[:16] + "..%d" % len(str(v)))
+def test_every_key_shape_that_main_redacted_is_still_redacted(text, part):
+    out = td.redact(text)
+    assert part not in out
+    assert MARK in out
+
+
+def test_redaction_of_the_key_corpus_is_linear_at_the_field_limit():
+    start = time.perf_counter()
+    td.redact("a" * 4000 + "=" + "password_" * 600)
+    td.redact("token" * 1999 + "=x")
+    assert time.perf_counter() - start < 1.0
+
+
+@pytest.mark.parametrize("dashes", [3, 4, 5, 12])
+@pytest.mark.parametrize("before", ["", "x", "a b ", "-"])
+def test_the_private_key_header_is_redacted_after_any_run_of_dashes(dashes, before):
+    head = before + "-" * dashes + "BEGIN " + "RSA " + "PRIVATE KEY" + "-" * dashes
+    text = "k " + head + "\nMIIEvQ\n" + "-" * dashes + "END " + "RSA " + "PRIVATE KEY" + "-" * dashes
+    out = td.redact(text)
+    assert "MIIEvQ" not in out
