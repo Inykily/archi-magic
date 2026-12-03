@@ -81,8 +81,16 @@ const MUTANTS = [
     'if (!(gapMs > 0) || gapMs >= ADAPT.gapIgnoreMs) return false;', 'if (!(gapMs > 0)) return false;'],
   ['adaptive: raise ignores the 1.44 x pixel cost of the next step',
     'g * ADAPT.up * ADAPT.up < ADAPT.raiseMs', 'g < ADAPT.raiseMs'],
+  ['scope: a function name declared twice in one body (the later one wins, no error)',
+    'export function dragTypingStart(key) { return', 'export function dragTypingStart(key) { function fit() {} function fit() {} return'],
+  ['clip: perspective near plane fixed at 0.01 (far / near too large, depth fights)',
+    'cam.near = Math.max(0.01, state.distance / 1000);', 'cam.near = 0.01;'],
+  ['clip: parallel near plane fixed at 0.01',
+    'cam.near = Math.max(0.01, back * 1e-4);', 'cam.near = 0.01;'],
+  ['clip: parallel far plane cuts the back of the model',
+    'cam.far = back * 2 + state.sceneRadius * 2;', 'cam.far = back;'],
 ];
-const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs', 'pet.test.mjs'].map(f => join(here, f));
+const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs', 'pet.test.mjs', 'scope.test.mjs'].map(f => join(here, f));
 let survivors = 0;
 for (const [name, from, to] of MUTANTS) {
   let text = source;
