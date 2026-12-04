@@ -4,7 +4,7 @@ Example request: "Update the BEP, the open-items workbook and the questionnaire 
 
 A BIM Execution Plan (BEP) is often a Word file, an Excel open-items workbook and an online questionnaire. The files live in a cloud folder that a sync client copies to the local disk. Other firms read and edit them. This recipe edits them by script without losing other people's work.
 
-This recipe changes files outside Revit. It does not change the Revit model. For model facts in the BEP, use "Compare a local BIM execution plan with Revit model facts" in `SKILL.md`. For the search before and after the edit, use [change-sweep.md](change-sweep.md). For facts that come from project folders, use [sourcing-facts.md](sourcing-facts.md).
+This recipe changes files outside Revit. It does not change the Revit model. For model facts in the BEP, use "Compare a local BIM execution plan with Revit model facts" in the `am-markup-intake` skill (its `scripts/bep_document_cli.py`). For the search before and after the edit, use [change-sweep.md](change-sweep.md). For facts that come from project folders, use [sourcing-facts.md](sourcing-facts.md).
 
 Run Python on your own computer. Keep the files private. Write each script to a file first. Do not send a long script on stdin.
 
