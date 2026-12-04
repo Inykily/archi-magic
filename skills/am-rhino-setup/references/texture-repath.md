@@ -14,7 +14,7 @@ Use this recipe when the user asks to "repath Rhino textures", to collect the te
 
 ## Steps
 
-1. Use one new, empty Rhino session for each model file. Before `open_doc`, check that `doc.Objects.Count` and `doc.Materials.Count` are both 0. Do not rely on `clearFirst`. If the document is not empty, ask the user to start a new empty model.
+1. Use one new, empty Rhino session for each model file. If you start it with `spawn_slot`, record its pid in a file and find the slot by its pid later (see "Slots" in `rhino-gotchas.md`). Before `open_doc`, check that `doc.Objects.Count` and `doc.Materials.Count` are both 0. Do not rely on `clearFirst`. If the document is not empty, ask the user to start a new empty model.
 2. Use one texture folder for each model file, for example `<project textures>\<model name>\`.
 3. List the current texture paths: run `rhino_texture_check.py` (am-rhino-model-health) with `INPUTS = {"folder": "<new folder>", "max_items": 10000}`. Every current path is in `outside_folder`. Stop if `name_clashes` is not empty, and ask the user.
 4. Copy the files outside Rhino, with PowerShell, in small batches. Give each copy a model prefix: `<model>_<image name>`, for example `model-a_Unnamed-3.png`. Then the names are unique across the models of one worksession. Check each copy by hash (`Get-FileHash -Algorithm MD5` on the source and the copy). When a file with the same name exists in the target, compare the hashes. Same hash: keep it. Different hash: stop and ask. Write each copied file and its hash to a progress file, so a rerun skips it.
