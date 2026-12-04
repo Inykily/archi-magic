@@ -57,6 +57,16 @@ SIGNAL_RX = re.compile(
     r"revit_busy|pipe_error|ResultSerializationError|Traceback \(most recent call last\)|\"ok\"\s*:\s*false",
     re.IGNORECASE,
 )
+# User text that the user did not type. It never counts as a correction.
+NOT_TYPED_RX = re.compile(
+    r"^\s*(?:<task-notification|<local-command-|This session is being continued from a previous conversation"
+    r"|STOP\. READ THIS FIRST|You are a forked (?:worker|agent|process)|You are a fork)",
+    re.IGNORECASE,
+)
+# pyRevit tools whose result is a status report of a call. Other tools print text (skills, files, search).
+STATUS_TOOLS = ("run_query", "run_modify", "run_automation", "capture_view", "inspect_elements",
+                "show_elements", "navigate_revit_link", "get_run")
+STATUS_KEYS = ("status", "error", "error_code", "code", "reason", "type")
 INPUT_KEYS = ("skill", "subagent_type", "description", "command", "file_path", "pattern", "query", "url", "path")
 
 
@@ -181,6 +191,42 @@ def _block_text(content: Any) -> str:
     return ""
 
 
+def is_correction(text: str) -> bool:
+    """True when typed user text looks like a correction. Notices and summaries do not count."""
+    return not NOT_TYPED_RX.match(text or "") and bool(CORRECTION_RX.search(text or ""))
+
+
+def _is_status_tool(name: str) -> bool:
+    return name.startswith("mcp__pyrevit__") and name.split("__", 2)[-1] in STATUS_TOOLS
+
+
+def _is_shell_tool(name: str) -> bool:
+    return name in ("Bash", "PowerShell")
+
+
+def status_signal(body: str) -> Optional[str]:
+    """Signal text from the JSON status fields of a pyRevit tool result, or None.
+
+    Only the status fields are read ("ok", "status", "error", ...), not the whole text.
+    """
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    if data.get("ok") is False:
+        return '"ok": false'
+    for key in STATUS_KEYS:
+        val = data.get(key)
+        if isinstance(val, dict):
+            val = " ".join(str(val.get(k) or "") for k in STATUS_KEYS)
+        m = SIGNAL_RX.search(str(val or ""))
+        if m:
+            return m.group(0)
+    return None
+
+
 def _first_line(text: str) -> str:
     """First non-empty line. A bare 'Exit code N' line also gets the next line (the message)."""
     lines = [line for line in str(text or "").splitlines() if line.strip()]
@@ -293,7 +339,7 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                         continue
                     text = TAG_RX.sub(" ", REMINDER_RX.sub(" ", content))
                     if text.strip():
-                        add("user", text, correction=bool(CORRECTION_RX.search(text)))
+                        add("user", text, correction=is_correction(REMINDER_RX.sub(" ", content)))
                     continue
                 for b in content if isinstance(content, list) else []:
                     if not isinstance(b, dict):
@@ -303,14 +349,19 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                         body = bound(_block_text(b.get("content")))
                         if b.get("is_error"):
                             add("result", _first_line(body), tool=name, error=True)
-                        else:
-                            sig = SIGNAL_RX.search(body)
+                            # A signal word counts in a real error of a code or shell tool, not of a reader tool.
+                            sig = SIGNAL_RX.search(body) if (_is_status_tool(name) or _is_shell_tool(name)) else None
                             if sig:
                                 add("signal", sig.group(0) + ": " + _first_line(body), tool=name)
+                        elif _is_status_tool(name):
+                            # A successful call can still report a status in its JSON fields.
+                            sig = status_signal(body.strip())
+                            if sig:
+                                add("signal", sig + ": " + _first_line(body), tool=name)
                     elif b.get("type") == "text":
                         text = REMINDER_RX.sub(" ", bound(b.get("text")))
                         if text.strip():
-                            add("user", text, correction=bool(CORRECTION_RX.search(text)))
+                            add("user", text, correction=is_correction(text))
             else:
                 for b in content if isinstance(content, list) else []:
                     if not isinstance(b, dict):

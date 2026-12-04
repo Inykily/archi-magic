@@ -400,3 +400,65 @@ def test_the_private_key_header_is_redacted_after_any_run_of_dashes(dashes, befo
     text = "k " + head + "\nMIIEvQ\n" + "-" * dashes + "END " + "RSA " + "PRIVATE KEY" + "-" * dashes
     out = td.redact(text)
     assert "MIIEvQ" not in out
+
+
+# ---- false signals and false corrections (synthetic entries only) ----
+
+def _kinds(tmp_path, records):
+    return [(e["kind"], e["tool"], e["correction"], e["text"]) for e in _events_for(tmp_path, records)]
+
+
+def _result_events(tmp_path, tool, body, is_error=False):
+    recs = [tool_use(tool, {}, tid="r1"), tool_result(body, tid="r1", is_error=is_error)]
+    return [e for e in _events_for(tmp_path, recs) if e["kind"] in ("signal", "result")]
+
+
+@pytest.mark.parametrize("tool", ["mcp__pyrevit__get_skill", "mcp__pyrevit__list_skills", "Read", "Skill",
+                                  "Grep", "ToolSearch"])
+def test_reader_tool_text_with_signal_words_gives_no_signal(tmp_path, tool):
+    body = "Error names: revit_busy, pipe_error.\nTraceback (most recent call last) is a Python term."
+    assert _result_events(tmp_path, tool, body) == []
+
+
+def test_shell_result_with_a_printed_traceback_word_and_no_error_gives_no_signal(tmp_path):
+    assert _result_events(tmp_path, "Bash", "A1\nA2\nTraceback (most recent call last) was caught") == []
+
+
+def test_real_busy_error_of_a_code_tool_still_gives_revit_busy(tmp_path):
+    evs = _result_events(tmp_path, "mcp__pyrevit__run_modify", '{"ok": false, "error": "revit_busy"}', is_error=True)
+    assert [e["kind"] for e in evs] == ["result", "signal"]
+    assert "revit_busy" in evs[1]["text"]
+
+
+def test_busy_status_in_the_json_of_a_successful_code_tool_still_gives_revit_busy(tmp_path):
+    evs = _result_events(tmp_path, "mcp__pyrevit__run_query", '{"status": "revit_busy", "message": "wait"}')
+    assert [e["kind"] for e in evs] == ["signal"]
+    assert evs[0]["text"].startswith("revit_busy")
+
+
+def test_code_tool_result_that_only_prints_the_word_gives_no_signal(tmp_path):
+    body = '{"ok": true, "output": "the name revit_busy appears in this text"}'
+    assert _result_events(tmp_path, "mcp__pyrevit__run_query", body) == []
+
+
+def test_ok_false_in_a_successful_code_tool_result_still_gives_a_signal(tmp_path):
+    evs = _result_events(tmp_path, "mcp__pyrevit__run_modify", '{"ok": false, "error": "x"}')
+    assert [e["kind"] for e in evs] == ["signal"]
+
+
+@pytest.mark.parametrize("text", [
+    "<task-notification><task-id>x</task-id><summary>no, it did not finish; wrong path</summary></task-notification>",
+    "This session is being continued from a previous conversation. The user said no, that is wrong.",
+    "STOP. READ THIS FIRST. You are a forked worker process. Do not do it instead.",
+])
+def test_notices_summaries_and_fork_text_are_not_corrections(tmp_path, text):
+    for content in (text, [{"type": "text", "text": text}]):
+        evs = [e for e in _events_for(tmp_path, [rec("user", content)]) if e["kind"] == "user"]
+        assert len(evs) == 1 and evs[0]["correction"] is False
+
+
+@pytest.mark.parametrize("text", ["no, that is the wrong sheet", "Please undo that, you missed one"])
+def test_a_real_user_correction_still_counts(tmp_path, text):
+    for content in (text, [{"type": "text", "text": text}]):
+        evs = [e for e in _events_for(tmp_path, [rec("user", content)]) if e["kind"] == "user"]
+        assert len(evs) == 1 and evs[0]["correction"] is True
