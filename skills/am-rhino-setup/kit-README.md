@@ -28,16 +28,18 @@ If Node.js is missing, download it from https://nodejs.org/en/download. If the i
 
 Claude Code asks before these tools run. The rules cover both names: `mcp__plugin_rhino-mcp_rhino__<tool>` (plugin) and `mcp__rhino__<tool>` (manual setup, for example with Rhino's `MCPConnect` command).
 
-`run_python`, `run_csharp`, `run_command`, `open_doc`, `save_doc`, `close_doc`, `set_layer_material`, `manage_plugin_commands`, and the Grasshopper tools that change the canvas: `g1_apply_graph`, `g1_clear_canvas`, `g1_delete_component`, `g1_connect`, `g1_connect_many`, `g1_place_component`, `g1_place_slider`, `g1_solve_graph`, `g1_start`, and the same `g2_` tools (`g2_solve_canvas` in place of `g1_solve_graph`).
+`run_python`, `run_csharp`, `run_command`, `open_doc`, `save_doc`, `close_doc`, `set_layer_material`, `manage_plugin_commands`, the router tools `spawn_slot` and `close_slot`, and the Grasshopper tools that change the canvas: `g1_apply_graph`, `g1_clear_canvas`, `g1_delete_component`, `g1_connect`, `g1_connect_many`, `g1_place_component`, `g1_place_slider`, `g1_solve_graph`, `g1_start`, and the same `g2_` tools (`g2_solve_canvas` in place of `g1_solve_graph`).
 
-Ask rules prompt in every permission mode, also in auto mode. Tools that only read or move the view (for example `list_objects`, `get_context`, `get_viewport_image`, `set_camera`) run without a prompt.
+Four more tools ask first. `install_rhino_mcp_platform` runs `yak install`. Claude sees it only when the Rhino package is missing. `_router_quit_app` closes Rhino and drops unsaved work. `_router_close_listener` closes a document without saving. `_router_spawn_listener` creates a new document. The three `_router_` tools are for McNeel's router. A direct connection to the plugin can list them.
+
+Ask rules prompt in every permission mode, also in auto mode. Tools that only read (for example `list_objects`, `get_context`, `get_selection`) run without a prompt. These tools also run without a prompt, but they change what you see: `get_viewport_image`, `set_camera`, `set_selection` and the `zoom_*` tools. They change the camera, the display mode or your selection. They do not change the model or a file. `get_viewport_image` does not put the view back.
 
 ## Good to know
 
 - **Approvals:** Rhino has no Keep/Discard step. Read each request. Use Undo in Rhino to reverse a change. Save your file first.
 - **Data:** anything Claude reads from the model, and every viewport image, goes to the AI provider. Use it only on projects where that is allowed.
 - **Several Rhino windows:** Claude can edit a different document than the one you look at. Keep one Rhino open. If no Rhino is open, a tool call can start one.
-- **Rhino 9 WIP/BETA:** the router uses Rhino 8 by default. See McNeel's troubleshooting page to change it.
+- **Rhino 9 WIP/BETA:** the router uses Rhino 8 by default. McNeel's `-v 9` argument advice does not work for the plugin, because its `.mcp.json` takes no arguments. Set the environment variable `RHINO_MCP_DEFAULT_VERSION` to `9` instead, for example in the `env` section of your Claude Code `settings.json`. Then restart Claude Code. The router reads this variable in the pinned plugin commit and in McNeel's plugin 0.4.0 release.
 - **Logs and backups:** each run writes a log under `%TEMP%\rhino-setup\<timestamp>\`. Before it changes `settings.json`, the script writes a backup next to it: `settings.json.am-rhino-backup-<timestamp>`. The script rewrites the file in a standard format. The content stays the same, plus the new rules.
 - **Undo:** in Claude Code, type `/plugin uninstall rhino-mcp@archi-magic`. Remove the `mcp__plugin_rhino-mcp_rhino__*` and `mcp__rhino__*` lines from `permissions.ask` in `%USERPROFILE%\.claude\settings.json`. Run `"C:\Program Files\Rhino 8\System\Yak.exe" uninstall Rhino-MCP-Platform`.
 

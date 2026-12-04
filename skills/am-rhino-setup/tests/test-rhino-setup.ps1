@@ -6,7 +6,7 @@
   RhinoCode (the fake Rhino files are empty and never started).
 
   Cases:
-    1. -AskRules on a new settings file: 56 ask rules, console names only the first 3.
+    1. -AskRules on a new settings file: 2 x $WriteTools ask rules, console names only the first 3.
     2. -AskRules again: nothing to change, no backup.
     3. -NoAsk: removes only this script's ask rules, adds the two server allow rules, keeps
        every other key and rule, writes a backup.
@@ -15,6 +15,8 @@
     6. -Verify on a machine that is not set up: exit 6, short output, each problem named once,
        RhinoCode fallback hint.
     7. -NoAsk with -AskRules: exit 5. Invalid JSON: exit 5 and the file is unchanged.
+    8. Tool inventory (rhino-mcp-tool-inventory.json): every class-ask tool is in $WriteTools, every
+       $WriteTools entry is in the inventory, every tool has a valid class.
 
   powershell -NoProfile -ExecutionPolicy Bypass -File skills\am-rhino-setup\tests\test-rhino-setup.ps1
   Exit 0 = all cases pass.
@@ -26,6 +28,14 @@ $script:Fail = 0; $script:Asserts = 0
 $PluginAsk = 'mcp__plugin_rhino-mcp_rhino__run_python'
 $ManualAsk = 'mcp__rhino__g2_start'
 $FourthName = 'mcp__plugin_rhino-mcp_rhino__open_doc'
+
+# Read $WriteTools from the script text (a literal array of strings). Does not run the script.
+$parse = [System.Management.Automation.Language.Parser]::ParseFile($Setup, [ref]$null, [ref]$null)
+$assign = $parse.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+    $n.Left.Extent.Text -eq '$WriteTools' }, $true) | Select-Object -First 1
+$WriteTools = @(& ([scriptblock]::Create($assign.Right.Extent.Text)))
+$NRules = 2 * $WriteTools.Count        # plugin name form + manual name form
+$NMore = $NRules - 3                   # console names only the first 3
 
 function Assert-True([string]$name, [bool]$ok, [string]$detail) {
     $script:Asserts++
@@ -82,8 +92,8 @@ try {
     $r = Invoke-Setup $h @('-AskRules', '-SettingsPath', $s)
     $ask = @((Read-Settings $s).permissions.ask)
     Assert-True 'askrules: exit 0' ($r.Code -eq 0) $r.Out
-    Assert-True 'askrules: 56 rules written, both name forms' ($ask.Count -eq 56 -and ($ask -contains $PluginAsk) -and ($ask -contains $ManualAsk)) ($ask -join ', ')
-    Assert-True 'askrules: console shows count and first names only' ($r.Out -match 'Added 56 ask rule\(s\): .+ and 53 more' -and $r.Out -notmatch [regex]::Escape($FourthName)) $r.Out
+    Assert-True "askrules: $NRules rules written, both name forms" ($ask.Count -eq $NRules -and ($ask -contains $PluginAsk) -and ($ask -contains $ManualAsk)) ($ask -join ', ')
+    Assert-True 'askrules: console shows count and first names only' ($r.Out -match "Added $NRules ask rule\(s\): .+ and $NMore more" -and $r.Out -notmatch [regex]::Escape($FourthName)) $r.Out
 
     # 2. Run again: nothing to change.
     $r = Invoke-Setup $h @('-AskRules', '-SettingsPath', $s)
@@ -116,7 +126,7 @@ try {
     $r = Invoke-Setup $h @('-AskRules', '-SettingsPath', $s)
     $j = Read-Settings $s
     $allow = @($j.permissions.allow); $ask = @($j.permissions.ask)
-    Assert-True 'explicit askrules: asks again' ($r.Code -eq 0 -and $ask.Count -eq 57 -and $ask[0] -eq 'Bash(git push:*)') $r.Out
+    Assert-True 'explicit askrules: asks again' ($r.Code -eq 0 -and $ask.Count -eq ($NRules + 1) -and $ask[0] -eq 'Bash(git push:*)') $r.Out
     Assert-True 'explicit askrules: removes server allow rules, keeps user allow' ((($allow -join '|') -eq 'Bash(git status)')) ($allow -join ', ')
 
     # 6. -Verify on a machine that is not set up (no node, no plugin, no package, no ask rules).
@@ -127,12 +137,12 @@ try {
     $lines = @(($r.Out -split "`r?`n") | Where-Object { $_.Trim() })
     $warnings = @($lines | Where-Object { $_ -match 'WARNING:' })
     Assert-True 'verify: exit 6' ($r.Code -eq 6) $r.Out
-    Assert-True 'verify: missing rules as count and first names' ($r.Out -match '56 of 56 ask rules missing \(.+ and 53 more\)' -and $r.Out -notmatch [regex]::Escape($FourthName)) $r.Out
+    Assert-True 'verify: missing rules as count and first names' ($r.Out -match "$NRules of $NRules ask rules missing \(.+ and $NMore more\)" -and $r.Out -notmatch [regex]::Escape($FourthName)) $r.Out
     Assert-True 'verify: each problem named once (warning lines = problem count)' ($r.Out -match "Finished with $($warnings.Count) problem\(s\), one per WARNING line above" -and @($lines | Where-Object { $_ -match 'ask rules missing' }).Count -eq 1) $r.Out
     Assert-True 'verify: under 25 lines' ($lines.Count -lt 25) "$($lines.Count) lines`n$($r.Out)"
     Assert-True 'verify: RhinoCode fallback hint' ($r.Out -match 'RhinoCode fallback \(info\)') $r.Out
     $full = [regex]::Match($r.Out, 'Full list: (\S+ask-rules-missing\.txt)').Groups[1].Value
-    Assert-True 'verify: full list in the log folder' ($full -and (Test-Path $full) -and @([IO.File]::ReadAllLines($full) | Where-Object { $_ }).Count -eq 56) "file: $full"
+    Assert-True 'verify: full list in the log folder' ($full -and (Test-Path $full) -and @([IO.File]::ReadAllLines($full) | Where-Object { $_ }).Count -eq $NRules) "file: $full"
     Assert-True 'verify: settings not changed' ([IO.File]::ReadAllText($s) -eq '{"permissions":{"allow":[]}}') ([IO.File]::ReadAllText($s))
 
     # 7. Conflicting switches and invalid JSON.
@@ -141,6 +151,25 @@ try {
     [IO.File]::WriteAllText($s, '{ not json', (New-Object Text.UTF8Encoding $false))
     $r = Invoke-Setup $h @('-NoAsk', '-SettingsPath', $s)
     Assert-True 'noask on invalid JSON: exit 5, file unchanged' ($r.Code -eq 5 -and [IO.File]::ReadAllText($s) -eq '{ not json') $r.Out
+
+    # 8. Tool inventory against $WriteTools. Add a tool to the inventory when you bump the plugin pin.
+    $invPath = Join-Path $PSScriptRoot 'rhino-mcp-tool-inventory.json'
+    $inv = [IO.File]::ReadAllText($invPath) | ConvertFrom-Json
+    $tools = @($inv.tools)
+    $classes = @('ask', 'read-only', 'view-change')
+    $noClass = @($tools | Where-Object { $classes -notcontains $_.class } | ForEach-Object { $_.name })
+    $askNames = @($tools | Where-Object { $_.class -eq 'ask' } | ForEach-Object { $_.name })
+    $invNames = @($tools | ForEach-Object { $_.name })
+    $missingAsk = @($askNames | Where-Object { $WriteTools -notcontains $_ })
+    $notInInv = @($WriteTools | Where-Object { $invNames -notcontains $_ })
+    $notAsk = @($WriteTools | Where-Object { $askNames -notcontains $_ })
+    Assert-True 'inventory: every tool has a class (ask, read-only, view-change)' ($noClass.Count -eq 0 -and $tools.Count -gt 0) ('no valid class: ' + ($noClass -join ', '))
+    Assert-True 'inventory: every class-ask tool is in $WriteTools' ($missingAsk.Count -eq 0) ('ask tool without rule: ' + ($missingAsk -join ', '))
+    Assert-True 'inventory: every $WriteTools entry is in the inventory' ($notInInv.Count -eq 0) ('not in inventory: ' + ($notInInv -join ', '))
+    Assert-True 'inventory: every $WriteTools entry has class ask' ($notAsk.Count -eq 0) ('not class ask: ' + ($notAsk -join ', '))
+    Assert-True 'inventory: names unique, pinned_sha and checklist present' (($invNames | Select-Object -Unique).Count -eq $invNames.Count -and $inv.pinned_sha -match '^[0-9a-f]{40}$' -and @($inv.pin_bump_checklist).Count -gt 0) $invPath
+    $mp = Join-Path $PSScriptRoot '..\..\..\.claude-plugin\marketplace.json'
+    if (Test-Path $mp) { Assert-True 'inventory: pinned_sha equals the marketplace pin' ([IO.File]::ReadAllText($mp) -match [regex]::Escape($inv.pinned_sha)) $mp }
 } finally {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Root
 }

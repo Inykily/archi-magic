@@ -77,7 +77,8 @@ $PackageName   = 'Rhino-MCP-Platform'
 $PluginName    = 'rhino-mcp'            # cc-plugin/.claude-plugin/plugin.json "name"
 $PluginInstall = '/plugin install rhino-mcp@archi-magic'
 $NodeUrl       = 'https://nodejs.org/en/download'
-# Tools from rhino/plugin/Tools/*.cs that can change a file or the model.
+# Tools of the pinned rhino-mcp plugin that can change a file, the model, Rhino itself or the machine.
+# tests/rhino-mcp-tool-inventory.json lists every tool with its class; the test compares it with this list.
 # Read-only and view-only tools (list_objects, get_context, get_selection, get_viewport_image,
 # get_commands, set_camera, set_selection, zoom_*, *_describe_*, *_search_*, *_get_canvas_graph)
 # stay prompt-free.
@@ -87,6 +88,15 @@ $WriteTools = @(
     'set_layer_material', 'manage_plugin_commands',
     # Router tools (rhino-mcp-router 0.3.0 tools/list): start or close a Rhino instance; closing can lose unsaved work.
     'spawn_slot', 'close_slot',
+    # install_rhino_mcp_platform: launcher fallback tool (cc-plugin/router-launcher.mjs). Runs 'yak install'. Listed only when the package is missing.
+    'install_rhino_mcp_platform',
+    # Plugin-internal router tools (rhino/plugin/Internal/RouterControlTool.ai.cs). A direct plugin connection may list them.
+    # _router_quit_app: clears Modified on every open document, then exits Rhino. Unsaved work is lost.
+    '_router_quit_app',
+    # _router_close_listener: closes the listener's document without saving.
+    '_router_close_listener',
+    # _router_spawn_listener: creates a new document and listener.
+    '_router_spawn_listener',
     'g1_apply_graph', 'g1_clear_canvas', 'g1_delete_component',
     'g1_connect', 'g1_connect_many', 'g1_place_component', 'g1_place_slider', 'g1_solve_graph', 'g1_start',
     'g2_apply_graph', 'g2_clear_canvas', 'g2_delete_component',
