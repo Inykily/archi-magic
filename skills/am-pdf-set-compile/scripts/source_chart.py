@@ -24,6 +24,39 @@ import re
 import sys
 
 
+def isolated_hint(packages, no_user_site=None, user_site=None):
+    """Issue #254: `python -I` (or -s) does not read the per-user packages folder, where
+    `pip install --user` puts packages. If one of the packages is there, return a message
+    that names the cause. Else return "". This function is in each script, not in a shared
+    module, because -I also removes the script folder from sys.path. The arguments are for tests."""
+    if no_user_site is None:
+        no_user_site = bool(sys.flags.no_user_site)
+    if not no_user_site:
+        return ""
+    if user_site is None:
+        try:
+            import site
+            user_site = site.getusersitepackages()
+        except Exception:  # no user site on this Python: there is nothing to name
+            return ""
+    if not user_site or not os.path.isdir(user_site):
+        return ""
+    found = [p for p in packages
+             if os.path.isdir(os.path.join(user_site, p)) or os.path.isfile(os.path.join(user_site, p + ".py"))]
+    if not found:
+        return ""
+    return ("ISOLATED-MODE: %s is installed for this user in %s, but Python runs in isolated mode "
+            "(-I or -s), so it cannot see that folder.\n"
+            "Run this script again without -I and -s. Give file paths as arguments, and do not run it "
+            "from the folder that holds the input files." % (", ".join(found), user_site))
+
+
+def missing_message(package):
+    hint = isolated_hint([package])
+    msg = "%s is missing. Install it with: python -m pip install --user %s" % (package, package)
+    return msg + ("\n" + hint if hint else "")
+
+
 def name_key(s):
     return re.sub(r"[^A-Z0-9]", "", (s or "").upper())
 
@@ -111,7 +144,7 @@ def main(argv=None):
         from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
         from openpyxl.utils import get_column_letter
     except ImportError:
-        print("openpyxl is missing. Install it with: python -m pip install --user openpyxl")
+        print(missing_message("openpyxl"))
         return 3
     if os.path.exists(a.out) and not a.overwrite:
         print("STOP: the chart exists. Ask the user, then run again with --overwrite or a new name.")
