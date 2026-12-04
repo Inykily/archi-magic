@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""am-rhino-model-health: list Rhino autosave and backup files, newest first (read-only).
+r"""am-rhino-model-health: list Rhino autosave and backup files, newest first (read-only).
 
 Use it after a Rhino crash, to find a file that holds your last work. It needs no Rhino.
 It only lists files. It never opens, copies, moves or deletes anything.
@@ -14,7 +14,7 @@ Each line shows the modified time, the size, and the full path. The newest file 
 Usage (Python 3, standard library only):
   python rhino_recovery_files.py <folder> [<folder> ...]
   python rhino_recovery_files.py --defaults
-  python rhino_recovery_files.py --defaults D:\\work\\models --days 7 --limit 30
+  python rhino_recovery_files.py --defaults D:\work\models --days 7 --limit 30
   python rhino_recovery_files.py --defaults --json
 
 Options:
@@ -29,9 +29,9 @@ Exit code: 0 when it listed at least one file, 1 when it found none, 2 for a usa
 ASSUMED default places (Rhino 8 on Windows; check Options > Files > Autosave in Rhino for
 the real folder, because the user can change it):
   %TEMP%                              (the Rhino autosave file and crash-recovery file usually go here)
-  %LOCALAPPDATA%\\Temp               (the same place when TEMP is not set)
-  %LOCALAPPDATA%\\McNeel\\Rhinoceros   (per-user Rhino data; seen: 8.0\AutoSave\RhinoAutosave.3dm)
-  %APPDATA%\\McNeel\\Rhinoceros        (roaming Rhino data, all versions)
+  %LOCALAPPDATA%\Temp               (the same place when TEMP is not set)
+  %LOCALAPPDATA%\McNeel\Rhinoceros   (per-user Rhino data; seen: 8.0\AutoSave\RhinoAutosave.3dm)
+  %APPDATA%\McNeel\Rhinoceros        (roaming Rhino data, all versions)
 A file in this list is a candidate, not a promise. Open it in Rhino, check it, and use
 "Save As" with a new name. Never overwrite the original file.
 """
