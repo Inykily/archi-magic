@@ -17,6 +17,10 @@ Also seen: long `open_doc` and `run_python` calls end at the 300 second client t
 ## Suggested fix (upstream)
 
 - Keep a slot id stable for the life of its process. If it must change, keep "spawned by the agent", so `close_slot` still works on it.
+- Do not remove a busy slot as "crashed". Probable cause of the rename (not verified): `list_slots` removes slots whose Rhino looks crashed and adopts Rhinos that advertise themselves. A slot that is busy in a long call can be removed, then adopted again under a new name.
+- Return the pid in the `spawn_slot` result, so the agent can record it at once.
+- Add a field that says who started the slot (the agent or the user). Keep it when the id changes.
+- In `cannot_close_adopted`, do not say that the user started the Rhino unless the router knows it.
 - For an unknown slot name, return "slot not found, current slots: ..." with names and pids.
 - In `list_slots`, say why a running Rhino is not listed (for example, the plugin is not loaded in that session).
 - `open_doc`: when the document is new or empty, match the units and tolerances of the source file. Or return both the source and the document units, with a warning when they differ. Make `clearFirst` also remove unused materials, or report how many materials stayed.
@@ -25,7 +29,7 @@ Also seen: long `open_doc` and `run_python` calls end at the 300 second client t
 
 ## Not verified
 
-- What triggers the rename (an adopt, a timeout, a router restart).
+- What triggers the rename (an adopt, a timeout, a router restart). The router 0.4.0 tool text for `list_slots` suggests the remove-then-adopt path above.
 - Whether `clearFirst: false` behaves differently for units.
 - The cause of the blank capture.
 

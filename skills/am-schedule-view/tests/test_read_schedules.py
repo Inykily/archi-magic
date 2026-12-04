@@ -42,10 +42,32 @@ def test_skill_loader_runs_the_file_with_inputs_and_result(tmp_path):
     assert namespace["result"] == {"mode": "read", "doc": "model"}
 
 
+def compat_namespace(**preset):
+    """Run the script's top-level `try: <name> / except NameError` blocks in a new namespace."""
+    tree = ast.parse(SCRIPT.read_text(encoding="ascii"))
+    blocks = [n for n in tree.body if isinstance(n, ast.Try)
+              and any(isinstance(h.type, ast.Name) and h.type.id == "NameError" for h in n.handlers)
+              and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Name)
+              and n.body[0].value.id != "inputs"]
+    assert blocks
+    namespace = dict(preset)
+    exec(compile(ast.Module(body=blocks, type_ignores=[]), str(SCRIPT), "exec"), namespace)
+    return namespace
+
+
+def test_compat_names_exist_when_the_runtime_defines_only_unicode():
+    # The pyRevit CPython runtime defines `unicode` but not `long` or `basestring` (live run, #297).
+    for preset in ({}, {"unicode": str}):
+        namespace = compat_namespace(**preset)
+        assert namespace["unicode"] is str
+        assert namespace["basestring"] is str
+        assert namespace["long"] is int
+
+
 def load_to_ascii_json():
     tree = ast.parse(SCRIPT.read_text(encoding="ascii"))
     func = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "to_ascii_json")
-    namespace = {"unicode": str, "basestring": str, "long": int}
+    namespace = compat_namespace(unicode=str)
     exec(compile(ast.Module(body=[func], type_ignores=[]), str(SCRIPT), "exec"), namespace)
     return namespace["to_ascii_json"]
 

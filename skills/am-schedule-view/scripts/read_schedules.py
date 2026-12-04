@@ -30,13 +30,21 @@ import datetime
 
 # Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
 # old or retyped copy shows a different value than the file.
-SCRIPT_VERSION = "2026-11-22"
+SCRIPT_VERSION = "2026-12-03"
 
+# Check each name on its own. The pyRevit CPython runtime defines `unicode` but not `basestring`
+# or `long`, so one check for `unicode` is not enough (live run, issue #297).
 try:
     unicode  # noqa: F821  (IronPython 2.7)
 except NameError:  # CPython 3
     unicode = str
+try:
+    basestring  # noqa: F821
+except NameError:
     basestring = str
+try:
+    long  # noqa: F821
+except NameError:
     long = int
 
 try:

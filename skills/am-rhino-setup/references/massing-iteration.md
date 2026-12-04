@@ -18,7 +18,7 @@ Do not ask for facts you can read from the model (layer names, units, current he
 1. Ask the user to save the base file.
 2. Read the source file settings with `File3dm.Read`: units, absolute tolerance, angle tolerance (code in `rhino-gotchas.md`).
 3. Copy the base file to the new name with PowerShell `Copy-Item`. Never overwrite a file. If the name exists, stop and ask.
-4. Open the copy with `open_doc`. Run `list_slots` first, and use the slot id it shows.
+4. Open the copy with `open_doc`. Run `list_slots` first, and use the slot id it shows. If you start a new slot with `spawn_slot`, record its pid in a file (see "Slots" in `rhino-gotchas.md`). Find the slot by its pid later, not by its name.
 5. Compare the document units and tolerances with the source values. Fix them if they differ. Compare one bounding box with the source.
 
 ## 3. Name the new option

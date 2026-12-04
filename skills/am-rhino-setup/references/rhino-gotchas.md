@@ -12,15 +12,21 @@ A **slot** is one Rhino window that the rhino-mcp router controls. `spawn_slot` 
 - With more than one slot, pass `slot` on every call. Check the document name with `get_context` before a change.
 - The same stale name can also give `slot_not_found`. Do the same: run `list_slots`, find the slot by its process id (pid), and use its current id.
 - Write down the pid of each slot that you start with `spawn_slot`. The pid is the stable key. The name is not.
+- Right after `spawn_slot`, run `list_slots` and find the new slot. Record its pid and id in a file, not only in the conversation: in the job's progress file (see "After a timeout or a dropped call") or in a `slots.txt` file in the work folder. A long session can be summarized, and the pid is then lost.
+- When a call fails with a stale name, never call `spawn_slot` again for the same work. First run `list_slots` and look for your pid. A second spawn starts a second Rhino.
 
 ### A slot that you started shows `adopted: true` (#293)
 
 After a rename, `list_slots` can show the slot that you started with `adopted: true`. Then `close_slot` refuses with `cannot_close_adopted` and tells you to ask the user to close the Rhino window. That message is wrong for this slot: the user did not open it.
 
 1. Compare the pid in `list_slots` with the pid that you wrote down after `spawn_slot`.
-2. Same pid: the slot is yours. Do not tell the user that they opened it. Tell the user: "The Rhino window that I started is still open. The connection now calls it '<new id>' and does not let me close it. Please save if needed, then close that window." Give the window title from `get_context`.
+2. Same pid: the slot is yours. Calls with the new id work. Continue the work with the new id, and write the new id next to the pid in your record. Only `close_slot` is blocked.
 3. Different pid: the slot is a Rhino that the user started. Leave it open.
-4. Run `list_slots` again after the user closes the window. Check that the pid is gone.
+4. When the work is done, do not tell the user that they opened the window. Tell the user: "The Rhino window that I started is still open. The connection now calls it '<new id>' and does not let me close it. Please save if needed, then close that window." Give the window title from `get_context`.
+5. Never close the window yourself in another way (for example `Stop-Process`, `taskkill`, or `run_command` with `_Exit`). The house rule is: never close or kill Rhino. Only the user closes it.
+6. Run `list_slots` again after the user closes the window. Check that the pid is gone.
+
+Probable cause (not verified): the router tool text (rhino-mcp router 0.4.0) says that `list_slots` removes slots "whose Rhino has crashed", and adopts user-started Rhinos that "advertised themselves" since the last call. If the router takes a busy slot for a crashed one (for example during a long call), it removes it. The same Rhino then advertises itself again and comes back under a new animal name, marked as adopted. This agrees with the seen order: a stale name first, then the same pid as adopted.
 
 ### The user's own Rhino is not in `list_slots` (#293)
 
