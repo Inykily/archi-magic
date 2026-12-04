@@ -45,13 +45,19 @@ Each check must be able to fail. Show it failing once on a known-bad input befor
   - Check: count the figure meshes that are visible in each pass (step 5 of the ladder). Expect 0 in the AO normal pass.
 - **Sprites under an orthographic camera.** A sprite with `sizeAttenuation: false` is sized in world units under an orthographic (plan) camera, so it becomes very small. A canvas texture can also show dark boxes around the text. Use HTML labels that you project each frame. They stay sharp and keep their size in plan and in perspective.
 - **Signs on walls.** A camera-facing sprite cuts into the wall at an angle. Use a flat sign mounted on the corridor face of the wall.
-- **A large polygon offset draws an overlay over everything.** A heat-map layer on the floor flickers at a distance (z-fighting). A large `polygonOffset` (for example -8) stops the flicker, but at an angle it draws the heat in front of wall bases and feet. Use a small offset (-1 or -2) and lift the layer a little (about 0.1 ft).
+- **Do not put a ground overlay on its own plane.** This applies to a heat map, a focus veil, a zone tint and a selection highlight on the floor.
+  - A large `polygonOffset` on the overlay plane (for example -8) stops the flicker at a distance. But at an angle it draws the overlay in front of wall bases, feet and tinted floors.
+  - A small offset (-1 or -2) and a small lift (about 0.1 ft) is also not safe. When the floor layers are stacked with their own polygon offsets (here down to -15 / -63), the overlay disappears at most angles. Polygon offset is `factor x depth slope` plus `units x smallest depth step`. Looking straight down, the slope is near 0. At an angle, the factor part is worth many feet at overview distance, so the floor layers move in front of the overlay.
+  - Fix: paint the overlay inside the floor material. Use `onBeforeCompile`, sample the overlay texture by world x and y, and mix it in before the colour-space step. Patch the materials of every display mode too, because each mode has its own material objects. Walls and people then cover the overlay by the normal depth test, at every angle. The other fix is to stack the floor layers by render order, not by depth offsets.
+  - Check: fill the overlay texture with one solid colour (for example magenta) and pause the simulation. Look at the floor from a low angle. If no magenta shows inside the building, the overlay is hidden.
 - **Edge lines can count as floor.** `LineSegments2` objects have `isMesh` true. Filter `isLineSegments2`, `isLine2` and `LineMaterial` before you sample surfaces. Take the floor height from the top of the surfaces.
 - **Ambient occlusion at eye level.** Site-scale AO shows as grain on interior walls. Turn it off while the camera is at eye level.
 
 ### Geometry and pairing
 
 - **Nearest-only pairing leaves every other item out.** Doors were placed between partition ends that face a corridor. When each end paired only with its nearest neighbour, evenly spaced ends paired off two by two, and every other room got no door. Pair each end with its nearest neighbour and also with the nearest end in the opposite direction.
+  - Spacing was not the cause: 83 of 89 partition ends had a neighbour 8 to 22 ft away. With the fix, numbered rooms went from 57 to 74.
+  - Known limit: a room next to a core, at the end of a partition run, still gets no door. Count the rooms with no door and show the list to the designer.
 - **Check what a layer holds before you use it.** A layer with "room" in its name held the partitions. The rooms were one zone surface.
 - **Check a morph before you plan it.** Two exported poses can have the same vertex count and a different vertex order. Compare edge lengths between the two meshes before you plan to morph one into the other.
 - **Check an asset before you build on it.** Read the GLB JSON for `skins` and `animations`. "The figures are rigged" was not true.
