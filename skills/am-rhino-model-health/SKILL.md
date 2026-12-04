@@ -12,7 +12,7 @@ The script `scripts/rhino_health.py` does the work. Read the file and pass its f
 ## Before you start
 
 1. If the Rhino tools are missing, use am-rhino-setup first.
-2. Call `get_context`. It shows which Rhino and document the tools target. If more than one Rhino is open, ask the user which one to check, and pass its `slot`. Run `list_slots` first, and use the slot id that it shows (slot names can change; see `references/rhino-gotchas.md` in am-rhino-setup). If a call times out, do not run it again at once: read that page's timeout checklist.
+2. Call `get_context`. It shows which Rhino and document the tools target. If more than one Rhino is open, ask the user which one to check, and pass its `slot`. Run `list_slots` first, and use the slot id that it shows (slot names can change: find a slot by its pid, not by its name; see "Slots" in `references/rhino-gotchas.md` in am-rhino-setup). If a call times out, do not run it again at once: read that page's timeout checklist.
 3. Claude Code asks before every `run_python` call (the setup added this rule). Tell the user that this script only reads the model, then let them approve.
 
 ## Steps
