@@ -225,6 +225,18 @@ Review reported document locations against Word. Add `--field "body/block:3=cent
 
 The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
 
+## Keep a BEP and its linked files up to date
+
+Use these recipes when the user edits a BEP (Word file, Excel open-items workbook, online questionnaire) in a synced cloud folder. They change files outside Revit, never the model.
+
+| Task | Recipe |
+|---|---|
+| Edit the Word file and the workbook by script, install into a synced folder, check for comments, build the questionnaire | [recipes/bep-document-safe-edit.md](recipes/bep-document-safe-edit.md) |
+| Search every deliverable before and after an edit, with a positive control (`scripts/change_sweep.py`) | [recipes/change-sweep.md](recipes/change-sweep.md) |
+| Give each fact mined from project folders a source, a date and a status | [recipes/sourcing-facts.md](recipes/sourcing-facts.md) |
+
+Never say what a file contains without a fresh search.
+
 ## Confirm dimensions from a local product PDF
 
 Run this workflow on your own computer. Keep the PDF and output files private. Use the same local document requirements as the schedule comparison. The PDF must have a selectable-text table. Choose one product variant. Find the exact table cells that describe it.
