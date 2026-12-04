@@ -56,6 +56,39 @@ import re
 import sys
 import time
 
+
+def isolated_hint(packages, no_user_site=None, user_site=None):
+    """Issue #254: `python -I` (or -s) does not read the per-user packages folder, where
+    `pip install --user` puts packages. If one of the packages is there, return a message
+    that names the cause. Else return "". This function is in each script, not in a shared
+    module, because -I also removes the script folder from sys.path. The arguments are for tests."""
+    if no_user_site is None:
+        no_user_site = bool(sys.flags.no_user_site)
+    if not no_user_site:
+        return ""
+    if user_site is None:
+        try:
+            import site
+            user_site = site.getusersitepackages()
+        except Exception:  # no user site on this Python: there is nothing to name
+            return ""
+    if not user_site or not os.path.isdir(user_site):
+        return ""
+    found = [p for p in packages
+             if os.path.isdir(os.path.join(user_site, p)) or os.path.isfile(os.path.join(user_site, p + ".py"))]
+    if not found:
+        return ""
+    return ("ISOLATED-MODE: %s is installed for this user in %s, but Python runs in isolated mode "
+            "(-I or -s), so it cannot see that folder.\n"
+            "Run this script again without -I and -s. Give file paths as arguments, and do not run it "
+            "from the folder that holds the input files." % (", ".join(found), user_site))
+
+
+def missing_message(package):
+    hint = isolated_hint([package])
+    msg = "%s is missing. Install it with: python -m pip install --user %s" % (package, package)
+    return msg + ("\n" + hint if hint else "")
+
 NAME_RE = re.compile(r"^([A-Z]{1,3}-?\d{2,4}(?:\.\d+)?[A-Z]?)\s*(?:-\s*|\s+)(.+?)\.pdf$", re.I)
 HIDDEN_OR_SYSTEM = 0x2 | 0x4
 
@@ -509,7 +542,7 @@ def main(argv=None):
     try:
         from pypdf import PdfReader, PdfWriter
     except ImportError:
-        print("pypdf is missing. Install it with: python -m pip install --user pypdf")
+        print(missing_message("pypdf"))
         return 3
     if a.check:
         import pypdf
