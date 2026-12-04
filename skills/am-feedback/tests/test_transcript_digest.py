@@ -462,3 +462,21 @@ def test_a_real_user_correction_still_counts(tmp_path, text):
     for content in (text, [{"type": "text", "text": text}]):
         evs = [e for e in _events_for(tmp_path, [rec("user", content)]) if e["kind"] == "user"]
         assert len(evs) == 1 and evs[0]["correction"] is True
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("mcp__pyrevit__run_query", True),
+    ("mcp__plugin_archi-magic_pyrevit__run_modify", True),
+    ("mcp__PyRevit__get_run", True),
+    ("mcp__pyrevit__get_skill", False),
+    ("mcp__other__run_query", False),
+    ("run_query", False),
+    ("", False),
+])
+def test_status_tool_is_found_under_any_pyrevit_server_name(name, expected):
+    assert td._is_status_tool(name) is expected
+
+
+def test_plugin_prefixed_pyrevit_error_still_gives_a_signal(tmp_path):
+    evs = _result_events(tmp_path, "mcp__plugin_x_pyrevit__run_modify", '{"ok": false, "error": "revit_busy"}')
+    assert [e["kind"] for e in evs] == ["signal"]

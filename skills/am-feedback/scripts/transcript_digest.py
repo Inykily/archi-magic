@@ -197,7 +197,9 @@ def is_correction(text: str) -> bool:
 
 
 def _is_status_tool(name: str) -> bool:
-    return name.startswith("mcp__pyrevit__") and name.split("__", 2)[-1] in STATUS_TOOLS
+    """True for a pyRevit run tool. The server name can differ (mcp__pyrevit__x, mcp__plugin_y_pyrevit__x)."""
+    parts = (name or "").split("__")
+    return len(parts) >= 3 and parts[0] == "mcp" and "pyrevit" in parts[1].lower() and parts[-1] in STATUS_TOOLS
 
 
 def _is_shell_tool(name: str) -> bool:
