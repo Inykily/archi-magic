@@ -15,6 +15,21 @@ A **slot** is one Rhino window that the rhino-mcp router controls. `spawn_slot` 
 - Right after `spawn_slot`, run `list_slots` and find the new slot. Record its pid and id in a file, not only in the conversation: in the job's progress file (see "After a timeout or a dropped call") or in a `slots.txt` file in the work folder. A long session can be summarized, and the pid is then lost.
 - When a call fails with a stale name, never call `spawn_slot` again for the same work. First run `list_slots` and look for your pid. A second spawn starts a second Rhino.
 
+### One Rhino slot, one agent session (#293)
+
+When more than one agent session can use Rhino at the same time, follow these rules. They are the Rhino version of "one Revit, one agent session".
+
+1. Each session runs `spawn_slot` and uses only the slot that it started.
+2. Pass that slot on every call, including `get_context`. A call without a slot goes to the default slot, and rhino-mcp starts that slot by itself.
+3. Never use the default auto-started slot. Two sessions that use it drive one Rhino. In a field session the shared document changed from empty to many objects in feet, and neither session had added them. The cause could not be found.
+4. Never drive a slot that another session started.
+5. Write the slot id and the pid in your report, so the user can see which Rhino each session used.
+6. If `spawn_slot` times out, run `list_slots` and look for a new pid before you try again. Do not fall back to the default slot. Tell the user that the test did not run in Rhino.
+
+This rule overrides the house-rules line "do independent parts in parallel with subagents" for Rhino calls. Use subagents for the reading and writing of files. Do not let two subagents call the same slot.
+
+Not verified: whether the auto-start picks the same slot every time, or only when no other slot exists.
+
 ### A slot that you started shows `adopted: true` (#293)
 
 After a rename, `list_slots` can show the slot that you started with `adopted: true`. Then `close_slot` refuses with `cannot_close_adopted` and tells you to ask the user to close the Rhino window. That message is wrong for this slot: the user did not open it.

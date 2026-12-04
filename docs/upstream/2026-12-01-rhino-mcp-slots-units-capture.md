@@ -42,3 +42,12 @@ Also seen: long `open_doc` and `run_python` calls end at the 300 second client t
 
 - `skills/am-rhino-setup/references/rhino-gotchas.md`: slots (stale names, the pid as the key, adopted slots, a missing user Rhino), after a timeout, the unit and tolerance check after `open_doc`, open instead of import, and capture limits.
 - `skills/am-rhino-setup/references/texture-repath.md` and `skills/am-rhino-model-health/scripts/rhino_texture_check.py`: the texture repath recipe and its read-only check.
+
+## Addendum 2026-12-04: auto-started default slot shared by parallel sessions (#293)
+
+Draft only. Not filed.
+
+- **What happened.** Two agent sessions tested Rhino scripts at the same time. Neither passed a slot to `get_context`, so rhino-mcp auto-started one default slot, and both sessions used it. While one session tested, the shared document changed from empty to many objects in feet units. Each session said it had not added them. The cause could not be found, because two clients drove one Rhino. A third session tried to start its own Rhino. The start timed out three times, so its work was never tested in Rhino.
+- **Suggested fix (upstream).** When a call has no `slot` and more than one client is connected, return an error that lists the current slots instead of using the default slot. Or give each client its own default slot. Return the client or session that last used a slot in `list_slots`. Say in the `spawn_slot` timeout error what the router waited for.
+- **Not verified.** Whether the auto-start picks the same slot every time, or only when no other slot exists. Why the third start timed out.
+- **archi-magic workaround.** `rhino-gotchas.md`, "One Rhino slot, one agent session": each session runs `spawn_slot`, uses only its own slot, writes the slot id in its report, and never uses the default slot.
