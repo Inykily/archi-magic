@@ -24,7 +24,9 @@ Two scripts in this skill do the work. Run them; do not rewrite them.
        src = f.read()
    exec(compile(src, p, "exec"), globals())
    ```
-   - The loader reads the file inside Revit. The script reads `inputs` and sets `result` in the same namespace, so the run returns the normal result. It works in the IronPython and CPython engines.
+   - The loader reads the file inside Revit. The script reads `inputs` and sets `result` in the same namespace, so the run returns the normal result.
+   - Live test (2026-12-03, Revit 2026, pyRevit 7.1): the loader ran in IronPython 2.7 (list mode) and CPython 3.12 (read mode). Both runs returned `status: ok` and the file's `scriptVersion`. `render-table.ps1 -RunId` found the run record and wrote the page.
+   - List mode on a large model can take about 2 minutes. Read mode for one schedule takes less than 1 second. Do not stop a slow list run.
    - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
    - If the loader fails (for example, the runtime cannot read the file), use the CLI alternative. Do not retype the script.
    - CLI alternative: `pyrevit agent run "<skill dir>\scripts\read_schedules.py" --mode=query --revit=<year>`.
