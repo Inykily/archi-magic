@@ -28,6 +28,7 @@ Each whiteboard frame keeps only its link. So the page reads its state from the 
 ## 3. Open the public route safely
 
 - Allow exact files only, one rule for each file. Do not use a prefix rule: an encoded `..%2f` path can reach private pages through it. Check each path with `embed_settings.py check-path <path> --allow <file>`.
+- Guard the public folder too, file by file, also inside the asset folders (car models, figures). Keep the allowed files in a list, one on each line, and run `embed_settings.py check-folder <public folder> --allow-file <list>` before each deploy. It fails on a stray file, a link, a missing file, or a list entry that is a folder, prefix or pattern. A folder alone is never a stray. Break it once on purpose (add a stray file, drop one name from the list) and see it fail before you trust it.
 - Send `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every embed response. `missing_headers()` in the script names any that are missing.
 - Use a long random file name for each model. To revoke a link, remove its file and its allowlist rule. Then check that the old link fails.
 - Check the deployed version, not the merged code. Open the link in a private window with no session, and inside the whiteboard. A merge does not prove a deploy.
