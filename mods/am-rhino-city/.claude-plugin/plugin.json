@@ -1,0 +1,7 @@
+{
+  "name": "am-rhino-city",
+  "description": "archi-magic mod: Plot Twist, a small original zoning game in the Rhino 8 viewport (streets, zones, setbacks, FAR; Python 3 script, display conduit, no document changes). /am-rhino-city tells you how to start it.",
+  "author": {
+    "name": "zsenarchitect"
+  }
+}

@@ -54,7 +54,7 @@ try {
 
     # 0. Control: the unchanged tree is green for every check.
     $t = New-Tree 'control'
-    Expect 'control: check-skills green' (Invoke-Check 'check-skills.ps1' $t) $false '(?s)Checked mod manifests: 2 .*PASS'
+    Expect 'control: check-skills green' (Invoke-Check 'check-skills.ps1' $t) $false '(?s)Checked mod manifests: 5 .*game mods with nothing that runs on its own: 3.*PASS'
     Expect 'control: check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false 'PASS'
     Expect 'control: sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
 
@@ -96,6 +96,19 @@ try {
     $mp = Join-Path $t '.claude-plugin\marketplace.json'
     Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace '"\./mods/am-model-viewer"', '"./mods/am-bim-viewer"')
     Expect 'break: entry source folder missing -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "entry 'am-model-viewer' : \./mods/am-bim-viewer/\.claude-plugin/plugin\.json is missing"
+
+    # 5d. Break: a game mod gets a hooks/ folder (a game must run only when the user starts it).
+    $t = New-Tree 'm5d'
+    Set-Text (Join-Path $t 'mods\am-rhino-city\hooks\hooks.json') '{ "hooks": {} }'
+    Expect 'break: game mod hooks/ folder -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'mods/am-rhino-city : game mod has a hooks/ folder'
+
+    # 5e. Break: a game mod manifest declares hooks.
+    $t = New-Tree 'm5e'
+    $pj = Join-Path $t 'mods\am-rhino-fps\.claude-plugin\plugin.json'
+    $man = [IO.File]::ReadAllText($pj) | ConvertFrom-Json
+    $man | Add-Member -NotePropertyName hooks -NotePropertyValue './hooks/hooks.json'
+    Set-Text $pj ($man | ConvertTo-Json -Depth 10)
+    Expect 'break: game mod manifest declares hooks -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "mods/am-rhino-fps : game mod plugin\.json declares 'hooks'"
 
     # 6. Break: split skills exist while the root skills/ folder remains.
     $t = New-Tree 'm6'
@@ -182,8 +195,8 @@ try {
     Set-Text $sf (([IO.File]::ReadAllText($sf)) -replace "Copy = 'skills/am-model-viewer/", "Copy = 'plugins/revit/skills/am-model-viewer/")
     $dt = Join-Path $t 'scripts\lib\design-templates.ps1'
     Set-Text $dt (([IO.File]::ReadAllText($dt)) -replace "'skills/am-schedule-view/", "'plugins/revit/skills/am-schedule-view/" -replace "'skills/am-model-health/", "'plugins/revit/skills/am-model-health/" -replace "'skills/am-safe-change/", "'plugins/revit/skills/am-safe-change/")
-    Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: 2 '
-    Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false '6 plugin manifest'
+    Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: 5 '
+    Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false '9 plugin manifest'
     Expect 'legitimate: simulated split -> sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
 } finally {
     $env:ARCHI_MAGIC_PRIVATE_TERMS = $savedTermsEnv
