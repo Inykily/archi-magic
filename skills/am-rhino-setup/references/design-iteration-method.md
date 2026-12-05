@@ -154,16 +154,18 @@ Run a second read-only script after the change. Report each item as a count.
 
 ## Undo record
 
-Wrap each script change in an undo record. Then one Ctrl+Z in Rhino removes the whole change. The RhinoCommon names are `RhinoDoc.BeginUndoRecord(string)`, which returns a serial number (`uint`), and `RhinoDoc.EndUndoRecord(uint)`. Read the exact signatures in the RhinoCommon docs before you rely on them. Not tested live. The issue reporter did not test the wrapper. In that session, script changes did not give a clean undo record.
+Wrap each script change in an undo record. Then one Ctrl+Z in Rhino removes the whole change. Use `doc.BeginUndoRecord(<description>)`. It returns a serial number. Close the record with `doc.EndUndoRecord(<serial>)`. A serial of 0 means that Rhino declined the record: undo is off, or another record is already open. Then do not call `EndUndoRecord`, and tell the user that this change has no undo record of its own. The names and the 0 rule come from the RhinoAI source (`rhino/plugin/Agents/TurnUndoCheckpoint.ai.cs` at the pinned commit), not tested live. The issue reporter did not test the wrapper. In that session, script changes did not give a clean undo record.
 
 ```python
-import Rhino
 doc = __rhino_doc__
 serial = doc.BeginUndoRecord("am: swap glass bays")
 try:
     pass  # the change goes here
 finally:
-    doc.EndUndoRecord(serial)
+    if serial != 0:
+        doc.EndUndoRecord(serial)
+if serial == 0:
+    print("AM_NOTE undo record declined; the new version file is the way back")
 ```
 
 Do not depend on Undo. The new version file is the safe way back. Test the wrapper on one instance before you use it on many. Then ask the user to press Ctrl+Z, and count again.
