@@ -1,6 +1,6 @@
 ---
 name: am-rhino-layer-cleanup
-description: Preview-then-confirm layer tidy for the open Rhino 8 document through McNeel's rhino-mcp tools. A read-only plan finds empty layers, layer names that differ only by spaces, "_" or "-" (or by case under different parents), and objects on the Default layer; after the user picks "Apply", a second script deletes exactly the approved empty layers and moves the Default-layer objects to a layer the user chose, in one undo step. Use when the user asks "clean up my Rhino layers", "delete empty layers", "tidy Rhino layers", "objects on the Default layer", "duplicate layer names in Rhino". NOT for a full model check (use am-rhino-model-health), NOT for areas (use am-rhino-area-report), and NOT for Revit (use am-safe-change).
+description: Preview-then-confirm layer tidy for the open Rhino 8 or 9 document through McNeel's rhino-mcp tools. A read-only plan finds empty layers, layer names that differ only by spaces, "_" or "-" (or by case under different parents), and objects on the Default layer; after the user picks "Apply", a second script deletes exactly the approved empty layers and moves the Default-layer objects to a layer the user chose, in one undo step. Use when the user asks "clean up my Rhino layers", "delete empty layers", "tidy Rhino layers", "objects on the Default layer", "duplicate layer names in Rhino". NOT for a full model check (use am-rhino-model-health), NOT for areas (use am-rhino-area-report), and NOT for Revit (use am-safe-change).
 ---
 
 # am-rhino-layer-cleanup
