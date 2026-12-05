@@ -65,8 +65,9 @@ Use this only when the user says in their own words that Claude must not ask bef
 
 Read these pages before you script or model in Rhino:
 - `references/grasshopper.md`: the `g1_*` and `g2_*` Grasshopper tools (which ones only read, which ones change the canvas), the safe order, how to save a definition, and Grasshopper gotchas. From the RhinoAI source; not tested live.
-- `references/rhino-gotchas.md`: slot ids and renamed slots, the default slot rule, how to check the document, one slot for each agent session (never use the default auto-started slot), what to do after a timeout or a dropped call, commands that wait at a dialog, router error codes, unit and tolerance loss on `open_doc`, viewport capture size and mirror problems, and a RhinoCommon symptom-cause-fix table.
+- `references/rhino-gotchas.md`: slot ids and renamed slots, the default slot rule, how to check the document, one slot for each agent session (never use the default auto-started slot), what to do after a timeout or a dropped call, commands that wait at a dialog, router error codes, unit and tolerance loss on `open_doc`, viewport capture size and mirror problems, the Raytraced hang (use Rendered for images, Shaded before every save, recovery with `-_Import`), and a RhinoCommon symptom-cause-fix table.
 - `references/massing-iteration.md`: make the next massing option in a new file (naming, hidden layers, Booleans, checks, units and tolerance).
+- `references/design-iteration-method.md`: change a block-based model one design comment at a time (read first, select by geometry, plan check, block-only edits, verify, new version). Also see `massing-iteration.md` (#290).
 - `references/texture-repath.md`: move texture images to a project folder and repath them without embedding them again.
 - `references/floor-layout-study.md`: typical floor layout study on a tower outline (zones, rooms, cores, support, smoke compartments), with the division rules and the programme check.
 - `references/write-back-working-file.md`: write results back into the working `.3dm` (lock check, backup, `OpenHeadless`, save with render meshes, read back and count).
