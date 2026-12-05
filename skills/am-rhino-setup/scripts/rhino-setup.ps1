@@ -19,7 +19,9 @@
     -NoAsk     Do-not-ask mode (issue #290). Only when the user asks for it in their own words.
                Removes this script's Rhino ask rules from permissions.ask and adds one allow rule
                per Rhino server name (mcp__plugin_rhino-mcp_rhino, mcp__rhino) to
-               permissions.allow. Same backup and self-check as -AskRules. A later default run
+               permissions.allow. Four tools keep their ask rules (install_rhino_mcp_platform,
+               _router_quit_app, _router_close_listener, _router_spawn_listener).
+               Same backup and self-check as -AskRules. A later default run
                sees the allow rule and does not add the ask rules again. An explicit -AskRules
                turns asking back on (adds the ask rules, removes those two allow rules).
 
@@ -106,6 +108,13 @@ $WriteTools = @(
 # Manual registration as 'rhino' (McNeel's MCPConnect): mcp__rhino__<tool>.
 $AskList = @($WriteTools | ForEach-Object { "mcp__plugin_${PluginName}_rhino__$_" }) +
            @($WriteTools | ForEach-Object { "mcp__rhino__$_" })
+# Always-ask core: these tools keep their ask rules in do-not-ask mode (-NoAsk). They install software,
+# quit Rhino, close a document without saving or create a document. Mark them with always_ask in
+# tests/rhino-mcp-tool-inventory.json.
+$CoreTools = @('install_rhino_mcp_platform', '_router_quit_app', '_router_close_listener', '_router_spawn_listener')
+$CoreAskList = @($CoreTools | ForEach-Object { "mcp__plugin_${PluginName}_rhino__$_" }) +
+               @($CoreTools | ForEach-Object { "mcp__rhino__$_" })
+$NonCoreAskList = @($AskList | Where-Object { $CoreAskList -notcontains $_ })
 # Do-not-ask mode: a server-level rule (no tool name) allows every tool of that server.
 # Ask rules win over allow rules in Claude Code, so -NoAsk must also remove the ask rules.
 $AllowList = @("mcp__plugin_${PluginName}_rhino", 'mcp__rhino')
@@ -324,6 +333,9 @@ if ($Install) {
     if ($have.Count -gt 0 -and -not $Force) {
         Say "$PackageName $($have[0].Name) is already installed for Rhino $RhinoVersion. Skipping (use -Force to run yak install again)."
     } else {
+        if ($RhinoVersion -eq '9') {
+            Say "Rhino 9 note: yak lists $PackageName 0.4.0 only for Rhino 8.19 and later. For Rhino 9 it may install an older build (0.1.5) or fail. If it fails or the Rhino tools do not appear, install from PackageManager in Rhino 9."
+        }
         Say "Running: `"$yak`" install $PackageName (current user only)"
         $r = Invoke-Native $yak @('install', $PackageName)
         $r.Out -split "`n" | ForEach-Object { Say "yak: $_" }
@@ -359,10 +371,12 @@ if (Test-Path $SettingsPath) {
 }
 if ($NoAsk) {
     Say '== Do-not-ask mode: Rhino tools run without a Claude Code prompt =='
-    if (-not (Update-Permissions $SettingsPath @{ allow = $AllowList } @{ ask = $AskList })) {
+    if (-not (Update-Permissions $SettingsPath @{ allow = $AllowList; ask = $CoreAskList } @{ ask = $NonCoreAskList })) {
         Say 'Do-not-ask mode is already on. settings.json not changed.'
     }
     Say 'Claude no longer asks before Rhino tools. Save the file before each change. Use Undo in Rhino to reverse a change.'
+    Say "Claude still asks before $($CoreTools.Count) tools: $($CoreTools -join ', ') (install, quit Rhino, close or create a document)."
+    Say 'These ask rules stay, because Claude Code lets an ask rule win over the server allow rule.'
     Say 'To turn asking back on, run this script with -AskRules.'
 } elseif ($AskRules) {
     if ($noAskMode -and -not $ExplicitAskRules) {
@@ -430,11 +444,14 @@ if ($Verify) {
             $ask = @(Get-AskRules $s.Obj)
             $allow = @(Get-PermList $s.Obj 'allow')
             $allowOn = @($AllowList | Where-Object { $allow -contains $_ })
-            $present = @($AskList | Where-Object { $ask -contains $_ })
+            $present = @($NonCoreAskList | Where-Object { $ask -contains $_ })
+            $coreMiss = @($CoreAskList | Where-Object { $ask -notcontains $_ })
             $miss = @($AskList | Where-Object { $ask -notcontains $_ })
             if ($allowOn.Count -gt 0) {
                 Say "Do-not-ask mode: on ($($allowOn -join ', ') in permissions.allow). Rhino tools run without a prompt. Run -AskRules to turn asking back on."
                 if ($present.Count -gt 0) { Warn "Do-not-ask mode is on, but $($present.Count) Rhino ask rule(s) remain and still prompt ($(Format-Short $present)). Run -NoAsk again." }
+                if ($coreMiss.Count -gt 0) { Warn "Do-not-ask mode is on, but $($coreMiss.Count) always-ask rule(s) are missing ($(Format-Short $coreMiss)). Run -NoAsk again." }
+                else { Say "Always-ask core: $($CoreAskList.Count) ask rules present ($($CoreTools -join ', '))." }
             } elseif ($miss.Count -eq 0) { Say "Ask rules: all $($AskList.Count) present in $SettingsPath" }
             else {
                 $full = Save-FullList 'ask-rules-missing.txt' $miss
