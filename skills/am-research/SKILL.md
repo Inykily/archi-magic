@@ -7,7 +7,7 @@ description: Research a topic online for an architect and keep the result as a d
 
 Online research and study work for architects. It makes one source table, one Markdown library and one daily note. It never touches Revit or Rhino.
 
-The script `scripts/source_table.py` checks, cleans and compares the table. It uses Python 3 and no extra packages. `<skill folder>` is the folder of this SKILL.md.
+The script `scripts/source_table.py` checks, cleans and compares the table. It uses Python 3 and no extra packages. `<skill folder>` is the folder of this SKILL.md. The commands below start with `python`. If `python` prints "Python was not found" (the Microsoft Store alias), write `py -3` instead.
 
 ## Steps
 
