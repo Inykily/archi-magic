@@ -297,7 +297,7 @@ def same_placement_batch(left, right, *, exact_ids=False):
 
 
 def check_receipt_record(plan, record, outcome):
-    changes = checked_run(record, outcome)
+    changes = checked_run(record, outcome, mode="dry_run" if outcome == "rolled_back" else "modify")
     receipt = read_payload(record, "receipt_json")
     ids = set(receipt_ids(plan, receipt))
     added = changes.get("added_ids")
@@ -318,7 +318,7 @@ def verify_outcome(plan, record, fresh, outcome, dry=None):
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("Use distinct Revit runs for the dry run, real run, and independent read.")
     receipt = check_receipt_record(plan, record, outcome)
-    changes = checked_run(fresh, "rolled_back")
+    changes = checked_run(fresh, "rolled_back", mode="query")
     if any(changes[key] for key in ("added_count", "modified_count", "deleted_count")):
         raise ValueError("The independent Revit query reported model changes.")
     if outcome != "rolled_back":

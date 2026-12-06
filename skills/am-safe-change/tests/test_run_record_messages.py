@@ -184,3 +184,33 @@ def test_family_preview_names_missing_fields():
         family_preview_plan.verify_run({}, {"run_id": "0123456789ab"})
     with pytest.raises(ValueError, match="'decision' is \"committed\", not \"rolled_back\""):
         family_preview_plan.verify_run({}, dict(full_dry_run(), decision="committed"))
+
+
+@pytest.mark.parametrize("change, text", [
+    ({"decision": "committed"}, "'decision' is \"committed\", not \"rolled_back\""),
+    ({"mode": "modify"}, "'mode' is \"modify\", not \"dry_run\""),
+    ({"exit_code": 1}, "'exit_code' is 1, not 0"),
+    ({"error": "boom"}, "'error' is not empty"),
+    ({"result_truncated": True}, "'result_truncated' is true, not false"),
+    ({"failures": [{"severity": "Error"}]}, "'failures' is not empty"),
+])
+def test_placement_dry_run_that_is_not_a_clean_rollback_blocks(change, text):
+    with pytest.raises(ValueError) as error:
+        placement.check_receipt_record({}, dict(full_dry_run(), **change), "rolled_back")
+    assert text in str(error.value)
+
+
+def test_placement_run_modify_shaped_dry_run_names_the_missing_fields():
+    with pytest.raises(ValueError) as error:
+        placement.check_receipt_record({}, run_modify_shaped(), "rolled_back")
+    assert str(error.value) == "Missing 'mode', 'exit_code' and 'result_truncated': " + HINT
+
+
+def test_placement_real_and_fresh_records_need_their_mode(monkeypatch):
+    with pytest.raises(ValueError, match="'mode' is \"dry_run\", not \"modify\""):
+        placement.check_receipt_record({}, dict(full_dry_run(), decision="committed", approval="user"),
+                                       "committed")
+    monkeypatch.setattr(placement, "check_receipt_record", lambda plan, record, outcome: {})
+    with pytest.raises(ValueError, match="'mode' is \"dry_run\", not \"query\""):
+        placement.verify_outcome({}, dict(full_dry_run(), run_id="a"), dict(full_dry_run(), run_id="b"),
+                                 "rolled_back")
