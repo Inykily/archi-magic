@@ -47,41 +47,18 @@ $skillDir = Split-Path -Parent $PSScriptRoot
 $template = Join-Path $skillDir 'assets\viewer-template.html'
 if (-not (Test-Path -LiteralPath $template)) { Write-Host "FAIL: template not found: $template"; exit 2 }
 
-# PS 5.1 ConvertFrom-Json stops at about 2 MB of text; a 5000-row schedule is larger. Use
-# JavaScriptSerializer with no length cap where it exists (5.1), else ConvertFrom-Json (PS 7).
-$script:ser = $null
-try {
-    Add-Type -AssemblyName System.Web.Extensions -ErrorAction Stop
-    $script:ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-    $script:ser.MaxJsonLength = [int]::MaxValue
-    $script:ser.RecursionLimit = 256
-} catch { $script:ser = $null }
-
-function ConvertFrom-JsonText([string]$text) {
-    if ($script:ser) { return , $script:ser.DeserializeObject($text) }
-    return , ($text | ConvertFrom-Json)
-}
-# Field access that works on both a dictionary (JavaScriptSerializer) and a PSObject (ConvertFrom-Json).
-function Get-Field($o, [string]$name) {
-    if ($null -eq $o) { return $null }
-    if ($o -is [System.Collections.IDictionary]) { if ($o.ContainsKey($name)) { return , $o[$name] } else { return $null } }
-    $p = $o.PSObject.Properties[$name]
-    if ($p) { return , $p.Value } else { return $null }
-}
-function Test-Field($o, [string]$name) {
-    if ($null -eq $o) { return $false }
-    if ($o -is [System.Collections.IDictionary]) { return $o.ContainsKey($name) }
-    return [bool]$o.PSObject.Properties[$name]
-}
+# Shared JSON helper: reader with no 2 MB limit, field readers, script-tag escaper.
+# The copy in scripts/lib is made from scripts/lib/am-json.ps1 (see scripts/lib/shared-files.ps1).
+. (Join-Path $PSScriptRoot 'lib/am-json.ps1')
 
 function Get-DeletionJson($preview) {
-    if (-not (Test-Field $preview 'deletions')) { return '[]' }
-    $items = Get-Field $preview 'deletions'
+    if (-not (Test-AmField $preview 'deletions')) { return '[]' }
+    $items = Get-AmField $preview 'deletions'
     if ($items -isnot [System.Collections.IList]) { throw 'Use an array for planned deletions.' }
     $seen = @{}
     $deletions = @(
         foreach ($item in $items) {
-            $value = Get-Field $item 'id'
+            $value = Get-AmField $item 'id'
             $id = [string]$value
             $number = [long]0
             if (($value -isnot [string] -and $value -isnot [int] -and $value -isnot [long]) -or
@@ -89,8 +66,8 @@ function Get-DeletionJson($preview) {
                 $seen.ContainsKey($id)) {
                 throw 'Give each deletion one distinct positive Revit ElementId.'
             }
-            $category = Get-Field $item 'category'
-            $name = Get-Field $item 'name'
+            $category = Get-AmField $item 'category'
+            $name = Get-AmField $item 'name'
             if ($category -isnot [string] -or $name -isnot [string] -or
                 [string]::IsNullOrWhiteSpace($category) -or [string]::IsNullOrWhiteSpace($name)) {
                 throw 'Name the category and exact element for each deletion.'
@@ -100,44 +77,44 @@ function Get-DeletionJson($preview) {
         }
     )
     # Convert only deletion IDs to decimal strings before the browser sees them.
-    return (ConvertTo-Json -InputObject $deletions -Compress -Depth 3).Replace('<', '\u003c')
+    return ConvertTo-AmScriptJson (ConvertTo-Json -InputObject $deletions -Compress -Depth 3)
 }
 
 function Read-Payload([string]$path) {
     if (-not (Test-Path -LiteralPath $path)) { Write-Host "FAIL: JSON file not found: $path"; exit 1 }
     $raw = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $path).ProviderPath, $utf8)
     if ($raw.Length -gt 0 -and $raw[0] -eq [char]0xFEFF) { $raw = $raw.Substring(1) }
-    try { $obj = ConvertFrom-JsonText $raw } catch { Write-Host "FAIL: $path is not valid JSON: $($_.Exception.Message)"; exit 1 }
+    try { $obj = Read-AmJson $raw } catch { Write-Host "FAIL: $path is not valid JSON: $($_.Exception.Message)"; exit 1 }
     # read_schedules.py returns {payloadFormat:"ascii-json", payload:"<json>"} (see its to_ascii_json).
     # Accept that wrapper, or the whole agent run record {result:{payload}}, as well as plain JSON.
     $wrap = $null
-    $res = Get-Field $obj 'result'
-    if (Test-Field $res 'payload') { $wrap = $res }
-    elseif (Test-Field $obj 'payload') { $wrap = $obj }
+    $res = Get-AmField $obj 'result'
+    if (Test-AmField $res 'payload') { $wrap = $res }
+    elseif (Test-AmField $obj 'payload') { $wrap = $obj }
     if ($wrap) {
-        $raw = [string](Get-Field $wrap 'payload')
-        try { $obj = ConvertFrom-JsonText $raw } catch { Write-Host "FAIL: the payload in $path is not valid JSON"; exit 1 }
-    } elseif ((Test-Field $res 'kind') -and $script:ser) {
+        $raw = [string](Get-AmField $wrap 'payload')
+        try { $obj = Read-AmJson $raw } catch { Write-Host "FAIL: the payload in $path is not valid JSON"; exit 1 }
+    } elseif ((Test-AmField $res 'kind') -and (Test-AmJsonUncapped)) {
         # A run record whose result is the data itself (no payload wrapper).
         $obj = $res
-        $raw = $script:ser.Serialize($res)
+        $raw = ConvertTo-AmJson $res
     }
-    $kind = [string](Get-Field $obj 'kind')
+    $kind = [string](Get-AmField $obj 'kind')
     if (-not $kind) {
-        if (Test-Field $obj 'before') { $kind = 'change-preview' }
-        elseif (Test-Field $obj 'schedules') { $kind = 'schedules' }
+        if (Test-AmField $obj 'before') { $kind = 'change-preview' }
+        elseif (Test-AmField $obj 'schedules') { $kind = 'schedules' }
     }
     if (@('schedules', 'schedule-list', 'change-preview') -notcontains $kind) {
         Write-Host "FAIL: $path has unknown kind '$kind' (expected schedules, schedule-list or change-preview)"; exit 1
     }
     if ($kind -eq 'change-preview') {
         foreach ($f in @('keyColumn', 'columns', 'before', 'after')) {
-            if (-not (Test-Field $obj $f)) { Write-Host "FAIL: change-preview JSON has no '$f' field"; exit 1 }
+            if (-not (Test-AmField $obj $f)) { Write-Host "FAIL: change-preview JSON has no '$f' field"; exit 1 }
         }
     }
     # Make the text safe inside <script type="application/json">. Every "<" in valid JSON sits in a
     # string, so the JSON escape \u003c keeps the data identical and leaves no "</script" or "<!--".
-    $safe = $raw.Replace('<', '\u003c')
+    $safe = ConvertTo-AmScriptJson $raw
     return @{ Raw = $safe; Obj = $obj; Kind = $kind }
 }
 
@@ -178,7 +155,7 @@ function ConvertTo-HtmlText($v) {
     return $s.Replace('_', '&#95;')
 }
 function Get-List($o, [string]$name) {
-    $v = Get-Field $o $name
+    $v = Get-AmField $o $name
     if ($null -eq $v) { return , @() }
     return , @($v)
 }
@@ -202,16 +179,16 @@ function Add-PlainTable($sb, $columns, $rows, $kinds) {
     [void]$sb.Append('</tbody></table></div>')
 }
 function Add-PlainSchedules($sb, $obj, [string]$tag) {
-    $kind = [string](Get-Field $obj 'kind')
+    $kind = [string](Get-AmField $obj 'kind')
     $scheds = Get-List $obj 'schedules'
     $prefix = ''
     if ($tag) { $prefix = '[' + $tag + '] ' }
     if ($kind -eq 'schedule-list') {
         $rows = @(foreach ($s in $scheds) {
             $onSheet = 'No'
-            if ((Get-Field $s 'onSheet') -eq $true) { $onSheet = 'Yes' }
-            , @((Get-Field $s 'name'), (Get-Field $s 'category'), (Get-Field $s 'kind'), (Get-Field $s 'rows'),
-                $onSheet, ((Get-List $s 'sheets') -join ', '), (Get-Field $s 'id'))
+            if ((Get-AmField $s 'onSheet') -eq $true) { $onSheet = 'Yes' }
+            , @((Get-AmField $s 'name'), (Get-AmField $s 'category'), (Get-AmField $s 'kind'), (Get-AmField $s 'rows'),
+                $onSheet, ((Get-List $s 'sheets') -join ', '), (Get-AmField $s 'id'))
         })
         [void]$sb.Append('<h2>' + (ConvertTo-HtmlText ($prefix + 'Schedules in this model')) + ' (' + $rows.Count + ')</h2>')
         Add-PlainTable $sb @('Name', 'Category', 'Type', 'Rows', 'On sheet', 'Sheets', 'Id') $rows @()
@@ -220,12 +197,12 @@ function Add-PlainSchedules($sb, $obj, [string]$tag) {
     if ($scheds.Count -eq 0) { [void]$sb.Append('<p class="st-note">No schedules in this file.</p>') }
     foreach ($s in $scheds) {
         $rows = Get-List $s 'rows'
-        [void]$sb.Append('<h2>' + (ConvertTo-HtmlText ($prefix + [string](Get-Field $s 'name'))) + '</h2>')
+        [void]$sb.Append('<h2>' + (ConvertTo-HtmlText ($prefix + [string](Get-AmField $s 'name'))) + '</h2>')
         $meta = @()
-        $cat = [string](Get-Field $s 'category')
+        $cat = [string](Get-AmField $s 'category')
         if ($cat) { $meta += $cat }
         $meta += ([string]$rows.Count + ' rows')
-        $note = [string](Get-Field $s 'note')
+        $note = [string](Get-AmField $s 'note')
         if ($note) { $meta += $note }
         [void]$sb.Append('<p class="st-meta">' + (ConvertTo-HtmlText ($meta -join ' | ')) + '</p>')
         Add-PlainTable $sb (Get-List $s 'columns') $rows (Get-List $s 'rowKinds')
@@ -239,7 +216,7 @@ function Add-PlainSchedules($sb, $obj, [string]$tag) {
 }
 function Add-PlainPreview($sb, $cp) {
     $cols = Get-List $cp 'columns'
-    $keyName = [string](Get-Field $cp 'keyColumn')
+    $keyName = [string](Get-AmField $cp 'keyColumn')
     $k = 0
     for ($c = 0; $c -lt $cols.Count; $c++) { if ([string]$cols[$c] -eq $keyName) { $k = $c; break } }
     $hot = @{}
@@ -251,9 +228,9 @@ function Add-PlainPreview($sb, $cp) {
     $warn = @{}
     $warnings = Get-List $cp 'warnings'
     foreach ($w in $warnings) {
-        $key = [string](Get-Field $w 'row')
+        $key = [string](Get-AmField $w 'row')
         if (-not $warn.ContainsKey($key)) { $warn[$key] = @() }
-        $warn[$key] += [string](Get-Field $w 'text')
+        $warn[$key] += [string](Get-AmField $w 'text')
     }
     $recs = New-Object System.Collections.Generic.List[object]
     $seen = @{}
@@ -275,19 +252,19 @@ function Add-PlainPreview($sb, $cp) {
     $count = @{ changed = 0; same = 0; added = 0; removed = 0 }
     foreach ($rec in $recs) { $count[$rec.St]++ }
 
-    $params = Get-Field $cp 'params'
+    $params = Get-AmField $cp 'params'
     if ($params -is [System.Collections.IDictionary] -or $params -is [System.Management.Automation.PSCustomObject]) {
         $names = if ($params -is [System.Collections.IDictionary]) { @($params.Keys) } else { @($params.PSObject.Properties | ForEach-Object { $_.Name }) }
         if ($names.Count -gt 0) {
             [void]$sb.Append('<p class="interp"><span class="am-micro">Interpreted as</span>')
-            foreach ($n in $names) { [void]$sb.Append('<span class="kv"><b>' + (ConvertTo-HtmlText $n) + '</b><span>' + (ConvertTo-HtmlText (Get-Field $params $n)) + '</span></span>') }
+            foreach ($n in $names) { [void]$sb.Append('<span class="kv"><b>' + (ConvertTo-HtmlText $n) + '</b><span>' + (ConvertTo-HtmlText (Get-AmField $params $n)) + '</span></span>') }
             [void]$sb.Append('</p>')
         }
     }
     [void]$sb.Append('<div class="bannerrow">')
-    if ((Get-Field $cp 'blocked') -eq $true) {
+    if ((Get-AmField $cp 'blocked') -eq $true) {
         $btext = 'Apply is blocked: resolve warnings first.'
-        if ((Get-Field $cp 'review_only') -eq $true) { $btext = 'The preview contains blocked edits.' }
+        if ((Get-AmField $cp 'review_only') -eq $true) { $btext = 'The preview contains blocked edits.' }
         [void]$sb.Append('<span class="banner blocked" role="alert"><span class="am-status bad" aria-hidden="true"></span><span>' + $btext + '</span></span>')
     }
     [void]$sb.Append('<span class="banner"><span class="am-status" aria-hidden="true"></span><span>Preview only. Nothing in Revit has changed yet.</span></span>')
@@ -300,13 +277,13 @@ function Add-PlainPreview($sb, $cp) {
     if ($deletions.Count -gt 0) {
         [void]$sb.Append('<div class="notes"><h2>Delete: ' + $deletions.Count + ' element(s)</h2><ul>')
         foreach ($d in $deletions) {
-            [void]$sb.Append('<li>ID ' + (ConvertTo-HtmlText (Get-Field $d 'id')) + ' | ' + (ConvertTo-HtmlText (Get-Field $d 'category')) + ' | ' + (ConvertTo-HtmlText (Get-Field $d 'name')) + '</li>')
+            [void]$sb.Append('<li>ID ' + (ConvertTo-HtmlText (Get-AmField $d 'id')) + ' | ' + (ConvertTo-HtmlText (Get-AmField $d 'category')) + ' | ' + (ConvertTo-HtmlText (Get-AmField $d 'name')) + '</li>')
         }
         [void]$sb.Append('</ul></div>')
     }
     if ($warnings.Count -gt 0) {
         [void]$sb.Append('<div class="warnings"><h2><span class="am-status warn" aria-hidden="true"></span>Warnings</h2><ul>')
-        foreach ($w in $warnings) { [void]$sb.Append('<li>' + (ConvertTo-HtmlText (Get-Field $w 'row')) + ' ' + (ConvertTo-HtmlText (Get-Field $w 'text')) + '</li>') }
+        foreach ($w in $warnings) { [void]$sb.Append('<li>' + (ConvertTo-HtmlText (Get-AmField $w 'row')) + ' ' + (ConvertTo-HtmlText (Get-AmField $w 'text')) + '</li>') }
         [void]$sb.Append('</ul></div>')
     }
     $notes = Get-List $cp 'notes'
@@ -322,7 +299,7 @@ function Add-PlainPreview($sb, $cp) {
             [void]$sb.Append('<h2>Steps, in the order they run (' + $steps.Count + ')</h2><ol>')
             foreach ($st in $steps) {
                 $v = $st
-                if (Test-Field $st 'value') { $v = Get-Field $st 'value' }
+                if (Test-AmField $st 'value') { $v = Get-AmField $st 'value' }
                 if ($v -is [System.Collections.IList] -and $v.Count -eq 3) {
                     [void]$sb.Append('<li><span class="mono">' + (ConvertTo-HtmlText $v[0]) + '</span> <span class="old">' + (ConvertTo-HtmlText $v[1]) + '</span><span class="arr">/</span><span class="new">' + (ConvertTo-HtmlText $v[2]) + '</span></li>')
                 } elseif ($v -is [System.Collections.IList]) {
@@ -381,10 +358,10 @@ function Add-PlainPreview($sb, $cp) {
 function Get-PlainHtml($p1, $p2) {
     $sb = New-Object System.Text.StringBuilder
     $eyebrow = 'schedules'
-    $title = [string](Get-Field $p1.Obj 'pageTitle')
-    if ($p1.Kind -eq 'change-preview') { $eyebrow = 'change preview'; $title = [string](Get-Field $p1.Obj 'title') }
+    $title = [string](Get-AmField $p1.Obj 'pageTitle')
+    if ($p1.Kind -eq 'change-preview') { $eyebrow = 'change preview'; $title = [string](Get-AmField $p1.Obj 'title') }
     elseif ($p1.Kind -eq 'schedule-list') { $eyebrow = 'schedule list' }
-    if (-not $title) { $title = [string](Get-Field $p1.Obj 'document') }
+    if (-not $title) { $title = [string](Get-AmField $p1.Obj 'document') }
     [void]$sb.Append('<div class="st-head"><span class="am-micro">' + $eyebrow + '</span>')
     if ($title) { [void]$sb.Append('<h1>' + (ConvertTo-HtmlText $title) + '</h1>') }
     [void]$sb.Append('<p class="st-note">Plain view. Page scripts did not run here (for example, in a static snapshot of the Browser pane). Open the file in a web browser to sort, filter, compare and export.</p></div>')
@@ -408,7 +385,7 @@ if ($RunId) {
     $Json = Find-RunRecord $RunsDir $RunId
 } elseif (-not $Json) { Write-Host 'FAIL: give -Json <file> or -RunId <run_id>'; exit 1 }
 
-if (-not $script:ser) { Write-Host 'WARN: JavaScriptSerializer is not available; using ConvertFrom-Json (PS 5.1 limit is about 2 MB of JSON)' }
+if (-not (Test-AmJsonUncapped)) { Write-Host 'WARN: JavaScriptSerializer is not available; using ConvertFrom-Json (PS 5.1 limit is about 2 MB of JSON)' }
 $p1 = Read-Payload $Json
 $p2 = $null
 if ($Json2) {
@@ -422,7 +399,7 @@ $title = switch ($p1.Kind) {
     default { 'Schedules' }
 }
 $html = [IO.File]::ReadAllText($template, $utf8)
-$reviewOnly = Get-Field $p1.Obj 'review_only'
+$reviewOnly = Get-AmField $p1.Obj 'review_only'
 if ($p1.Kind -eq 'change-preview' -and $reviewOnly -is [bool] -and $reviewOnly) {
     $html = $html -replace '(?s)<!-- online-fonts:start -->.*?<!-- online-fonts:end -->', ''
 }
@@ -453,18 +430,18 @@ if ($CsvDir) {
     else {
         if (-not (Test-Path -LiteralPath $CsvDir)) { New-Item -ItemType Directory -Path $CsvDir -Force | Out-Null }
         $bom = New-Object Text.UTF8Encoding $true
-        # Get-Field returns an array as one object; foreach / [object[]] enumerate it.
-        $scheds = Get-Field $p1.Obj 'schedules'
+        # Get-AmField returns an array as one object; foreach / [object[]] enumerate it.
+        $scheds = Get-AmField $p1.Obj 'schedules'
         foreach ($s in $scheds) {
             $lines = New-Object System.Collections.Generic.List[string]
-            $lines.Add((ConvertTo-CsvLine (Get-Field $s 'columns')))
-            $kinds = [object[]](Get-Field $s 'rowKinds'); if ($null -eq $kinds) { $kinds = @() }
-            $rows = [object[]](Get-Field $s 'rows'); if ($null -eq $rows) { $rows = @() }
+            $lines.Add((ConvertTo-CsvLine (Get-AmField $s 'columns')))
+            $kinds = [object[]](Get-AmField $s 'rowKinds'); if ($null -eq $kinds) { $kinds = @() }
+            $rows = [object[]](Get-AmField $s 'rows'); if ($null -eq $rows) { $rows = @() }
             for ($i = 0; $i -lt $rows.Count; $i++) {
                 if ($kinds.Count -gt $i -and $kinds[$i] -eq 'blank') { continue }
                 $lines.Add((ConvertTo-CsvLine $rows[$i]))
             }
-            $name = ([string](Get-Field $s 'name')) -replace '[\\/:*?"<>|]+', '_'
+            $name = ([string](Get-AmField $s 'name')) -replace '[\\/:*?"<>|]+', '_'
             $csv = Join-Path $CsvDir ($name + '.csv')
             [IO.File]::WriteAllText($csv, (($lines -join "`r`n") + "`r`n"), $bom)
             Write-Host "OK: wrote $csv ($($lines.Count - 1) rows)"

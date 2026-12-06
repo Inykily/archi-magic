@@ -9,11 +9,15 @@
   (last_feedback_post, optional). The later of the two is the anchor. When the
   interval has passed since the anchor, it writes the new nudge time and prints
   one JSON object:
-    - systemMessage: a short line for the user.
-    - additionalContext: tells the agent to dispatch the read-only agent
-      archi-magic:am-feedback-scout in the background right away, without
-      asking first, with since = the anchor. The scout only drafts; posting stays
-      with the am-feedback skill after the user says "Post".
+    - systemMessage: a short line for the user. It does not say that the
+      scout runs.
+    - additionalContext: tells the agent to OFFER the read-only scout to the
+      user in one short line. The agent dispatches the agent
+      archi-magic:am-feedback-scout in the background, with since = the anchor,
+      only after the user says yes. A hook cannot start the scout itself:
+      Claude Code auto mode can deny a dispatch that comes from a hook
+      (issue #402). The scout only drafts; posting stays with the am-feedback
+      skill after the user says "Post".
   So a manual am-feedback post inside the interval delays the next nudge, and
   the scout does not read again the window that the post covered (issue #274).
 
@@ -154,12 +158,14 @@ try {
     Save-State $path $now $lastPost
     $since = $anchor.ToString('o')
     $user = "archi-magic: $interval minutes since the last feedback scout. " +
-            'A read-only scout now runs in the background over recent archi-magic sessions. You will see what is worth reporting when it is done. Nothing is posted without your "Post".'
+            'Claude will offer a read-only scout of recent archi-magic sessions. Nothing is posted without your "Post".'
     $ctx = "archi-magic feedback scout is due (interval $interval minutes; $anchorName $since UTC). " +
-           "Dispatch the agent archi-magic:am-feedback-scout in the background now, with the input since=$since. " +
-           'Do not wait for a pause and do not ask the user first: the scout is read-only and runs in parallel with the current work. ' +
-           'When it returns, show the user its themes as a short list and offer to post them, ' +
-           'but do not interrupt a model change, a dry run or a Keep/Discard prompt to do so. ' +
+           'Offer the scout to the user in one short line. Say what it does: it reads recent archi-magic sessions, read-only, and posts nothing without "Post". ' +
+           "Dispatch the agent archi-magic:am-feedback-scout in the background, with the input since=$since, only after the user says yes. " +
+           'Do not interrupt a model change, a dry run or a Keep/Discard prompt to make the offer. ' +
+           'If the user says no, drop the offer until the next nudge. ' +
+           'If a dispatch is denied, do not try again. Say in one line that the scout did not run. ' +
+           'When the scout returns, show the user its themes as a short list and offer to post them. ' +
            'Post nothing yourself: if the user wants to post, use the am-feedback skill, which posts only after the user says "Post".'
     $out = [ordered]@{
         systemMessage      = $user

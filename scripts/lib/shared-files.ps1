@@ -11,5 +11,7 @@ $AmSharedFiles = @(
     @{ Source = 'mods/am-model-viewer/viewer/build.mjs';       Copy = 'skills/am-model-viewer/viewer/build.mjs' },
     @{ Source = 'mods/am-model-viewer/viewer/template.html';   Copy = 'skills/am-model-viewer/viewer/template.html' },
     @{ Source = 'mods/am-model-viewer/viewer/viewer-core.mjs'; Copy = 'skills/am-model-viewer/viewer/viewer-core.mjs' },
-    @{ Source = 'mods/am-model-viewer/viewer/demo.json';       Copy = 'skills/am-model-viewer/viewer/demo.json' }
+    @{ Source = 'mods/am-model-viewer/viewer/demo.json';       Copy = 'skills/am-model-viewer/viewer/demo.json' },
+    # JSON helper for Windows PowerShell 5.1 (no 2 MB limit, arrays stay arrays). The scripts/lib file is the source.
+    @{ Source = 'scripts/lib/am-json.ps1'; Copy = 'skills/am-schedule-view/scripts/lib/am-json.ps1' }
 )

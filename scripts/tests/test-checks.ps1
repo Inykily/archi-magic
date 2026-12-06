@@ -54,7 +54,10 @@ try {
 
     # 0. Control: the unchanged tree is green for every check.
     $t = New-Tree 'control'
-    Expect 'control: check-skills green' (Invoke-Check 'check-skills.ps1' $t) $false '(?s)Checked mod manifests: 5 .*game mods with nothing that runs on its own: 3.*PASS'
+    # Expected counts come from the copied tree, so a new mod or plugin needs no edit here.
+    $modCount = @(Get-ChildItem (Join-Path $t 'mods\*\.claude-plugin\plugin.json')).Count
+    $gameCount = @(Get-ChildItem (Join-Path $t 'mods') -Directory | Where-Object { (Test-Path (Join-Path $_.FullName 'game')) -and (Test-Path (Join-Path $_.FullName '.claude-plugin\plugin.json')) }).Count
+    Expect 'control: check-skills green' (Invoke-Check 'check-skills.ps1' $t) $false ('(?s)Checked mod manifests: {0} .*game mods with nothing that runs on its own: {1}.*PASS' -f $modCount, $gameCount)
     Expect 'control: check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false 'PASS'
     Expect 'control: sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
 
@@ -190,13 +193,18 @@ try {
         Set-Text (Join-Path $t "plugins\$g\.claude-plugin\plugin.json") ('{ "name": "archi-magic-' + $g + '" }')
         Add-MarketEntry $t "archi-magic-$g" "./plugins/$g"
     }
-    # Shared copies follow the skill into its plugin.
-    $sf = Join-Path $t 'scripts\lib\shared-files.ps1'
-    Set-Text $sf (([IO.File]::ReadAllText($sf)) -replace "Copy = 'skills/am-model-viewer/", "Copy = 'plugins/revit/skills/am-model-viewer/")
-    $dt = Join-Path $t 'scripts\lib\design-templates.ps1'
-    Set-Text $dt (([IO.File]::ReadAllText($dt)) -replace "'skills/am-schedule-view/", "'plugins/revit/skills/am-schedule-view/" -replace "'skills/am-model-health/", "'plugins/revit/skills/am-model-health/" -replace "'skills/am-safe-change/", "'plugins/revit/skills/am-safe-change/")
-    Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: 5 '
-    Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false '9 plugin manifest'
+    # Shared copies and page templates follow the skill into its plugin. Every skill of a group is
+    # moved, so a new shared file or page template needs no edit here.
+    foreach ($f in 'shared-files.ps1', 'design-templates.ps1') {
+        $lib = Join-Path $t "scripts\lib\$f"
+        $txt = [IO.File]::ReadAllText($lib)
+        foreach ($g in 'revit', 'rhino') {
+            foreach ($sk in $groups[$g]) { $txt = $txt.Replace("'skills/$sk/", "'plugins/$g/skills/$sk/") }
+        }
+        Set-Text $lib $txt
+    }
+    Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: {0} ' -f $modCount)
+    Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false ('{0} plugin manifest' -f (1 + $modCount + 3))
     Expect 'legitimate: simulated split -> sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
 } finally {
     $env:ARCHI_MAGIC_PRIVATE_TERMS = $savedTermsEnv
