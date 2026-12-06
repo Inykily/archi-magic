@@ -37,10 +37,36 @@ class Level(object):
         self.Id, self.Name, self.Elevation = Eid(i), name, elevation
 
 
+def pt(x, y, z=0.0):
+    return NS(X=x, Y=y, Z=z)
+
+
+class Seg(object):
+    def __init__(self, a, b):
+        self._pts = [pt(*a), pt(*b)]
+
+    def GetCurve(self):
+        return NS(Tessellate=lambda: self._pts)
+
+
+def loop_segments(points):
+    return [Seg(points[i], points[(i + 1) % len(points)]) for i in range(len(points))]
+
+
+RECT = [(0.0, 0.0), (20.0, 0.0), (20.0, 12.0), (0.0, 12.0)]
+COLUMN = [(5.0, 5.0), (5.0, 6.0), (6.0, 6.0), (6.0, 5.0)]
+
+
 class Room(object):
-    def __init__(self, i, number, name, level_id, area):
+    def __init__(self, i, number, name, level_id, area, regions=None):
         self.Id, self.LevelId, self.Area, self.Location = Eid(i), Eid(level_id), area, None
         self._p = {"ROOM_NUMBER": Param(number, string=True), "ROOM_NAME": Param(name, string=True)}
+        self._regions = regions
+
+    def GetBoundarySegments(self, options):
+        if self._regions is None:
+            raise Exception("no boundary")
+        return [loop_segments(r) for r in self._regions]
 
     def get_Parameter(self, key):
         return self._p.get(key)
@@ -58,6 +84,8 @@ class Door(object):
         self.Parameters = [Param(v, name=k, string=True) for k, v in (hardware or {}).items()]
         self.Location = NS(Point=NS(X=1.234, Y=5.678, Z=0.0))
         self.FacingOrientation = NS(X=0.0, Y=-1.0)
+        self.HandOrientation = NS(X=1.0, Y=0.0)
+        self.Host = NS(Width=0.5)
         self.FacingFlipped, self.HandFlipped = False, True
 
     def get_Parameter(self, key):
@@ -68,6 +96,33 @@ class Door(object):
 
     def get_ToRoom(self, phase):
         return self._to
+
+
+class Ramp(object):
+    """A ramp whose sloped face rises 1 ft over 12 ft (x from 8 to 20), plus a flat landing."""
+    def __init__(self, i, level_id, z0, with_geometry=True):
+        self.Id, self.LevelId, self.Name = Eid(i), Eid(level_id), "Ramp %d" % i
+        self._z0, self._geometry = z0, with_geometry
+
+    def GetTypeId(self):
+        return Eid(900)
+
+    def get_Geometry(self, options):
+        if not self._geometry:
+            return []
+        z0 = self._z0
+        slope_pts = [(8.0, 4.0, z0), (8.0, 8.0, z0), (20.0, 8.0, z0 + 1.0), (20.0, 4.0, z0 + 1.0)]
+        flat_pts = [(20.0, 4.0, z0 + 1.0), (20.0, 8.0, z0 + 1.0), (24.0, 8.0, z0 + 1.0), (24.0, 4.0, z0 + 1.0)]
+
+        def face(points, nz):
+            edges = [NS(AsCurve=(lambda a=points[i], b=points[(i + 1) % 4]:
+                                 NS(GetEndPoint=lambda k: pt(*(a if k == 0 else b))))) for i in range(4)]
+            return NS(FaceNormal=NS(Z=nz), EdgeLoops=[edges])
+        solid = NS(Faces=[face(slope_pts, 12.0 / (145.0 ** 0.5)), face(flat_pts, 1.0)])
+        return [NS(GetInstanceGeometry=lambda: [solid])]
+
+    def get_Parameter(self, key):
+        return None
 
 
 class Collector(object):
@@ -92,10 +147,12 @@ class Collector(object):
 
 def make_db():
     ns = NS(
-        BuiltInParameter=NS(ROOM_NUMBER="ROOM_NUMBER", ROOM_NAME="ROOM_NAME", DOOR_WIDTH="DOOR_WIDTH",
+        Options=lambda: NS(),
+        SpatialElementBoundaryOptions=lambda: NS(),
+        BuiltInParameter=NS(RAMP_ATTR_MIN_INV_SLOPE="RAMP_ATTR_MIN_INV_SLOPE", ROOM_NUMBER="ROOM_NUMBER", ROOM_NAME="ROOM_NAME", DOOR_WIDTH="DOOR_WIDTH",
                             ALL_MODEL_MARK="ALL_MODEL_MARK",
                             ALL_MODEL_INSTANCE_COMMENTS="ALL_MODEL_INSTANCE_COMMENTS"),
-        BuiltInCategory=NS(OST_Rooms="rooms", OST_Doors="doors"),
+        BuiltInCategory=NS(OST_Rooms="rooms", OST_Doors="doors", OST_Ramps="ramps"),
         StorageType=NS(String="String"),
         Element=NS(Name=NS(GetValue=lambda e: e.Name)),
         Level=Level, RevitLinkInstance=type("RevitLinkInstance", (), {}))
@@ -105,17 +162,21 @@ def make_db():
 
 def make_doc():
     levels = [Level(1, "Level 1", 0.0), Level(2, "Level 2", 12.0)]
-    rooms = [Room(10, "101", "LOBBY", 1, 400.0), Room(11, "102", "TOILET", 1, 64.0),
+    rooms = [Room(10, "101", "LOBBY", 1, 400.0, [RECT, COLUMN]), Room(11, "102", "TOILET", 1, 64.0),
              Room(12, "201", "OFFICE", 2, 90.0), Room(13, "103", "UNPLACED", 1, 0.0)]
     doors = [Door(20, 1, 3.0, None, rooms[0], "D1", {"Door Hardware": "PUSH BUTTON, CLOSER", "Fire Rating": "20"}),
              Door(21, 1, 2.5, rooms[0], rooms[1], "D2"),
              Door(22, 2, None, rooms[2], None, "D3")]
+    ramps = [Ramp(40, 1, 0.0), Ramp(41, 2, 12.0), Ramp(42, 1, 0.0, with_geometry=False)]
     for r in rooms:
         r._cat = "rooms"
     for d in doors:
         d._cat = "doors"
+    for r in ramps:
+        r._cat = "ramps"
+    ramp_type = NS(get_Parameter=lambda key: Param(12.0))
     doc = NS(IsFamilyDocument=False, Title="Example Model", Phases=[NS(Id=Eid(5), Name="New Construction")],
-             elements=levels + rooms + doors)
+             elements=levels + rooms + doors + ramps, GetElement=lambda i: ramp_type)
     return doc
 
 
@@ -142,14 +203,55 @@ def test_without_scope_lists_levels_only(run):
 def test_reads_rooms_and_doors_of_the_chosen_level(run):
     out = json.loads(run({"level_names": ["Level 1"]})["payload"])
     assert [r["number"] for r in out["rooms"]] == ["101", "102"]
-    assert out["rooms"][0] == {"id": 10, "number": "101", "name": "LOBBY", "level": "Level 1", "area_ft2": 400.0}
+    assert out["rooms"][0]["name"] == "LOBBY" and out["rooms"][0]["area_ft2"] == 400.0
+    assert out["rooms"][0]["boundary"] == {"outer": [[0.0, 0.0], [20.0, 0.0], [20.0, 12.0], [0.0, 12.0]],
+                                          "inner": [[[5.0, 5.0], [5.0, 6.0], [6.0, 6.0], [6.0, 5.0]]]}
+    assert out["rooms"][1]["boundary"] is None  # this room has no boundary segments
     doors = dict((d["mark"], d) for d in out["doors"])
     assert sorted(doors) == ["D1", "D2"]
     assert doors["D1"]["width_in"] == 36.0 and doors["D1"]["from_room"] is None and doors["D1"]["to_room"] == 10
     assert doors["D1"]["hardware"] == {"Door Hardware": "PUSH BUTTON, CLOSER"}  # Fire Rating is not hardware
     assert doors["D2"]["from_room"] == 10 and doors["D2"]["to_room"] == 11
     assert doors["D1"]["location"] == [1.23, 5.68] and doors["D1"]["hand_flipped"] is True
+    assert doors["D1"]["facing"] == [0.0, -1.0] and doors["D1"]["hand"] == [1.0, 0.0]
+    assert doors["D1"]["host_width_in"] == 6.0
     assert out["phase"] == {"id": 5, "name": "New Construction"}
+
+
+def test_boundaries_can_be_skipped(run):
+    out = json.loads(run({"level_names": ["Level 1"], "read_boundaries": False})["payload"])
+    assert all(r["boundary"] is None for r in out["rooms"])
+
+
+def test_inner_loop_outside_the_outer_loop_means_no_boundary(run, monkeypatch):
+    doc = make_doc()
+    doc.elements[2] = Room(10, "101", "LOBBY", 1, 400.0, [RECT, [(30.0, 0.0), (32.0, 0.0), (32.0, 2.0)]])
+    doc.elements[2]._cat = "rooms"
+    db = make_db()
+    monkeypatch.setitem(sys.modules, "pyrevit", NS(api=NS(DB=db)))
+    monkeypatch.setitem(sys.modules, "pyrevit.api", NS(DB=db))
+    out = runpy.run_path(str(SCRIPT), init_globals={"doc": doc, "inputs": {"level_names": ["Level 1"]}})["result"]
+    assert json.loads(out["payload"])["rooms"][0]["boundary"] is None
+
+
+def test_reads_ramps_with_slope_ends_and_levels(run):
+    out = json.loads(run({"level_names": ["Level 1"]})["payload"])
+    ramps = dict((r["id"], r) for r in out["ramps"])
+    assert sorted(ramps) == [40, 42]  # the ramp on Level 2 is out of scope
+    ramp = ramps[40]
+    assert ramp["slope"] == pytest.approx(1.0 / 12.0, abs=1e-4)
+    assert ramp["ends"] == [[8.0, 6.0], [20.0, 6.0]]
+    assert ramp["level"] == "Level 1" and ramp["low_level"] == "Level 1"
+    assert ramp["max_slope_inv"] == 12.0
+    assert ramps[42]["slope"] is None and ramps[42]["ends"] is None  # geometry not readable
+    assert ramps[42]["low_level"] == "Level 1"
+    assert any("42" in n for n in out["notes"])
+
+
+def test_ramp_on_another_level_is_read_with_that_level(run):
+    out = json.loads(run({"level_ids": [2]})["payload"])
+    assert [r["id"] for r in out["ramps"]] == [41]
+    assert out["ramps"][0]["low_level"] == "Level 2"
 
 
 def test_door_without_width_reads_as_null(run):

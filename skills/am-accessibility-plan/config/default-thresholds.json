@@ -8,5 +8,25 @@
   "double_door_active_leaf_share": 0.5,
   "double_door_name_words": ["double", "pair", "dbl"],
   "never_accessible_door_words": ["revolving", "turnstile"],
-  "unknown_width_passes": false
+  "unknown_width_passes": false,
+
+  "corridor_name_regex": "corridor|hall|lobby|passage",
+  "corridor_min_width_in": 44,
+  "corridor_parallel_tol_deg": 5,
+  "corridor_min_overlap_in": 6,
+
+  "pull_side_depth_in": 60,
+  "pull_side_latch_extension_in": 18,
+  "push_side_depth_in": 48,
+  "push_side_latch_extension_in": 12,
+  "clearance_tolerance_in": 1,
+  "default_wall_thickness_in": 8,
+  "door_swing_toward_facing": true,
+  "door_latch_toward_hand": true,
+
+  "lift_room_regex": "elev|lift",
+  "auto_link_lifts": false,
+  "ramp_max_slope": 0.0833,
+  "unknown_slope_passes": false,
+  "extra_links": []
 }

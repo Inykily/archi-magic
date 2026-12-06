@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""am-accessibility-plan: READ-ONLY read of levels, rooms and doors (run with run_query).
+"""am-accessibility-plan: READ-ONLY read of levels, rooms, doors and ramps (run with run_query).
 
 Runs on the pyRevit Agent Runtime, IronPython 2.7 (no f-strings) or CPython 3.
 It changes nothing in the model.
@@ -10,6 +10,8 @@ inputs (all optional):
   phase_id        phase for From Room and To Room. Default: the last phase.
   include_links   true: also read doors and rooms of loaded Revit links, mapped to the
                   in-scope levels by elevation. Default false.
+  read_boundaries false: skip the room boundary loops (smaller read, but no corridor
+                  width and no door clearance check). Default true.
   out_path        absolute path of a UTF-8 JSON file. The full read goes there and the
                   result is a short summary. Choose it yourself (never %TEMP%, never a
                   relative path). Use it for more than about 100 doors.
@@ -19,11 +21,23 @@ needs_scope. Ask the user which level to read.
 
 Result (small): {"payload": "<JSON text>"} or, with out_path, {"out_path", "counts", ...}.
 The JSON has: kind, document, phase, levels, rooms, doors, notes.
-  room: id, number, name, level, area_ft2 (+ "link" for a link room).
+  room: id, number, name, level, area_ft2, boundary (+ "link" for a link room).
+        boundary = {"outer": [[x, y], ...], "inner": [[[x, y], ...], ...]}: the room boundary
+        loops in plan, in feet (finish face; GetBoundarySegments). The largest loop is the
+        outer loop. The inner loops are holes (columns, shafts). null when the room has no
+        usable boundary, or has separate regions.
   door: id, mark, level, family, type, width_in (nominal, from the door width
         parameter), from_room, to_room (room ids, null = no room, for example outside),
-        location [x, y] in feet, facing [x, y], facing_flipped, hand_flipped,
+        location [x, y] in feet, facing [x, y], hand [x, y] (FacingOrientation and
+        HandOrientation, which already include the flips), facing_flipped, hand_flipped,
+        host_width_in (thickness of the host wall),
         hardware {parameter name: value} for hardware-like parameters, comments.
+  ramp (host model only): id, name, level (base level), low_level, high_level (from the
+        elevation of the lowest and highest sloped point), slope (rise over run, from the
+        sloped faces; null when the geometry is not readable), ends [[x, y], [x, y]] (plan
+        points at the low and the high end of the sloped faces), max_slope_inv (the ramp type
+        setting "Ramp Max Slope (1/x)", a limit and not the built slope).
+Lift rooms are read like every other room. The checks find them by name.
 Width is the nominal width. The clear width comes from the checks and the user's
 thresholds, not from this read.
 """
@@ -39,6 +53,7 @@ except NameError:
     inputs = {}
 inputs = inputs or {}
 
+MAX_BOUNDARY_POINTS = 600  # per room; a larger boundary is skipped
 MAX_ROOMS = 3000
 MAX_DOORS = 3000
 INLINE_LIMIT = 20000  # characters; see "Result size" in am-revit-api-docs
@@ -148,13 +163,73 @@ def vec2(vector):
     return [round(vector.X, 2), round(vector.Y, 2)]
 
 
-def room_row(room, level_name, link_tag):
+def _signed_area(loop):
+    total = 0.0
+    for i in range(len(loop)):
+        x1, y1 = loop[i]
+        x2, y2 = loop[(i + 1) % len(loop)]
+        total += x1 * y2 - x2 * y1
+    return total / 2.0
+
+
+def _inside(point, loop):
+    inside = False
+    for i in range(len(loop)):
+        x1, y1 = loop[i]
+        x2, y2 = loop[(i + 1) % len(loop)]
+        if (y1 > point[1]) != (y2 > point[1]):
+            if point[0] < x1 + (point[1] - y1) * (x2 - x1) / (y2 - y1):
+                inside = not inside
+    return inside
+
+
+def room_boundary(room, transform, notes):
+    """Boundary loops of a room in plan (feet): {"outer": [...], "inner": [[...], ...]} or None."""
+    options_class = getattr(DB, "SpatialElementBoundaryOptions", None)
+    if options_class is None:
+        return None
+    try:
+        regions = room.GetBoundarySegments(options_class())
+    except Exception:
+        return None
+    loops = []
+    for region in regions or []:
+        points = []
+        for segment in region:
+            try:
+                pts = list(segment.GetCurve().Tessellate())
+            except Exception:
+                return None
+            for pt in pts:
+                if transform is not None:
+                    pt = transform.OfPoint(pt)
+                xy = [round(pt.X, 2), round(pt.Y, 2)]
+                if not points or points[-1] != xy:
+                    points.append(xy)
+        if len(points) > 1 and points[0] == points[-1]:
+            points.pop()
+        if len(points) >= 3:
+            loops.append(points)
+    if not loops:
+        return None
+    if sum(len(l) for l in loops) > MAX_BOUNDARY_POINTS:
+        notes.append("Room boundary skipped (more than %d points): %s" % (MAX_BOUNDARY_POINTS, id_int(room.Id)))
+        return None
+    loops.sort(key=lambda l: -abs(_signed_area(l)))
+    outer, inner = loops[0], loops[1:]
+    for loop in inner:
+        if not _inside(loop[0], outer):
+            return None  # separate regions: the checks cannot treat them as holes
+    return {"outer": outer, "inner": inner}
+
+
+def room_row(room, level_name, link_tag, boundary=None):
     number = room.get_Parameter(DB.BuiltInParameter.ROOM_NUMBER)
     name = room.get_Parameter(DB.BuiltInParameter.ROOM_NAME)
     key = id_int(room.Id)
     row = {"id": key if link_tag is None else "%s:%d" % (link_tag, key),
            "number": text_of(number), "name": text_of(name), "level": level_name,
-           "area_ft2": round(room.Area, 1)}
+           "area_ft2": round(room.Area, 1), "boundary": boundary}
     if link_tag is not None:
         row["link"] = link_tag
     return row
@@ -165,6 +240,18 @@ def room_key(room, link_tag):
         return None
     key = id_int(room.Id)
     return key if link_tag is None else "%s:%d" % (link_tag, key)
+
+
+def host_width_in(door):
+    """Thickness of the wall that hosts the door, in inches, or None."""
+    host = getattr(door, "Host", None)
+    width = getattr(host, "Width", None) if host is not None else None
+    if width is None:
+        return None
+    try:
+        return round(width * 12.0, 2)
+    except Exception:
+        return None
 
 
 def door_row(door, level_name, phase, link_tag, transform):
@@ -188,13 +275,116 @@ def door_row(door, level_name, phase, link_tag, transform):
             "to_room": room_key(door.get_ToRoom(phase), link_tag),
             "location": [round(point.X, 2), round(point.Y, 2)] if point is not None else None,
             "facing": vec2(getattr(door, "FacingOrientation", None)),
+            "hand": vec2(getattr(door, "HandOrientation", None)),
+            "host_width_in": host_width_in(door),
             "facing_flipped": bool(getattr(door, "FacingFlipped", False)),
             "hand_flipped": bool(getattr(door, "HandFlipped", False)),
             "hardware": hardware_values(door),
             "comments": text_of(comments)}
 
 
-def collect(document, host_levels, scope_ids, phase, link_tag, transform, rooms, doors, counts):
+def _ramp_faces(geometry, out):
+    """Collect the planar faces of a ramp (solids, also inside geometry instances)."""
+    for obj in geometry:
+        faces = getattr(obj, "Faces", None)
+        if faces is not None:
+            for face in faces:
+                if hasattr(face, "FaceNormal"):
+                    out.append(face)
+            continue
+        getter = getattr(obj, "GetInstanceGeometry", None)
+        if getter is not None:
+            _ramp_faces(getter(), out)
+
+
+def ramp_shape(ramp):
+    """(slope, low [x, y, z], high [x, y, z]) from the sloped faces of a ramp, or None.
+
+    A sloped face has a normal that is neither vertical nor horizontal and points up.
+    The slope is the steepest of them. The low and high points are the average plan
+    position of the vertices at the lowest and at the highest elevation of those faces.
+    """
+    try:
+        options = DB.Options()
+        faces = []
+        _ramp_faces(ramp.get_Geometry(options), faces)
+    except Exception:
+        return None
+    slope, points = None, []
+    for face in faces:
+        nz = face.FaceNormal.Z
+        if not (0.001 < nz < 0.9999):
+            continue
+        rate = (1.0 - nz * nz) ** 0.5 / nz
+        slope = rate if slope is None else max(slope, rate)
+        for loop in face.EdgeLoops:
+            for edge in loop:
+                curve = edge.AsCurve()
+                for k in (0, 1):
+                    pt = curve.GetEndPoint(k)
+                    points.append((pt.X, pt.Y, pt.Z))
+    if slope is None or not points:
+        return None
+    z_low = min(p[2] for p in points)
+    z_high = max(p[2] for p in points)
+    low = [p for p in points if p[2] <= z_low + 0.05]
+    high = [p for p in points if p[2] >= z_high - 0.05]
+
+    def mean(group):
+        return [round(sum(p[0] for p in group) / len(group), 2),
+                round(sum(p[1] for p in group) / len(group), 2), round(group[0][2], 3)]
+    return slope, mean(low), mean(high)
+
+
+def ramp_row(ramp, levels, by_id):
+    base = by_id.get(id_int(ramp.LevelId)) if ramp.LevelId is not None else None
+    shape = ramp_shape(ramp)
+    name = None
+    try:
+        name = DB.Element.Name.GetValue(ramp)
+    except Exception:
+        pass
+    inv = None
+    type_param = None
+    try:
+        type_elem = doc.GetElement(ramp.GetTypeId())  # noqa: F821
+        type_param = type_elem.get_Parameter(DB.BuiltInParameter.RAMP_ATTR_MIN_INV_SLOPE)
+    except Exception:
+        pass
+    if type_param is not None and type_param.HasValue:
+        try:
+            inv = round(type_param.AsDouble(), 2)
+        except Exception:
+            inv = None
+    row = {"id": id_int(ramp.Id), "name": name, "level": base.Name if base is not None else None,
+           "low_level": None, "high_level": None, "slope": None, "ends": None, "max_slope_inv": inv}
+    if shape is not None:
+        slope, low, high = shape
+        low_level = level_for_z(levels, low[2])
+        high_level = level_for_z(levels, high[2])
+        row.update(slope=round(slope, 4), ends=[low[:2], high[:2]],
+                   low_level=low_level.Name if low_level is not None else None,
+                   high_level=high_level.Name if high_level is not None else None)
+    else:
+        row["low_level"] = row["high_level"] = row["level"]
+    return row
+
+
+def collect_ramps(document, levels, scope_ids, ramps, notes):
+    by_id = dict((id_int(l.Id), l) for l in levels)
+    scope_names = set(l.Name for l in levels if id_int(l.Id) in scope_ids)
+    for ramp in DB.FilteredElementCollector(document).OfCategory(
+            DB.BuiltInCategory.OST_Ramps).WhereElementIsNotElementType():
+        row = ramp_row(ramp, levels, by_id)
+        if not scope_names.intersection([row["level"], row["low_level"], row["high_level"]]):
+            continue
+        if row["slope"] is None:
+            notes.append("Ramp %s: slope and ends not readable from the geometry." % row["id"])
+        ramps.append(row)
+
+
+def collect(document, host_levels, scope_ids, phase, link_tag, transform, rooms, doors, counts,
+            notes, read_boundaries):
     """Read the rooms and doors of one document (host or link) into rooms and doors."""
     by_id = dict((id_int(l.Id), l) for l in host_levels)
 
@@ -218,7 +408,8 @@ def collect(document, host_levels, scope_ids, phase, link_tag, transform, rooms,
         if len(rooms) >= MAX_ROOMS:
             counts["rooms_truncated"] = True
             break
-        rooms.append(room_row(room, lvl.Name, link_tag))
+        boundary = room_boundary(room, transform, notes) if read_boundaries else None
+        rooms.append(room_row(room, lvl.Name, link_tag, boundary))
     for door in DB.FilteredElementCollector(document).OfCategory(
             DB.BuiltInCategory.OST_Doors).WhereElementIsNotElementType():
         loc = door.Location
@@ -260,7 +451,7 @@ def main():
             door_counts[lid] = door_counts.get(lid, 0) + 1
     report = {"kind": "accessibility-read", "document": doc.Title,  # noqa: F821
               "levels": level_rows(levels, room_counts, door_counts, scope_ids),
-              "rooms": [], "doors": [], "notes": []}
+              "rooms": [], "doors": [], "ramps": [], "notes": []}
     if unknown:
         report["notes"].append("Level names not found: %s" % ", ".join(unknown))
     if not scope_ids:
@@ -272,8 +463,10 @@ def main():
         return {"error": "bad_inputs", "message": "The phase was not found."}
     report["phase"] = {"id": id_int(phase.Id), "name": phase.Name}
     counts = {}
+    read_boundaries = inputs.get("read_boundaries") is not False  # noqa: F821
     collect(doc, levels, scope_ids, phase, None, None,  # noqa: F821
-            report["rooms"], report["doors"], counts)
+            report["rooms"], report["doors"], counts, report["notes"], read_boundaries)
+    collect_ramps(doc, levels, scope_ids, report["ramps"], report["notes"])  # noqa: F821
     if inputs.get("include_links"):  # noqa: F821
         index = 0
         for link in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance):  # noqa: F821
@@ -284,10 +477,13 @@ def main():
             tag = "L%d" % index
             report["notes"].append("%s = link %s" % (tag, link_doc.Title))
             collect(link_doc, levels, scope_ids, phase, tag, link.GetTotalTransform(),
-                    report["rooms"], report["doors"], counts)
+                    report["rooms"], report["doors"], counts, report["notes"], read_boundaries)
     if counts.get("rooms_truncated") or counts.get("doors_truncated"):
         report["notes"].append("Read stopped at %d rooms or %d doors. Narrow the scope." % (MAX_ROOMS, MAX_DOORS))
         report["truncated"] = True
+    if report["ramps"] and inputs.get("include_links"):  # noqa: F821
+        report["notes"].append("Ramps in links are not read.")
+    report["notes"].append("Room boundaries are the finish faces. Lifts and ramps that the model does not show must be added in the checks.")
     report["notes"].append("Width is the nominal door width. Door swing comes from the facing and hand flags: check it in the view.")
     return report
 
@@ -297,6 +493,7 @@ def finish(report):
         return {"payload": json.dumps(report, ensure_ascii=True)}
     text = json.dumps(report, ensure_ascii=True)
     summary = {"rooms": len(report["rooms"]), "doors": len(report["doors"]),
+               "ramps": len(report["ramps"]),
                "levels_in_scope": [l["name"] for l in report["levels"] if l["in_scope"]]}
     out_path = inputs.get("out_path")  # noqa: F821
     if out_path:
