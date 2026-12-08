@@ -7,17 +7,21 @@ changed after `since` and prints one short line for each event after `since`:
 time, transcript, kind, tool name, an ERROR mark for a failed tool call, a
 [correction?] mark for user text that looks like a correction, and a short text.
 
-It selects only the sessions that really used archi-magic after `since`:
+By default it selects only the sessions that really used archi-magic after `since`:
 - a real pyRevit tool call (a tool_use block named mcp__pyrevit__*), not the
   tool list that Claude Code writes into every transcript;
+- a real Rhino tool call (a tool_use block of an MCP server with "rhino" in its name);
 - an am-* skill launch (Skill tool call or slash command), with or without a
   plugin prefix, but not am-feedback itself.
+With --all it lists every changed session (PDF sets, Word and Excel files, research,
+email, and so on) and shows all of them, with no limit on the number. The header of
+each session says whether it used pyRevit, Rhino or am-* skills.
 Subagent transcripts (<session>/subagents/*.jsonl) are read with their parent
 session. Transcripts of earlier feedback scout runs are skipped.
 
 Usage (call a real Python: "py -3" or the full path, not the Store alias):
     py -3 -I transcript_digest.py [--since <UTC time>] [--projects <dir>]
-          [--max-sessions 10] [--max-events 400] [--text-chars 160] [--all] [--out <file>]
+          [--max-sessions N] [--max-events 400] [--text-chars 160] [--all] [--out <file>]
 
 The first line starts with "DIGEST since". When no session used archi-magic,
 it says "no session used archi-magic": there is nothing to read.
@@ -218,6 +222,12 @@ def _is_status_tool(name: str) -> bool:
     return len(parts) >= 3 and parts[0] == "mcp" and "pyrevit" in parts[1].lower() and parts[-1] in STATUS_TOOLS
 
 
+def _is_rhino_tool(name: str) -> bool:
+    """True for a tool of a Rhino MCP server. The server name can differ (mcp__rhino__x, mcp__plugin_y_rhino-mcp__x)."""
+    parts = (name or "").split("__")
+    return len(parts) >= 3 and parts[0] == "mcp" and "rhino" in parts[1].lower()
+
+
 def _is_shell_tool(name: str) -> bool:
     return name in ("Bash", "PowerShell")
 
@@ -367,6 +377,7 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
     events: List[Dict[str, Any]] = []
     tool_names: Dict[str, str] = {}
     pyrevit_calls = 0
+    rhino_calls = 0
     skills = set()
     bad_lines = 0
     with io.open(long_path(path), "r", encoding="utf-8", errors="replace") as fh:
@@ -449,6 +460,8 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                         inp = b.get("input")
                         if name.startswith("mcp__pyrevit__"):
                             pyrevit_calls += 1
+                        elif _is_rhino_tool(name):
+                            rhino_calls += 1
                         if name == "Skill" and isinstance(inp, dict):
                             sk = skill_name(inp.get("skill"))
                             if sk and sk not in NOT_ARCHI_MAGIC_USE:
@@ -456,7 +469,8 @@ def read_events(path: str, since: dt.datetime, text_chars: int = 160) -> Dict[st
                         add("tool", _input_summary(inp), tool=name)
                     elif b.get("type") == "text" and str(b.get("text") or "").strip():
                         add("said", b.get("text"))
-    return {"events": events, "pyrevit_calls": pyrevit_calls, "skills": skills, "bad_lines": bad_lines}
+    return {"events": events, "pyrevit_calls": pyrevit_calls, "rhino_calls": rhino_calls, "skills": skills,
+            "bad_lines": bad_lines}
 
 
 def find_sessions(projects: str, since: dt.datetime) -> Dict[str, Any]:
@@ -506,8 +520,18 @@ def find_sessions(projects: str, since: dt.datetime) -> Dict[str, Any]:
             "skipped": skipped}
 
 
-def build_digest(projects: str, since: dt.datetime, max_sessions: int = 10, max_events: int = 400,
+DEFAULT_MAX_SESSIONS = 10
+
+
+def build_digest(projects: str, since: dt.datetime, max_sessions: Optional[int] = None, max_events: int = 400,
                  text_chars: int = 160, include_all: bool = False) -> str:
+    """Build the digest text.
+
+    max_sessions None: 10 sessions by default, all sessions with include_all.
+    max_sessions 0 or less: no limit. Any other number: that many newest sessions.
+    """
+    if max_sessions is None:
+        max_sessions = 0 if include_all else DEFAULT_MAX_SESSIONS
     found = find_sessions(projects, since)
     since_txt = since.strftime("%Y-%m-%dT%H:%M:%SZ")
     skipped: Dict[str, int] = dict(found["skipped"])
@@ -522,11 +546,12 @@ def build_digest(projects: str, since: dt.datetime, max_sessions: int = 10, max_
                 reads.append((tag, path, read_events(path, since, text_chars)))
             except OSError as exc:
                 _count(skipped, exc)
-                reads.append((tag, path, {"events": [], "pyrevit_calls": 0, "skills": set(), "bad_lines": -1}))
+                reads.append((tag, path, {"events": [], "pyrevit_calls": 0, "rhino_calls": 0, "skills": set(), "bad_lines": -1}))
         calls = sum(r["pyrevit_calls"] for _t, _p, r in reads)
+        rhino = sum(r["rhino_calls"] for _t, _p, r in reads)
         skills = sorted(set().union(*[r["skills"] for _t, _p, r in reads])) if reads else []
-        if calls or skills or include_all:
-            selected.append((s, reads, calls, skills))
+        if calls or rhino or skills or include_all:
+            selected.append((s, reads, calls, rhino, skills))
         else:
             without += 1
     total = len(found["sessions"])
@@ -537,17 +562,18 @@ def build_digest(projects: str, since: dt.datetime, max_sessions: int = 10, max_
         if skipped:
             lines.append(skipped_line(skipped))
         return "\n".join(lines) + "\n"
-    shown = selected[:max_sessions]
+    shown = selected[:max_sessions] if max_sessions > 0 else selected
+    with_tools = sum(1 for item in selected if item[2] or item[3] or item[4])
     lines.append("DIGEST since %s: %d of %d changed session(s) %s; showing %d; %d scout transcript(s) skipped; "
-                 "%d without archi-magic use" % (since_txt, len(selected), total,
-                                                 "listed (--all)" if include_all else "used archi-magic",
-                                                 len(shown), found["scouts_skipped"], without))
+                 "%d without archi-magic use; %d with pyRevit, Rhino or am-* use" % (
+                     since_txt, len(selected), total, "listed (--all)" if include_all else "used archi-magic",
+                     len(shown), found["scouts_skipped"], without, with_tools))
     lines.append("Columns: time (UTC), transcript, kind, tool, text. ERROR = failed tool call; "
                  "[correction?] = user text that may correct the agent.")
     if skipped:
         lines.append(skipped_line(skipped))
-    for n, (s, reads, calls, skills) in enumerate(shown, 1):
-        use = "pyRevit calls %d; skills %s" % (calls, ", ".join(skills) if skills else "none")
+    for n, (s, reads, calls, rhino, skills) in enumerate(shown, 1):
+        use = "pyRevit calls %d; skills %s; Rhino calls %d" % (calls, ", ".join(skills) if skills else "none", rhino)
         lines.append("")
         lines.append("== session %d/%d  id %s  %d subagent(s)  use: %s" % (n, len(shown), s["id"][:8], len(s["subagents"]), use))
         merged = []
@@ -591,10 +617,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="One line per transcript event after a UTC time.")
     ap.add_argument("--since", help="UTC time (ISO 8601). Default: 2 hours ago.")
     ap.add_argument("--projects", default=default_projects_dir(), help="Claude Code projects folder")
-    ap.add_argument("--max-sessions", type=int, default=10)
+    ap.add_argument("--max-sessions", type=int, default=None,
+                    help="most sessions to show (0 = no limit). Default: 10, or no limit with --all")
     ap.add_argument("--max-events", type=int, default=400, help="per session")
     ap.add_argument("--text-chars", type=int, default=160)
-    ap.add_argument("--all", action="store_true", help="list every changed session, not only archi-magic ones")
+    ap.add_argument("--all", action="store_true", help="list and show every changed session (all architect work), not only archi-magic ones; no session limit")
     ap.add_argument("--out", help="also write the digest to this UTF-8 file")
     args = ap.parse_args(argv)
     try:

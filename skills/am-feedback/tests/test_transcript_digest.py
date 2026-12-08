@@ -549,6 +549,87 @@ def test_clean_run_has_no_skipped_line(tmp_path):
     text = td.build_digest(str(tmp_path / "projects"), td.parse_utc(BEFORE), include_all=True)
     assert "SKIPPED" not in text
 
+
+# ---- All architect work (R5): --all reads every changed session, with no cap ----
+
+def make_work_sessions(root, n_plain=12):
+    """12 sessions with no archi-magic tool (PDF, email, research work) plus one pyRevit and one Rhino session."""
+    proj = root / "projects" / "proj-w"
+    for i in range(n_plain):
+        write_jsonl(proj / ("plain%02d.jsonl" % i), [
+            rec("user", "sort the sheet PDFs into one set"),
+            tool_use("Bash", {"command": "ls"}),
+        ])
+    write_jsonl(proj / "revit.jsonl", [tool_use("mcp__pyrevit__run_query", {"script": "print(1)"}, tid="r1")])
+    write_jsonl(proj / "rhino.jsonl", [tool_use("mcp__plugin_x_rhino-mcp__run_python", {"code": "1"}, tid="h1")])
+    return str(root / "projects")
+
+
+def test_default_selection_keeps_pyrevit_and_rhino_sessions_only(tmp_path):
+    out = td.build_digest(make_work_sessions(tmp_path), td.parse_utc(SINCE))
+    assert "2 of 14 changed session(s) used archi-magic" in out.splitlines()[0]
+    assert "plain00" not in out
+    assert "Rhino calls 1" in out
+
+
+def test_all_lists_every_changed_session_with_no_cap(tmp_path):
+    out = td.build_digest(make_work_sessions(tmp_path), td.parse_utc(SINCE), include_all=True)
+    first = out.splitlines()[0]
+    assert "14 of 14 changed session(s) listed (--all); showing 14" in first
+    assert "2 with pyRevit, Rhino or am-* use" in first
+    assert "not shown" not in out
+    assert out.count("== session ") == 14
+
+
+def test_each_session_header_says_what_it_used(tmp_path):
+    out = td.build_digest(make_work_sessions(tmp_path), td.parse_utc(SINCE), include_all=True)
+    headers = [line for line in out.splitlines() if line.startswith("== session ")]
+    assert sum("pyRevit calls 1; skills none; Rhino calls 0" in h for h in headers) == 1
+    assert sum("pyRevit calls 0; skills none; Rhino calls 1" in h for h in headers) == 1
+    assert sum("pyRevit calls 0; skills none; Rhino calls 0" in h for h in headers) == 12
+
+
+def test_explicit_max_sessions_still_caps_and_zero_means_no_cap(tmp_path):
+    projects = make_work_sessions(tmp_path)
+    since = td.parse_utc(SINCE)
+    capped = td.build_digest(projects, since, max_sessions=3, include_all=True)
+    assert "showing 3" in capped.splitlines()[0]
+    assert "11 older session(s) not shown (raise --max-sessions)" in capped
+    assert "showing 14" in td.build_digest(projects, since, max_sessions=0, include_all=True).splitlines()[0]
+
+
+def test_without_all_the_default_cap_is_ten(tmp_path):
+    proj = tmp_path / "projects" / "proj-c"
+    for i in range(12):
+        write_jsonl(proj / ("s%02d.jsonl" % i), [tool_use("mcp__pyrevit__run_query", {}, tid="q")])
+    out = td.build_digest(str(tmp_path / "projects"), td.parse_utc(SINCE))
+    assert "showing 10" in out.splitlines()[0]
+    assert "2 older session(s) not shown" in out
+
+
+def test_all_still_skips_scout_runs(tmp_path):
+    projects = make_projects(tmp_path)
+    out = td.build_digest(projects, td.parse_utc(SINCE), include_all=True)
+    assert "1 scout transcript(s) skipped" in out.splitlines()[0]
+    assert "agent-s1" not in out
+    assert "old.jsonl" not in out
+
+
+def test_rhino_tool_name_check():
+    assert td._is_rhino_tool("mcp__rhino__run_python")
+    assert td._is_rhino_tool("mcp__plugin_x_Rhino-MCP__get_layers")
+    assert not td._is_rhino_tool("mcp__pyrevit__run_query")
+    assert not td._is_rhino_tool("Bash")
+
+
+def test_cli_all_without_max_sessions_shows_everything(tmp_path):
+    projects = make_work_sessions(tmp_path)
+    r = subprocess.run([sys.executable, "-I", PY, "--projects", projects, "--since", SINCE, "--all"],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+    text = r.stdout.decode("utf-8")
+    assert r.returncode == 0
+    assert "showing 14" in text.splitlines()[0]
+
 # ---- TODO-9969: digest redact() gaps -------------------------------------------------------------
 
 def test_digest_redacts_a_comma_joined_value_tail():
