@@ -3,8 +3,9 @@
 Usage:
   python compile_set.py --check
   python compile_set.py <src_folder> <sheets.json> <out.pdf> [--dry] [--overwrite] [--report <report.json>]
-         [--compress] [--no-title-block]
+         [--compress] [--no-title-block] [--bookmark-source file|list]
   python compile_set.py --plan <plan.json> <out.pdf> [--dry] [--overwrite] [--report <report.json>] [--compress]
+         [--bookmark-source file|list]
   python compile_set.py --check-list <sheets.json> <built.pdf>
   python compile_set.py --edit <existing.pdf> --remove <SHEET> [--remove <SHEET> ...]
          [--replace <SHEET>=<new.pdf> ...] [--bookmark-from-file]
@@ -22,6 +23,10 @@ Dot, dash and space in sheet numbers are ignored ("XX1.0" = "XX1-0").
 title block of each page to remove. A sheet not in the PDF, or a bookmark that the title block
 contradicts, stops it (exit 8) before it writes. Without --out, --overwrite replaces the PDF and
 keeps "<name>.backup-<date>-<time>.pdf" next to it.
+
+--bookmark-source list (build): the bookmark comes from the "list_name" of each sheet (read_sheet_list.py
+--name-col) when it is filled, and from the file name when it is empty. Both follow the one naming
+rule (NAME FIXED). Each bookmark that differs from the file name prints BOOKMARK FROM LIST.
 
 --edit --replace puts a new one-page PDF in place of a sheet. Order and bookmark stay (the bookmark
 stays as it was unless --bookmark-from-file). The title block of the new page must agree with the
@@ -58,7 +63,8 @@ Rules (fixed, so every package compiles the same way):
   what changed.
 Exit codes: 0 ok, 2 bad arguments, 3 pypdf missing, 4 output exists (no --overwrite),
 5 output locked (open in another program), 6 a source PDF has more than one page,
-7 verification failed, 8 --edit stopped (sheet not in the PDF, or bookmark and title block disagree).
+7 verification failed, 8 --edit stopped (sheet not in the PDF, or bookmark and title block disagree),
+9 the folder of the output file does not exist (moved or renamed): ask the user for the new path.
 """
 import argparse
 import datetime
@@ -120,6 +126,53 @@ def normalize_title(title):
     t = re.sub(r"^[\s_\-]+", "", title)
     t = re.sub(r"\s+", " ", t).strip()
     return t.upper()
+
+
+def list_name_bookmark(sheet, name):
+    """The bookmark for a list name, on the same naming rule as a file name. Drop a trailing
+    ".pdf". When the name starts with the sheet number, keep that number and normalize the rest;
+    else normalize the whole text. Pure logic, used by the tests."""
+    name = re.sub(r"\.pdf$", "", name.strip(), flags=re.I)
+    m = re.match(r"^" + re.escape(sheet) + r"(?=$|[\s_\-])", name, re.I)
+    if m:
+        title = normalize_title(name[m.end():])
+        return (sheet + " " + title).strip()
+    return normalize_title(name)
+
+
+def apply_list_names(plan):
+    """Bookmark source "list": an entry with a filled "list_name" takes its bookmark from it (same
+    naming rule as a file name). An empty list name keeps the file name bookmark. Entries change in
+    place. Return the lines for the report: one for each bookmark that differs from the file name.
+    Pure logic, used by the tests."""
+    lines = []
+    for p in plan:
+        name = (p.get("list_name") or "").strip()
+        if not name:
+            continue
+        old = p["bookmark"]
+        new = list_name_bookmark(p["sheet"].strip().upper(), name)
+        if not new:
+            continue
+        p["bookmark"] = new
+        p.pop("raw", None)
+        if new != name:
+            p["raw"] = name
+        if new != old:
+            p["file_bookmark"] = old
+            lines.append("BOOKMARK FROM LIST  %s: %r (file name) -> %r (list name)" % (p["sheet"], old, new))
+    return lines
+
+
+def output_folder_missing(out):
+    """Return a plain stop message when the folder of the output file does not exist, else "".
+    The script never creates the folder: after the user moved the output, it must not write to the
+    old place. Pure logic, used by the tests."""
+    folder = os.path.dirname(os.path.abspath(out))
+    if os.path.isdir(folder):
+        return ""
+    return ("OUTPUT FOLDER NOT FOUND  %s\nThe folder does not exist. The user may have moved or renamed it. "
+            "Ask the user for the new path. The script does not create the old folder." % folder)
 
 
 def merge_sources(primary, fallbacks):
@@ -235,6 +288,8 @@ def build_plan(sheets, files):
             dups.append({"sheet": key, "used": name, "ignored": [c[1] for c in cands[1:]]})
         bookmark = key + " " + normalize_title(title)
         entry = {"sheet": key, "bookmark": bookmark, "file": name, "mtime": stamp(mt), "folder": folder}
+        if (s.get("list_name") or "").strip():
+            entry["list_name"] = s["list_name"].strip()
         if bookmark != key + " " + title:
             entry["raw"] = key + " " + title
         if len(cands[0]) > 4 and cands[0][4]:
@@ -295,6 +350,8 @@ def load_plan(path, drop):
             continue
         plan.append({"sheet": p["sheet"], "bookmark": p["bookmark"], "file": os.path.basename(p["file"]),
                      "page": p.get("page", 0), "mtime": p["mtime"], "path": p["file"], "folder": 0})
+        if p.get("list_name"):
+            plan[-1]["list_name"] = p["list_name"]
     missing = [(m["sheet"] + " " + m.get("list_title", "")).strip() for m in d.get("missing", [])
                if m["sheet"].upper() not in drop]
     return plan, missing, removed
@@ -798,6 +855,9 @@ def main(argv=None):
                     help="with --edit: set each bookmark to the title text read from the title block (high confidence only)")
     ap.add_argument("--check-folder", nargs="+", metavar=("FOLDER", "BUILT_PDF"),
                     help="list the sheet PDFs in FOLDER that are newer than the pages of the built PDF; builds nothing")
+    ap.add_argument("--bookmark-source", choices=("file", "list"), default="file",
+                    help="build: where the bookmark text comes from. file (default) = the PDF file name. "
+                         "list = the list name column (read_sheet_list.py --name-col) when it is filled, else the file name")
     ap.add_argument("--out", dest="edit_out", help="new file for --edit (without it, --overwrite replaces the PDF after a backup)")
     a = ap.parse_args(argv)
     from winpath import fix_args  # Git Bash /c/... paths on Windows
@@ -826,6 +886,11 @@ def main(argv=None):
             return 2
         return check_folder(a.check_folder[0], pdf, not a.no_title_block)
     if a.edit:
+        if a.edit_out:
+            msg = output_folder_missing(a.edit_out)
+            if msg:
+                print(msg)
+                return 9
         from winpath import windows_path
         replace = []
         for item in a.replace:
@@ -879,6 +944,11 @@ def main(argv=None):
             files, moved, check, tb_note = check_same_number(files, listed, folders)
         plan, missing, dups, excluded = build_plan(sheets, files)
         excluded = [e for e in excluded if not any(e == c[1] for k in drop for c in files.get(k, []))]
+    msg = output_folder_missing(a.out)
+    if msg:
+        print(msg)
+        return 9
+    name_lines = apply_list_names(plan) if a.bookmark_source == "list" else []
     exists = os.path.exists(a.out)
     old = read_manifest(a.out) if exists else None
     changes = diff_manifest(old, plan) if old else []
@@ -892,6 +962,11 @@ def main(argv=None):
     for p in plan:
         if "raw" in p:
             print("NAME FIXED  %r -> %r" % (p["raw"], p["bookmark"]))
+    for line in name_lines:
+        print(line)
+    if a.bookmark_source == "list":
+        print("BOOKMARK SOURCE  list name when filled, else file name; %d of %d bookmarks come from the list"
+              % (len(name_lines), len(plan)))
     if tb_note:
         print("NOTE      " + tb_note)
     for name, frm, to in moved:
@@ -914,6 +989,7 @@ def main(argv=None):
             print("CHANGE    none")
     report = {"pages": plan, "missing": missing, "duplicates": dups, "excluded": excluded,
               "unparsed": unparsed, "changes": changes, "output_exists": exists,
+              "bookmark_source": a.bookmark_source, "bookmarks_from_list": name_lines,
               "number_from_title_block": [{"file": n, "name_says": f, "sheet": t} for n, f, t in moved],
               "same_number_check": [{"sheet": sh, "files": n} for sh, n in check]}
     if a.report:
