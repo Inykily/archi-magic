@@ -136,7 +136,7 @@ _CANONICAL_TYPES = (
     "IfcAxis2Placement3D",
     "IfcCartesianPoint",
     "IfcDirection",
-    "IfcSiUnit",
+    "IfcSIUnit",
     "IfcUnitAssignment",
 )
 _CANONICAL_BY_UPPER = {name.upper(): name for name in _CANONICAL_TYPES}
