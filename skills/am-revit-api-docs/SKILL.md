@@ -87,6 +87,8 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `AttributeError: 'NoneType' object has no attribute 'Point'` | `Location` is `None` on some doors (seen on curtain-panel doors and on one other door) | Check `e.Location` for `None` before you read `.Point`. Use the center of `e.get_BoundingBox(None)`, or list the element as skipped. |
 | `AttributeError: 'NoneType' object has no attribute 'Id'` (or `'BuiltInCategory'`) | `doc.Settings.Categories.get_Item(...)` and `DB.Category.GetCategory(doc, ...)` can return `None` (seen for `OST_Viewers` and for a section-marker category) | Check for `None`. If you need only the category id, use `DB.ElementId(DB.BuiltInCategory.OST_<name>)`. |
 | `AttributeError: 'type' object has no attribute 'OST_ReferencePlanes'` | That category name does not exist | Reference planes are `DB.BuiltInCategory.OST_CLines`. |
+| `AttributeError: 'InternalDefinition' object has no attribute 'ParameterGroup'` (Revit 2025 and 2026; also `BuiltInParameterGroup`) | `Definition.ParameterGroup` and the `BuiltInParameterGroup` enum are in RevitAPI.xml 2024 but not in 2025 or 2026. A script that hides the error (for example with `try` and `except`) gets `None`, and a group check never fires. | `d.GetGroupTypeId()` (a `ForgeTypeId`; in 2024, 2025 and 2026). Compare it with `DB.GroupTypeId.<name>` (for example `IdentityData`). Name for the user: `DB.LabelUtils.GetLabelForGroup(gid)`. The group "Other" is an empty `ForgeTypeId`. For code that must also run on Revit 2023 or older, call `GetGroupTypeId` when `hasattr(d, "GetGroupTypeId")`, else read `ParameterGroup`. See `skills/am-param-qa/scripts/param_inventory.py` (`read_group`). |
+| `AttributeError: 'RoomTag' object has no attribute 'Symbol'` (Revit 2024, 2025 and 2026) | A room tag is not a `FamilyInstance`. `RoomTag` has no `Symbol` in any year. | Type: `doc.GetElement(tag.GetTypeId())`, or `tag.RoomTagType`. Room: `tag.Room`. Check `tag.Room` for `None` (a tag can be outside its room). Use `isinstance(e, DB.FamilyInstance)` before you read `.Symbol`. |
 
 ### Geometry, regeneration and creation
 
@@ -115,6 +117,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | Error text you see | Cause | Fix |
 |---|---|---|
 | `NameError: name '<var>' is not defined` in a nested list comprehension with two `for` clauses | Not verified. It happened in the agent runtime. | Use explicit `for` loops. |
+| `AttributeError: 'FilteredElementCollector' object has no attribute 'Where'` (Revit 2024, 2025 and 2026) | `FilteredElementCollector` has `WherePasses` and `WhereElement...` methods only. `Where` is a .NET LINQ extension method, and IronPython does not add it to the object. | Use a list comprehension: `[e for e in col if <test>]`. Or call LINQ by hand: `import clr`, `clr.AddReference('System.Core')`, `from System.Linq import Enumerable`, then `Enumerable.Where(col, <Func>)`. The list form is simpler. The LINQ form is not verified in Revit. |
 
 The `revit` argument (the process id of the Revit instance) took a plain number (`21556`) in the sessions we read. One call sent it as a quoted string (`"\"21556\""`) in the same session where `script` was missing. That call failed on the missing `script`, so the quoted form is not proven bad or good. Send a plain number.
 
