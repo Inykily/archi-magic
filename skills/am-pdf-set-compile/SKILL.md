@@ -86,7 +86,7 @@ Record these for each package. Use them on every rebuild of that package.
    - Exit 6: a source PDF has more than one page. Stop and tell the user.
    - Exit 7: the check failed. Tell the user. Do not hand over the file as good.
    - Exit 8 (`--edit` only): a sheet is not in the PDF, or its bookmark and title block do not agree. The script wrote nothing. Show the lines to the user.
-   - Exit 9: the folder of the output file does not exist (OUTPUT FOLDER NOT FOUND). Ask the user for the new path. Do not create the old folder.
+   - Exit 9: the folder of the output file does not exist (OUTPUT FOLDER NOT FOUND). Ask the user for the new path. Do not create the old folder. For a first build into a new folder, confirm the path with the user, create the folder, and run again.
 7. **Report.** Give the full output path. Give the page count, the VERIFY line, the SIZE line, the TIME line, and every MISSING, NEWEST, NUMBER FROM TITLE BLOCK, SAME NUMBER, CHECK, NOT LISTED, FALLBACK, REMOVED BY USER and NAME FIXED line in plain words. Add each BOOKMARK FROM LIST line, and a LIST LOCKED line when the script read a copy of the list.
 
 ## Many folders and combined PDFs

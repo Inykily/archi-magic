@@ -172,7 +172,9 @@ def output_folder_missing(out):
     if os.path.isdir(folder):
         return ""
     return ("OUTPUT FOLDER NOT FOUND  %s\nThe folder does not exist. The user may have moved or renamed it. "
-            "Ask the user for the new path. The script does not create the old folder." % folder)
+            "Ask the user for the new path. The script does not create the old folder.\n"
+            "For a first build into a new folder, confirm the path with the user, create the folder, "
+            "and run again." % folder)
 
 
 def merge_sources(primary, fallbacks):
