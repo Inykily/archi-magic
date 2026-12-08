@@ -10,6 +10,7 @@ inputs (all optional):
   phase_id        phase for From Room and To Room. Default: the last phase.
   include_links   true: also read doors and rooms of loaded Revit links, mapped to the
                   in-scope levels by elevation. Default false.
+  read_link_ramps false: do not read the ramps of loaded Revit links. Default true.
   read_boundaries false: skip the room boundary loops (smaller read, but no corridor
                   width and no door clearance check). Default true.
   out_path        absolute path of a UTF-8 JSON file. The full read goes there and the
@@ -32,11 +33,16 @@ The JSON has: kind, document, phase, levels, rooms, doors, notes.
         HandOrientation, which already include the flips), facing_flipped, hand_flipped,
         host_width_in (thickness of the host wall),
         hardware {parameter name: value} for hardware-like parameters, comments.
-  ramp (host model only): id, name, level (base level), low_level, high_level (from the
+  ramp: id, name, level (base level), low_level, high_level (from the
         elevation of the lowest and highest sloped point), slope (rise over run, from the
         sloped faces; null when the geometry is not readable), ends [[x, y], [x, y]] (plan
         points at the low and the high end of the sloped faces), max_slope_inv (the ramp type
-        setting "Ramp Max Slope (1/x)", a limit and not the built slope).
+        setting "Ramp Max Slope (1/x)", a limit and not the built slope), source ("host" or
+        "link"). A ramp of a loaded link has an id like "L1:40", "link" (the tag, L1) and
+        "link_id" (the id of the link instance). Its points are in host coordinates (the
+        instance total transform). Its levels are host levels, found by elevation.
+  links_skipped (only when there is one): {"count", "ids"} of the link instances that are
+        not loaded. Their rooms, doors and ramps are not read.
 Lift rooms are read like every other room. The checks find them by name.
 Width is the nominal width. The clear width comes from the checks and the user's
 thresholds, not from this read.
@@ -297,12 +303,13 @@ def _ramp_faces(geometry, out):
             _ramp_faces(getter(), out)
 
 
-def ramp_shape(ramp):
+def ramp_shape(ramp, transform=None):
     """(slope, low [x, y, z], high [x, y, z]) from the sloped faces of a ramp, or None.
 
     A sloped face has a normal that is neither vertical nor horizontal and points up.
     The slope is the steepest of them. The low and high points are the average plan
     position of the vertices at the lowest and at the highest elevation of those faces.
+    With a transform (a ramp in a link) the points and the normals go to host coordinates.
     """
     try:
         options = DB.Options()
@@ -312,7 +319,10 @@ def ramp_shape(ramp):
         return None
     slope, points = None, []
     for face in faces:
-        nz = face.FaceNormal.Z
+        normal = face.FaceNormal
+        if transform is not None:
+            normal = transform.OfVector(normal)
+        nz = normal.Z
         if not (0.001 < nz < 0.9999):
             continue
         rate = (1.0 - nz * nz) ** 0.5 / nz
@@ -322,6 +332,8 @@ def ramp_shape(ramp):
                 curve = edge.AsCurve()
                 for k in (0, 1):
                     pt = curve.GetEndPoint(k)
+                    if transform is not None:
+                        pt = transform.OfPoint(pt)
                     points.append((pt.X, pt.Y, pt.Z))
     if slope is None or not points:
         return None
@@ -336,9 +348,23 @@ def ramp_shape(ramp):
     return slope, mean(low), mean(high)
 
 
-def ramp_row(ramp, levels, by_id):
-    base = by_id.get(id_int(ramp.LevelId)) if ramp.LevelId is not None else None
-    shape = ramp_shape(ramp)
+def link_base_level_name(ramp, document, levels, transform):
+    """Host level name for the base level of a ramp in a link (by elevation), or None."""
+    try:
+        base = document.GetElement(ramp.LevelId)
+        found = level_for_z(levels, transform.Origin.Z + base.Elevation)
+    except Exception:
+        return None
+    return found.Name if found is not None else None
+
+
+def ramp_row(ramp, levels, by_id, document, link_tag=None, link_id=None, transform=None):
+    if link_tag is None:
+        base = by_id.get(id_int(ramp.LevelId)) if ramp.LevelId is not None else None
+        base_name = base.Name if base is not None else None
+    else:
+        base_name = link_base_level_name(ramp, document, levels, transform)
+    shape = ramp_shape(ramp, transform)
     name = None
     try:
         name = DB.Element.Name.GetValue(ramp)
@@ -347,7 +373,7 @@ def ramp_row(ramp, levels, by_id):
     inv = None
     type_param = None
     try:
-        type_elem = doc.GetElement(ramp.GetTypeId())  # noqa: F821
+        type_elem = document.GetElement(ramp.GetTypeId())
         type_param = type_elem.get_Parameter(DB.BuiltInParameter.RAMP_ATTR_MIN_INV_SLOPE)
     except Exception:
         pass
@@ -356,8 +382,13 @@ def ramp_row(ramp, levels, by_id):
             inv = round(type_param.AsDouble(), 2)
         except Exception:
             inv = None
-    row = {"id": id_int(ramp.Id), "name": name, "level": base.Name if base is not None else None,
-           "low_level": None, "high_level": None, "slope": None, "ends": None, "max_slope_inv": inv}
+    key = id_int(ramp.Id)
+    row = {"id": key if link_tag is None else "%s:%d" % (link_tag, key), "name": name,
+           "level": base_name, "low_level": None, "high_level": None, "slope": None, "ends": None,
+           "max_slope_inv": inv, "source": "host" if link_tag is None else "link"}
+    if link_tag is not None:
+        row["link"] = link_tag
+        row["link_id"] = link_id
     if shape is not None:
         slope, low, high = shape
         low_level = level_for_z(levels, low[2])
@@ -370,12 +401,14 @@ def ramp_row(ramp, levels, by_id):
     return row
 
 
-def collect_ramps(document, levels, scope_ids, ramps, notes):
+def collect_ramps(document, levels, scope_ids, ramps, notes, link_tag=None, link_id=None,
+                  transform=None):
+    """Read the ramps of one document (host, or a link with its tag, id and transform)."""
     by_id = dict((id_int(l.Id), l) for l in levels)
     scope_names = set(l.Name for l in levels if id_int(l.Id) in scope_ids)
     for ramp in DB.FilteredElementCollector(document).OfCategory(
             DB.BuiltInCategory.OST_Ramps).WhereElementIsNotElementType():
-        row = ramp_row(ramp, levels, by_id)
+        row = ramp_row(ramp, levels, by_id, document, link_tag, link_id, transform)
         if not scope_names.intersection([row["level"], row["low_level"], row["high_level"]]):
             continue
         if row["slope"] is None:
@@ -467,23 +500,34 @@ def main():
     collect(doc, levels, scope_ids, phase, None, None,  # noqa: F821
             report["rooms"], report["doors"], counts, report["notes"], read_boundaries)
     collect_ramps(doc, levels, scope_ids, report["ramps"], report["notes"])  # noqa: F821
-    if inputs.get("include_links"):  # noqa: F821
+    with_link_rooms = bool(inputs.get("include_links"))  # noqa: F821
+    with_link_ramps = inputs.get("read_link_ramps") is not False  # noqa: F821
+    if with_link_rooms or with_link_ramps:
         index = 0
+        skipped = []
         for link in DB.FilteredElementCollector(doc).OfClass(DB.RevitLinkInstance):  # noqa: F821
             link_doc = link.GetLinkDocument()
             if link_doc is None:
+                skipped.append(id_int(link.Id))
                 continue
             index += 1
             tag = "L%d" % index
             report["notes"].append("%s = link %s" % (tag, link_doc.Title))
-            collect(link_doc, levels, scope_ids, phase, tag, link.GetTotalTransform(),
-                    report["rooms"], report["doors"], counts, report["notes"], read_boundaries)
+            transform = link.GetTotalTransform()
+            if with_link_rooms:
+                collect(link_doc, levels, scope_ids, phase, tag, transform,
+                        report["rooms"], report["doors"], counts, report["notes"], read_boundaries)
+            if with_link_ramps:
+                collect_ramps(link_doc, levels, scope_ids, report["ramps"], report["notes"],
+                              tag, id_int(link.Id), transform)
+        if skipped:
+            report["links_skipped"] = {"count": len(skipped), "ids": skipped}
+            report["notes"].append("%d link instance(s) are not loaded and were skipped: %s" % (
+                len(skipped), ", ".join(str(i) for i in skipped)))
     if counts.get("rooms_truncated") or counts.get("doors_truncated"):
         report["notes"].append("Read stopped at %d rooms or %d doors. Narrow the scope." % (MAX_ROOMS, MAX_DOORS))
         report["truncated"] = True
-    if report["ramps"] and inputs.get("include_links"):  # noqa: F821
-        report["notes"].append("Ramps in links are not read.")
-    report["notes"].append("Room boundaries are the finish faces. Lifts and ramps that the model does not show must be added in the checks.")
+    report["notes"].append("Room boundaries are the finish faces. Lifts and ramps that the model does not show (also in unloaded links) must be added in the checks.")
     report["notes"].append("Width is the nominal door width. Door swing comes from the facing and hand flags: check it in the view.")
     return report
 
@@ -494,7 +538,10 @@ def finish(report):
     text = json.dumps(report, ensure_ascii=True)
     summary = {"rooms": len(report["rooms"]), "doors": len(report["doors"]),
                "ramps": len(report["ramps"]),
+               "link_ramps": len([r for r in report["ramps"] if r.get("source") == "link"]),
                "levels_in_scope": [l["name"] for l in report["levels"] if l["in_scope"]]}
+    if report.get("links_skipped"):
+        summary["links_skipped"] = report["links_skipped"]["count"]
     out_path = inputs.get("out_path")  # noqa: F821
     if out_path:
         if not (out_path.startswith("/") or re.match(r"^[A-Za-z]:[\\/]", out_path)):

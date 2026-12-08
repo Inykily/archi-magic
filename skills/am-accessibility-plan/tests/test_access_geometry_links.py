@@ -350,3 +350,64 @@ def test_command_line_takes_several_levels_and_a_link(tmp_path, data):
 def test_command_line_bad_link_exits_2():
     out = run_cli(str(FIXTURES / "plan_geometry.json"), "--start", "101", "--link", "oops")
     assert out.returncode == 2 and "link" in out.stderr
+
+
+# ---- ramps of linked models ------------------------------------------------
+
+@pytest.fixture()
+def link_data():
+    return json.loads((FIXTURES / "plan_link_ramps.json").read_text(encoding="utf-8"))
+
+
+def test_link_ramp_joins_host_rooms_and_shows_its_source(link_data, cfg):
+    result, rows = route_rows(link_data, cfg)
+    ramp = result["ramps"][0]
+    assert ramp["source"] == "link" and ramp["link"] == "L1" and ramp["joined"] is True
+    assert ramp["status"] == "PASS"
+    row = rows["202@Level 2"]
+    assert row["status"] == "REACHABLE" and row["doors"] == []
+    assert row["links"][0].startswith("ramp Ramp B") and row["links"][0].endswith("link L1)")
+    assert result["links"][0]["source"] == "model (link L1)"
+    text = ac.format_report(result, cfg)
+    assert "| Source |" in text and "link L1" in text
+
+
+def test_host_ramp_shows_host_as_its_source(data, cfg):
+    result, rows = route_rows(data, cfg)
+    assert result["ramps"][0]["source"] == "host"
+    assert rows["202@Level 2"]["links"][0].endswith("host)")
+
+
+def test_link_ramp_with_unknown_slope_is_unknown_and_blocks_the_route(link_data, cfg):
+    link_data["ramps"][0]["slope"] = None
+    result, rows = route_rows(link_data, cfg)
+    assert result["ramps"][0]["status"] == "UNKNOWN" and result["ramps"][0]["source"] == "link"
+    assert rows["202@Level 2"]["status"] == "BLOCKED"
+    assert rows["202@Level 2"]["links"][0].endswith("link L1)")
+    cfg["unknown_slope_passes"] = True
+    assert route_rows(link_data, cfg)[1]["202@Level 2"]["status"] == "REACHABLE"
+
+
+def test_link_ramp_over_the_slope_limit_fails(link_data, cfg):
+    link_data["ramps"][0]["slope"] = 0.1
+    result, rows = route_rows(link_data, cfg)
+    assert result["ramps"][0]["status"] == "FAIL"
+    assert rows["202@Level 2"]["status"] == "BLOCKED"
+
+
+def test_unloaded_links_are_reported_and_do_not_fail_the_checks(link_data, cfg):
+    result, rows = route_rows(link_data, cfg)
+    assert result["links_skipped"] == {"count": 1, "ids": [301]}
+    text = ac.format_report(result, cfg)
+    assert "not loaded were skipped (1)" in text and "301" in text
+
+
+def test_read_without_a_skipped_entry_has_none(data, cfg):
+    result, rows = route_rows(data, cfg)
+    assert result["links_skipped"] is None
+    assert "not loaded were skipped" not in ac.format_report(result, cfg)
+
+
+def test_old_read_without_a_source_field_counts_as_host(data, cfg):
+    assert "source" not in data["ramps"][0]
+    assert ac.run_checks(data, cfg, level=["Level 1", "Level 2"])["ramps"][0]["source"] == "host"
