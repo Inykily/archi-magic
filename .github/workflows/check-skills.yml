@@ -111,6 +111,10 @@ jobs:
             powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\skills\am-pyrevit7-setup\tests\$t"
             if ($LASTEXITCODE -ne 0) { "FAIL: $t exited $LASTEXITCODE"; exit $LASTEXITCODE }
           }
+      - name: am-pyrevit-docs search fallback tests (closed local port, temp folders)
+        run: |
+          .\skills\am-pyrevit-docs\tests\test-search-fallback.ps1
+          exit $LASTEXITCODE
       - name: Repo checks mutation table (every break red, simulated split green)
         run: |
           .\scripts\tests\test-checks.ps1
