@@ -91,10 +91,13 @@ def bound(text: Any) -> str:
 
 
 REDACTED = "[REDACTED]"
-_KEY_WORDS = r"(?:password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)"
+_KEY_WORDS = r"(?:password|passwd|pwd|passphrase|secret|token|api[_ -]?key|access[_ -]?key|authorization)"
 # A value: quoted, or a run of plain characters that may continue on the next line after a backslash.
-_VALUE = (r"(\"[^\"]*\"|'[^']*'|(?:[^\s\"',;&\\]|\\(?![\r\n]))+"
-          r"(?:\\\r?\n[ \t]*(?:[^\s\"',;&\\]|\\(?![\r\n]))+)*)")
+# A comma belongs to the value when the next character is not a space: "password=abc,def" is one
+# value (its tail used to leak), while "password=abc, token=def" still ends the value at the comma
+# so the next pair is redacted by its own rule.
+_VALUE = (r"(\"[^\"]*\"|'[^']*'|(?:[^\s\"',;&\\]|\\(?![\r\n])|,(?=\S))+"
+          r"(?:\\\r?\n[ \t]*(?:[^\s\"',;&\\]|\\(?![\r\n])|,(?=\S))+)*)")
 # A key: a whole run of word characters, dots and hyphens that holds a secret word. The run starts
 # where the previous character is not part of a key, so each run is read once (the cost is linear),
 # and no limit on its length is needed: a long key name is still redacted.
@@ -145,9 +148,23 @@ REDACTIONS = [
     # key=value, key: value, "key": "value" for a key that names a secret.
     (re.compile(_KEY_RUN + r"([\"']?\s*[:=]\s*)" + _VALUE, re.IGNORECASE), _redact_value),
     (re.compile(r"((?:api|access) key[\"']?\s*[:=]\s*)" + _VALUE, re.IGNORECASE), r"\1" + REDACTED),
+    # "password is x": the value after "is" is a secret too. Over-redacted on purpose, like the
+    # key=value rule: "password is required" reads as "password is [REDACTED]".
+    (re.compile(r"(\b(?:password|passwd|pwd|passphrase|secret|token|api[_ -]?key|access[_ -]?key)\s+is\s+[\"']?)[^\s\"',;]+",
+                re.IGNORECASE),
+     r"\1" + REDACTED),
     # A flag with its value in the next word: --token abc, --password abc.
     (re.compile(r"(\s--?(?:password|passwd|secret|token|api-key|access-key)\s+)(?!-)[^\s]+", re.IGNORECASE),
      r"\1" + REDACTED),
+    # An email address, and a user or home path. Last, so the URL-userinfo rule above keeps the
+    # host: "https://jdoe:[REDACTED]@host.example/r" is not re-read as an address. The plugin id
+    # (archi-magic@archi-magic, no dot in the domain) is not an address and stays.
+    (re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), REDACTED),
+    (re.compile(r"(?:[a-z]:[\\/]+|\\\\[^\s\\/]+[\\/]+|[\\/]+)(?:users|home)[\\/][^\s\"',;]+", re.IGNORECASE),
+     REDACTED),
+    (re.compile(r"\busers[\\/][^\s\"',;/]+[\\/][^\s\"',;]*", re.IGNORECASE), REDACTED),
+    # A phone number.
+    (re.compile(r"(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}"), REDACTED),
 ]
 
 
