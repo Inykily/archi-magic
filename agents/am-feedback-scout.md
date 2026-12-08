@@ -18,7 +18,11 @@ The caller gives you `since` (a UTC time). Read only sessions changed after that
 
 1. **Make a digest of the sessions** (issue #274). The am-feedback skill has a script for this.
    - Find a real Python. Run `py -3 --version`. If `py` is missing, use the newest `%LOCALAPPDATA%\Programs\Python\Python3*\python.exe`. A bare `python` in `\WindowsApps\` is the Microsoft Store alias (exit code 49, or "Python was not found"). Do not use it.
-   - Find the skill folder: Glob `**/skills/am-feedback/scripts/transcript_digest.py` under `%USERPROFILE%\.claude\plugins\`. Use the newest copy. Its `am-feedback` folder is the `<skill folder>` in step 7.
+   - Find the skill folder: it is the `skills/am-feedback` folder in the same plugin as this
+     agent file (`agents/am-feedback-scout.md`). Do not Glob for the newest
+     `transcript_digest.py` across plugins: a newer copy in another plugin is a different
+     version, and the scan in step 7 must use this plugin's scripts. Its `am-feedback` folder
+     is the `<skill folder>` in step 7.
    - Run `<python> -I <skill folder>/scripts/transcript_digest.py --since <since>`. The script writes UTF-8 itself, also under `-I`.
    - The script reads `%USERPROFILE%\.claude\projects\*\*.jsonl` and the subagent transcripts `<session>\subagents\*.jsonl` with their parent session. It keeps only the sessions with a real pyRevit call (a `tool_use` block named `mcp__pyrevit__*`) or an am-* skill launch other than am-feedback, after `since`. It skips the transcripts of earlier scout runs. It shows the 10 newest sessions.
    - If the first line says "no session used archi-magic", stop. Return the "no new feedback" envelope at once.
