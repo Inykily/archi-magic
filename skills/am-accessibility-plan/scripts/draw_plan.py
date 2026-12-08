@@ -24,10 +24,20 @@ choices.json (every name must exist in the model; this skill never creates one):
   parts                   any of "route", "clearance", "symbols", "legend"
   route_line_style        line style name for route lines        (part route)
   clearance_line_style    line style name for clearance boxes    (part clearance)
-  clearance_fail_line_style  optional; line style for boxes that do not fit
+  draw_fail_boxes         optional, default false. false: only boxes that fit (PASS) are drawn. A box
+                          that does not fit (FAIL) is not drawn; it goes into "skipped" (the report
+                          lists it). true: FAIL boxes are drawn too, in their own line style
+  clearance_fail_line_style  line style for FAIL boxes. Needed when draw_fail_boxes is true, and it
+                          must differ from clearance_line_style
   clearance_sides         optional, default ["pull", "push"]
   clearance_doors         optional, "route" (default: doors on a drawn route and the
                           entrance doors) or "all" (every door with a PASS or FAIL box)
+  entrance_doors          optional list of door ids or marks that the user confirmed as the
+                          accessible entrances. [] means "confirmed: no entrance". Each door must
+                          exist on the level, touch a start room and pass the width check. A door
+                          that is not an automatic candidate gets a warning in the plan. Without
+                          this choice the plan holds the candidates for the preview, has
+                          "entrance_confirmed": false, and the apply script refuses to draw
   symbol_family, symbol_type   the annotation symbol                (part symbols)
   symbol_room_regex       optional; also put a symbol in each reachable room whose name matches
   legend_view_id          id of an existing legend or drafting view   (part legend)
@@ -39,11 +49,13 @@ choices.json (every name must exist in the model; this skill never creates one):
 
 Items: every item has a stable key and a style name.
   route:<room a>-<room b>:1    route_line      polyline, room point - door - room point
-  route:entry:<door id>:1      route_line      entrance door to the start room
+  route:entry:<door id>:1      route_line      entrance door to the start room (confirmed list)
   clear:<door id>:pull|push    clearance_box   four corners from accessibility_checks
   symbol:door:<id>             symbol          at an entrance door that passes
   symbol:room:<id>             symbol          in a reachable room that matches the regex
   legend:<kind>                legend_entry    a sample (line, box or symbol) and a text note
+The plan also holds "entrance_candidates" (id, mark, inside room, width status), "entrance_doors"
+(the doors used), "entrance_confirmed" (true only when choices has entrance_doors) and "warnings".
 Geometry is in model feet (x, y). The apply script adds the z of the plan view.
 """
 import argparse
@@ -121,6 +133,21 @@ def normalize_choices(raw):
     if "legend" in parts:
         c["legend_view_id"] = int(_need(c, "legend_view_id", "an existing legend or drafting view"))
         _need(c, "legend_text_type", "text note type name")
+    if c.get("draw_fail_boxes") not in (None, True, False):
+        raise DrawError("choices: draw_fail_boxes is true or false")
+    c["draw_fail_boxes"] = c.get("draw_fail_boxes") is True
+    if "clearance" in parts and c["draw_fail_boxes"]:
+        fail_style = _need(c, "clearance_fail_line_style",
+                           "draw_fail_boxes is true, so FAIL boxes need their own line style")
+        if fail_style == c["clearance_line_style"]:
+            raise DrawError("choices: clearance_fail_line_style must differ from clearance_line_style, "
+                            "so that a box that does not fit is not mistaken for one that fits")
+    doors_raw = c.get("entrance_doors")
+    if doors_raw is not None:
+        if not isinstance(doors_raw, list) or any(
+                isinstance(t, bool) or not isinstance(t, (str, int)) or str(t).strip() == "" for t in doors_raw):
+            raise DrawError("choices: entrance_doors is a list of door ids or marks ([] means no entrance)")
+        c["entrance_doors"] = [str(t).strip() for t in doors_raw]
     c["clearance_sides"] = c.get("clearance_sides") or ["pull", "push"]
     for s in c["clearance_sides"]:
         if s not in ("pull", "push"):
@@ -220,7 +247,7 @@ def plan_digest(plan):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _route_items(rooms, doors, checks, choices, skipped):
+def _route_items(rooms, doors, checks, choices, entrances, skipped):
     """Route lines. Returns (items, ids of doors on a drawn route)."""
     routes = checks.get("routes")
     if routes is None:
@@ -272,13 +299,11 @@ def _route_items(rooms, doors, checks, choices, skipped):
         items.append({"key": key, "kind": "route_line", "part": "route", "style": choices["route_line_style"],
                       "points": pts, "door_id": door_id})
     # the entrance doors: from the outside into the start room
-    for door_id in sorted(_entrance_doors(doors, checks), key=str):
+    for door_id, inside in entrances["doors"]:
         door = doors[door_id]
-        start = [str(k) for k in checks.get("start") or []]
-        inside = str(door.get("to_room") if door.get("from_room") is None else door.get("from_room"))
         pts = _clean_points([door.get("location"), rp(inside) if inside in rooms else None])
         door_ids.add(door_id)
-        if len(pts) < 2 or inside not in start:
+        if len(pts) < 2:
             skipped.append({"what": "route:entry:%s:1" % door_id, "reason": "no start room point or door location"})
             continue
         items.append({"key": "route:entry:%s:1" % door_id, "kind": "route_line", "part": "route",
@@ -301,6 +326,69 @@ def _entrance_doors(doors, checks):
     return found
 
 
+def _inside_room(door, start):
+    """The start room that a door touches (the side that is in the start list), or None."""
+    for key in (door.get("from_room"), door.get("to_room")):
+        if key is not None and str(key) in start:
+            return str(key)
+    return None
+
+
+def _entrance_plan(rooms, doors, checks, choices):
+    """The entrance candidates, the doors to draw, and whether the user confirmed them.
+
+    Candidates are the doors that join a start room to the outside and pass the width check.
+    Without choices["entrance_doors"] the candidates are used for the preview only (unconfirmed)."""
+    start = [str(k) for k in checks.get("start") or []]
+    widths = dict((str(r.get("id")), r.get("status")) for r in checks.get("door_widths") or [])
+    found = sorted(_entrance_doors(doors, checks), key=str)
+
+    def label(door_id):
+        return doors[door_id].get("mark") or door_id
+
+    def candidate_row(door_id, inside):
+        room = rooms.get(inside) or {}
+        return {"id": door_id, "mark": doors[door_id].get("mark"), "inside_room_id": inside,
+                "inside_room": ("%s %s" % (room.get("number") or "", room.get("name") or "")).strip(),
+                "width_status": widths.get(door_id)}
+    candidates = [candidate_row(d, _inside_room(doors[d], start)) for d in found]
+    wanted = choices.get("entrance_doors")
+    if wanted is None:
+        return {"candidates": candidates, "doors": [(c["id"], c["inside_room_id"]) for c in candidates],
+                "confirmed": False, "warnings": []}
+    chosen, warnings = [], []
+    for token in wanted:
+        if token in doors:
+            door_id = token
+        else:
+            hits = [k for k, d in doors.items() if str(d.get("mark")) == token]
+            if len(hits) > 1:
+                raise DrawError("entrance_doors: the mark %s matches %d doors (%s). Use door ids."
+                                % (token, len(hits), ", ".join(sorted(hits))))
+            if not hits:
+                raise DrawError("entrance_doors: no door with id or mark %s on level %r"
+                                % (token, choices["level"]))
+            door_id = hits[0]
+        if door_id in [c[0] for c in chosen]:
+            continue
+        door = doors[door_id]
+        inside = _inside_room(door, start)
+        if inside is None:
+            raise DrawError("entrance_doors: door %s (%s) does not touch a start room" % (door_id, label(door_id)))
+        if widths.get(door_id) != "PASS":
+            raise DrawError("entrance_doors: door %s (%s) does not pass the width check (%s), so it cannot "
+                            "be an accessible entrance" % (door_id, label(door_id), widths.get(door_id) or "no result"))
+        if not door.get("location"):
+            raise DrawError("entrance_doors: door %s (%s) has no location in the read" % (door_id, label(door_id)))
+        if door_id not in found:
+            warnings.append("Door %s (%s) is not an automatic entrance candidate (it does not join a start "
+                            "room to the outside). It is drawn because the user confirmed it."
+                            % (door_id, label(door_id)))
+        chosen.append((door_id, inside))
+    return {"candidates": candidates, "doors": sorted(chosen, key=lambda c: c[0]), "confirmed": True,
+            "warnings": warnings}
+
+
 def _clearance_items(doors, checks, choices, route_door_ids, skipped):
     rows = checks.get("door_clearances")
     if rows is None:
@@ -321,7 +409,10 @@ def _clearance_items(doors, checks, choices, route_door_ids, skipped):
                 continue
             fail = entry["status"] == "FAIL"
             style = choices["clearance_line_style"]
-            if fail and choices.get("clearance_fail_line_style"):
+            if fail and not choices["draw_fail_boxes"]:
+                skipped.append({"what": key, "reason": "FAIL; draw_fail_boxes is false (the report lists it)"})
+                continue
+            if fail:
                 style = choices["clearance_fail_line_style"]
             items.append({"key": key, "kind": "clearance_box", "part": "clearance", "style": style,
                           "door_id": door_id, "door_mark": row.get("mark"), "side": side,
@@ -329,11 +420,11 @@ def _clearance_items(doors, checks, choices, route_door_ids, skipped):
     return items
 
 
-def _symbol_items(rooms, doors, checks, choices, skipped):
+def _symbol_items(rooms, doors, checks, choices, entrances, skipped):
     items = []
     base = {"kind": "symbol", "part": "symbols", "family": choices["symbol_family"],
             "type": choices["symbol_type"]}
-    for door_id in sorted(_entrance_doors(doors, checks), key=str):
+    for door_id, _inside in entrances["doors"]:
         item = dict(base, key="symbol:door:%s" % door_id, host="door", host_id=door_id,
                     at=[float(v) for v in doors[door_id]["location"]],
                     style="%s : %s" % (choices["symbol_family"], choices["symbol_type"]))
@@ -365,14 +456,12 @@ def _legend_items(drawn, choices):
     boxes = [i for i in drawn if i["kind"] == "clearance_box"]
     if boxes:
         pass_style = choices["clearance_line_style"]
-        fail_style = choices.get("clearance_fail_line_style") or pass_style
-        if fail_style == pass_style:
-            entries.append(("clear", {"type": "box", "style": pass_style}))
-        else:
+        if any(b["status"] == "FAIL" for b in boxes):
             if any(b["status"] == "PASS" for b in boxes):
                 entries.append(("clear_pass", {"type": "box", "style": pass_style}))
-            if any(b["status"] == "FAIL" for b in boxes):
-                entries.append(("clear_fail", {"type": "box", "style": fail_style}))
+            entries.append(("clear_fail", {"type": "box", "style": choices["clearance_fail_line_style"]}))
+        else:
+            entries.append(("clear", {"type": "box", "style": pass_style}))
     if any(i["kind"] == "symbol" for i in drawn):
         entries.append(("symbol", {"type": "symbol", "family": choices["symbol_family"],
                                    "symbol_type": choices["symbol_type"]}))
@@ -402,17 +491,18 @@ def build_plan(read, checks, choices):
     if not rooms:
         raise DrawError("the read has no rooms on level %r" % level)
     skipped, items, route_doors = [], [], set()
+    entrances = _entrance_plan(rooms, doors, checks, choices)
     parts = choices["parts"]
     if "route" in parts or "clearance" in parts or "symbols" in parts:
         routes, route_doors = ([], set())
         if "route" in parts or choices["clearance_doors"] == "route" and "clearance" in parts:
-            routes, route_doors = _route_items(rooms, doors, checks, choices, skipped)
+            routes, route_doors = _route_items(rooms, doors, checks, choices, entrances, skipped)
         if "route" in parts:
             items.extend(routes)
     if "clearance" in parts:
         items.extend(_clearance_items(doors, checks, choices, route_doors, skipped))
     if "symbols" in parts:
-        items.extend(_symbol_items(rooms, doors, checks, choices, skipped))
+        items.extend(_symbol_items(rooms, doors, checks, choices, entrances, skipped))
     if "legend" in parts:
         legend = _legend_items(items, choices)
         if not legend:
@@ -426,11 +516,16 @@ def build_plan(read, checks, choices):
             "legend_view": {"id": choices["legend_view_id"]} if "legend" in parts else None,
             "styles": {"route_line": choices.get("route_line_style"),
                        "clearance_line": choices.get("clearance_line_style"),
-                       "clearance_fail_line": choices.get("clearance_fail_line_style"),
+                       "clearance_fail_line": (choices.get("clearance_fail_line_style")
+                                               if choices["draw_fail_boxes"] else None),
                        "symbol_family": choices.get("symbol_family"),
                        "symbol_type": choices.get("symbol_type"),
                        "legend_text_type": choices.get("legend_text_type")},
-            "parts": parts, "items": items, "skipped": skipped,
+            "parts": parts, "draw_fail_boxes": choices["draw_fail_boxes"], "items": items, "skipped": skipped,
+            "entrance_candidates": [dict((k, v) for k, v in c.items() if k != "inside_room_id")
+                                    for c in entrances["candidates"]],
+            "entrance_doors": [d for d, _ in entrances["doors"]] if entrances["confirmed"] else None,
+            "entrance_confirmed": entrances["confirmed"], "warnings": entrances["warnings"],
             "counts": counts(items), "disclaimer": chk.DISCLAIMER}
     plan["plan_sha256"] = plan_digest(plan)
     return plan
@@ -456,7 +551,30 @@ def format_counts(plan):
     lines.append("| total | %d | %d |" % (total_i, total_e))
     for s in plan["skipped"]:
         lines.append("Skipped: %s - %s" % (s["what"], s["reason"]))
+    for w in plan.get("warnings") or []:
+        lines.append("Warning: %s" % w)
+    note = entrance_message(plan)
+    if note:
+        lines.append(note)
     return "\n".join(lines)
+
+
+def entrance_message(plan):
+    """Text that asks the user to confirm the entrance doors, or None when nothing is needed."""
+    if plan.get("entrance_confirmed") or not (set(plan.get("parts") or []) & {"route", "symbols"}):
+        return None
+    rows = plan.get("entrance_candidates") or []
+    out = ["ENTRANCE DOORS ARE NOT CONFIRMED. The apply script will not draw until the user confirms them."]
+    if rows:
+        out.append("The plan shows these candidates (doors from the outside into a start room):")
+        for r in rows:
+            out.append("  - door %s (mark %s), inside room %s, width %s"
+                       % (r["id"], r.get("mark"), r.get("inside_room"), r.get("width_status")))
+    else:
+        out.append("The plan found no entrance candidate.")
+    out.append('To confirm, write "entrance_doors" in choices.json: a list of door ids or marks, for example '
+               '["%s"]. Use [] for no entrance. Then run the plan again.' % (rows[0]["id"] if rows else "<door id>"))
+    return "\n".join(out)
 
 
 # ---------------------------------------------------------------------------
@@ -567,8 +685,12 @@ def render_svg(plan, read, width_px=900):
     lx, ly = width_px + 15, 25
     out.append('<g id="legend"><text x="%d" y="%d" font-weight="bold">%s</text>' % (lx, ly, _esc(
         "Level %s - preview (not a code review)" % level)[:44]))
-    rows = [("#1f4e9c", "route", "Route line"), ("#1e8449", "pass", "Clear floor space (fits)"),
-            ("#c0392b", "fail", "Clear floor space (does not fit)"), ("#9a9a9a", "room", "Room boundary")]
+    shown = set(i["kind"] for i in plan["items"])
+    status = set(i.get("status") for i in plan["items"] if i["kind"] == "clearance_box")
+    rows = [r for r in (("#1f4e9c", "route", "Route line"), ("#1e8449", "pass", "Clear floor space (fits)"),
+                        ("#c0392b", "fail", "Clear floor space (does not fit)"), ("#9a9a9a", "room", "Room boundary"))
+            if (r[1] != "route" or "route_line" in shown) and (r[1] != "pass" or "PASS" in status)
+            and (r[1] != "fail" or "FAIL" in status)]
     for n, (color, _, label) in enumerate(rows):
         yy = ly + 25 + n * 20
         dash = ' stroke-dasharray="6,3"' if color in ("#c0392b",) else ""

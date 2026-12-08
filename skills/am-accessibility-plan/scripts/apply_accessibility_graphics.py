@@ -13,6 +13,8 @@ inputs: {"plan_path": "C:/.../plan.json"}      (or {"plan": {...}})
 
 Checks before any change (it stops with no change when one fails):
 - the plan is an accessibility-draw-plan, the document title matches, the digest is intact;
+- when the plan has entrance items (an entry route line or a symbol at a door), the plan says
+  "entrance_confirmed": true (the user confirmed the entrance door list);
 - the plan view exists, is a plan view (not a template) and belongs to the plan's level;
 - every line style (by name), the symbol (family and type name; a view-based family) and the legend
   text type exist, and the symbol name is not used twice;
@@ -249,10 +251,20 @@ def draw_legend_entry(item, ctx):
     return made
 
 
+def is_entrance_item(item):
+    """An item that draws an accessible entrance: the entry route line or the symbol at a door."""
+    return ((item["kind"] == "route_line" and item["key"].startswith("route:entry:"))
+            or (item["kind"] == "symbol" and item.get("host") == "door"))
+
+
 def main():
     plan = load_plan()
     if plan.get("kind") != "accessibility-draw-plan" or not plan.get("items"):
         raise ValueError("Not an accessibility draw plan with items.")
+    if any(is_entrance_item(i) for i in plan["items"]) and plan.get("entrance_confirmed") is not True:
+        raise ValueError("The entrance doors are not confirmed. No change made. Show the user the "
+                         "entrance_candidates of the plan, write the confirmed list as entrance_doors in "
+                         "choices.json ([] means no entrance), and make the plan again.")
     if plan.get("document") and plan["document"] != doc.Title:  # noqa: F821
         raise ValueError("The plan was made for model %r, but the active model is %r."
                          % (plan["document"], doc.Title))  # noqa: F821

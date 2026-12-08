@@ -30,7 +30,7 @@ def choices(**extra):
     base = {"plan_view_id": 500, "level": "Level 1", "parts": ["route", "clearance", "symbols", "legend"],
             "route_line_style": "Route", "clearance_line_style": "Clear", "clearance_fail_line_style": "Clear Fail",
             "symbol_family": "Access Symbol", "symbol_type": "Standard", "symbol_room_regex": "office",
-            "legend_view_id": 600, "legend_text_type": "Note"}
+            "legend_view_id": 600, "legend_text_type": "Note", "entrance_doors": ["4"]}
     base.update(extra)
     return base
 
@@ -48,7 +48,7 @@ def test_checks_json_carries_the_geometry_the_plan_needs(checks):
 
 
 def test_plan_has_every_selected_kind_with_stable_keys(read, checks):
-    plan = dp.build_plan(read, checks, choices())
+    plan = dp.build_plan(read, checks, choices(draw_fail_boxes=True))
     assert kinds(plan) == ["clearance_box", "legend_entry", "route_line", "symbol"]
     keys = [i["key"] for i in plan["items"]]
     assert len(keys) == len(set(keys))
@@ -56,7 +56,7 @@ def test_plan_has_every_selected_kind_with_stable_keys(read, checks):
     assert "clear:1:pull" in keys and "clear:1:push" in keys
     assert "symbol:door:4" in keys and "symbol:room:3" in keys
     assert "legend:route" in keys and "legend:symbol" in keys
-    again = dp.build_plan(read, checks, choices())
+    again = dp.build_plan(read, checks, choices(draw_fail_boxes=True))
     assert [i["key"] for i in again["items"]] == keys and again["plan_sha256"] == plan["plan_sha256"]
 
 
@@ -70,7 +70,7 @@ def test_route_follows_the_path_through_the_door_locations(read, checks):
 
 
 def test_clearance_box_reuses_the_rectangle_of_the_check(read, checks):
-    plan = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_doors="all"))
+    plan = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_doors="all", draw_fail_boxes=True))
     row = [r for r in checks["door_clearances"] if r["id"] == 1][0]
     item = [i for i in plan["items"] if i["key"] == "clear:1:pull"][0]
     assert item["loop"] == row["pull"]["corners"]
@@ -82,14 +82,39 @@ def test_clearance_box_reuses_the_rectangle_of_the_check(read, checks):
 
 
 def test_fail_boxes_use_the_fail_style(read, checks):
-    plan = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_doors="all"))
+    plan = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_doors="all", draw_fail_boxes=True))
     fails = [i for i in plan["items"] if i["status"] == "FAIL"]
     passes = [i for i in plan["items"] if i["status"] == "PASS"]
     assert fails and passes
     assert all(i["style"] == "Clear Fail" for i in fails) and all(i["style"] == "Clear" for i in passes)
-    one = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_fail_line_style=None,
-                                              clearance_doors="all"))
-    assert set(i["style"] for i in one["items"]) == {"Clear"}
+    assert plan["styles"]["clearance_fail_line"] == "Clear Fail"
+
+
+def test_fail_boxes_are_skipped_by_default(read, checks):
+    plan = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_doors="all"))
+    assert plan["items"] and all(i["status"] == "PASS" for i in plan["items"])
+    assert set(i["style"] for i in plan["items"]) == {"Clear"}
+    every = dp.build_plan(read, checks, choices(parts=["clearance"], clearance_doors="all", draw_fail_boxes=True))
+    fails = [i["key"] for i in every["items"] if i["status"] == "FAIL"]
+    assert fails
+    why = dict((s["what"], s["reason"]) for s in plan["skipped"])
+    for key in fails:
+        assert why[key] == "FAIL; draw_fail_boxes is false (the report lists it)"
+    assert plan["draw_fail_boxes"] is False and plan["styles"]["clearance_fail_line"] is None
+    assert len(plan["items"]) + len(fails) == len(every["items"])
+
+
+def test_fail_boxes_need_their_own_style(read, checks):
+    with pytest.raises(dp.DrawError, match="must differ"):
+        dp.build_plan(read, checks, choices(parts=["clearance"], draw_fail_boxes=True,
+                                            clearance_fail_line_style="Clear"))
+    with pytest.raises(dp.DrawError, match="clearance_fail_line_style"):
+        dp.build_plan(read, checks, choices(parts=["clearance"], draw_fail_boxes=True,
+                                            clearance_fail_line_style=None))
+    with pytest.raises(dp.DrawError, match="draw_fail_boxes"):
+        dp.build_plan(read, checks, choices(parts=["clearance"], draw_fail_boxes="yes"))
+    # not needed when no clearance box is drawn
+    dp.build_plan(read, checks, choices(parts=["route"], draw_fail_boxes=True, clearance_fail_line_style=None))
 
 
 def test_only_selected_parts_are_drawn(read, checks):
@@ -114,8 +139,12 @@ def test_clearance_doors_route_or_all(read, checks):
 def test_legend_lists_only_drawn_kinds(read, checks):
     plan = dp.build_plan(read, checks, choices(parts=["route", "legend"]))
     assert [i["key"] for i in plan["items"] if i["kind"] == "legend_entry"] == ["legend:route"]
-    both = dp.build_plan(read, checks, choices(parts=["clearance", "legend"], clearance_doors="all"))
+    both = dp.build_plan(read, checks, choices(parts=["clearance", "legend"], clearance_doors="all",
+                                               draw_fail_boxes=True))
     assert {"legend:clear_pass", "legend:clear_fail"} <= set(i["key"] for i in both["items"])
+    passes_only = dp.build_plan(read, checks, choices(parts=["clearance", "legend"], clearance_doors="all"))
+    legend_keys = [i["key"] for i in passes_only["items"] if i["kind"] == "legend_entry"]
+    assert legend_keys == ["legend:clear"]
     lone = dp.build_plan(read, checks, choices(parts=["legend"]))
     assert not lone["items"] and any(s["what"] == "legend" for s in lone["skipped"])
 
@@ -147,7 +176,7 @@ def test_route_through_a_lift_is_skipped_not_drawn(read):
 
 
 def test_svg_has_the_expected_elements(read, checks):
-    plan = dp.build_plan(read, checks, choices(clearance_doors="all"))
+    plan = dp.build_plan(read, checks, choices(clearance_doors="all", draw_fail_boxes=True))
     svg = dp.render_svg(plan, read)
     xml.dom.minidom.parseString(svg)
     assert svg.count("data-room=") >= 4
@@ -156,6 +185,75 @@ def test_svg_has_the_expected_elements(read, checks):
     assert 'stroke="#c0392b" stroke-width="2" stroke-dasharray="6,3"' in svg   # FAIL boxes are dashed red
     assert svg.count("<circle") == plan["counts"]["symbol"]["items"]
     assert 'id="scalebar"' in svg and " ft</text>" in svg
+    default = dp.render_svg(dp.build_plan(read, checks, choices(clearance_doors="all")), read)
+    assert 'data-status="FAIL"' not in default and "does not fit" not in default
+
+
+# ---------------------------------------------------------------------------
+# entrance doors: candidates, then the user confirms
+# ---------------------------------------------------------------------------
+
+def entrance_items(plan):
+    return [i["key"] for i in plan["items"]
+            if i["key"].startswith("route:entry:") or i["key"].startswith("symbol:door:")]
+
+
+def test_candidates_are_listed_and_the_plan_is_unconfirmed(read, checks):
+    plan = dp.build_plan(read, checks, choices(entrance_doors=None))
+    assert plan["entrance_confirmed"] is False and plan["entrance_doors"] is None
+    assert plan["entrance_candidates"] == [{"id": "4", "mark": "D4", "inside_room": "101 ENTRY LOBBY",
+                                            "width_status": "PASS"}]
+    assert entrance_items(plan) == ["route:entry:4:1", "symbol:door:4"]      # for the preview
+    text = dp.format_counts(plan)
+    assert "NOT CONFIRMED" in text and "door 4 (mark D4)" in text and "entrance_doors" in text
+
+
+def test_a_confirmed_list_by_id_or_by_mark(read, checks):
+    by_id = dp.build_plan(read, checks, choices(entrance_doors=[4]))
+    by_mark = dp.build_plan(read, checks, choices(entrance_doors=["D4"]))
+    assert by_id["entrance_confirmed"] is True and by_id["entrance_doors"] == ["4"]
+    assert entrance_items(by_id) == entrance_items(by_mark) == ["route:entry:4:1", "symbol:door:4"]
+    assert by_id["warnings"] == [] and "NOT CONFIRMED" not in dp.format_counts(by_id)
+    assert by_id["plan_sha256"] == by_mark["plan_sha256"]
+
+
+def test_a_door_that_is_not_a_candidate_is_allowed_with_a_warning(read, checks):
+    plan = dp.build_plan(read, checks, choices(entrance_doors=["4", "D1"], parts=["route", "symbols"]))
+    assert "route:entry:1:1" in entrance_items(plan) and "symbol:door:1" in entrance_items(plan)
+    assert len(plan["warnings"]) == 1 and "Door 1 (D1)" in plan["warnings"][0]
+    assert "Warning:" in dp.format_counts(plan)
+
+
+def test_an_empty_list_means_no_entrance(read, checks):
+    plan = dp.build_plan(read, checks, choices(entrance_doors=[]))
+    assert plan["entrance_confirmed"] is True and plan["entrance_doors"] == []
+    assert entrance_items(plan) == []
+    assert "route:1-2:1" in [i["key"] for i in plan["items"]]          # the other routes stay
+    assert "NOT CONFIRMED" not in dp.format_counts(plan)
+
+
+def test_a_bad_entrance_list_stops(read, checks):
+    with pytest.raises(dp.DrawError, match="no door with id or mark 99"):
+        dp.build_plan(read, checks, choices(entrance_doors=["99"]))
+    with pytest.raises(dp.DrawError, match="does not touch a start room"):
+        dp.build_plan(read, checks, choices(entrance_doors=["3"]))
+    with pytest.raises(dp.DrawError, match="list of door ids or marks"):
+        dp.build_plan(read, checks, choices(entrance_doors="4"))
+    twin = copy.deepcopy(read)
+    twin["doors"][0]["mark"] = "D4"
+    with pytest.raises(dp.DrawError, match="matches 2 doors"):
+        dp.build_plan(twin, chk.run_checks(twin, chk.load_config(), "Level 1", ["101"]),
+                      choices(entrance_doors=["D4"]))
+
+
+def test_a_door_that_fails_the_width_check_is_refused(read):
+    narrow = copy.deepcopy(read)
+    narrow["doors"][3]["width_in"] = 20.0
+    result = chk.run_checks(narrow, chk.load_config(), "Level 1", ["101"])
+    with pytest.raises(dp.DrawError, match=r"door 4 \(D4\) does not pass the width check"):
+        dp.build_plan(narrow, result, choices(entrance_doors=["D4"]))
+    plan = dp.build_plan(narrow, result, choices(entrance_doors=None))     # no candidate any more
+    assert plan["entrance_candidates"] == [] and "no entrance candidate" in dp.format_counts(plan)
 
 
 def test_command_line_writes_plan_and_svg(read, checks, tmp_path, capsys):

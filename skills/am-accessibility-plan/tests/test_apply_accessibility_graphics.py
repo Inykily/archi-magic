@@ -245,7 +245,23 @@ def plan():
         "plan_view_id": 500, "level": "Level 1", "parts": ["route", "clearance", "symbols", "legend"],
         "route_line_style": "Route", "clearance_line_style": "Clear", "clearance_fail_line_style": "Clear Fail",
         "symbol_family": "Access Symbol", "symbol_type": "Standard", "symbol_room_regex": "office",
-        "legend_view_id": 600, "legend_text_type": "Note"})
+        "legend_view_id": 600, "legend_text_type": "Note", "entrance_doors": ["4"]})
+
+
+def test_unconfirmed_entrance_doors_stop_before_any_change(rig, plan):
+    for value in (False, None):
+        loose = json.loads(json.dumps(plan))
+        loose["entrance_confirmed"] = value
+        before = dict(rig.doc.elements)
+        with pytest.raises(ValueError, match="entrance doors are not confirmed"):
+            rig(APPLY, {"plan": loose})
+        assert rig.doc.elements == before and Transaction.log == []
+    # a plan without entrance items needs no confirmation
+    none = json.loads(json.dumps(plan))
+    none["items"] = [i for i in none["items"] if not (i["key"].startswith("route:entry:")
+                                                      or i["key"].startswith("symbol:door:"))]
+    none["entrance_confirmed"] = False
+    assert rig(APPLY, {"plan": none})["status"] == "ok"
 
 
 def test_happy_path_draws_every_key_and_writes_the_receipt(rig, plan, tmp_path):

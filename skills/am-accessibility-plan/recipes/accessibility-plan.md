@@ -41,7 +41,8 @@ Use this for the rows route, clearances, symbols and legend. All script paths ar
 Ask the user these questions first. Do not guess the answers. The scripts never create any of these things:
 
 - the plan view of the pilot level (id and name), and the level it belongs to;
-- the line style for route lines and the line style for clearance boxes (and a second one for boxes that do not fit, if the user wants a second stroke);
+- the line style for route lines and the line style for clearance boxes;
+- whether to draw the boxes that do not fit (FAIL). The default is no: only boxes that fit (PASS) are drawn, and the report lists the others. For a review set, set `draw_fail_boxes` to `true` and ask for a second line style in `clearance_fail_line_style`. It must differ from the first one;
 - the symbol family and type, and the text note type for the legend;
 - which parts to draw: route, clearance, symbols, legend;
 - the legend view (a legend or a drafting view that exists), and its sizes in paper inches if the user wants other sizes than the defaults.
@@ -54,7 +55,12 @@ The 8 steps of `am-safe-change` apply as follows:
 2. Clarify. Ask the questions above.
 3. Read. Run `read_accessibility.py`, then `accessibility_checks.py ... --start <room> --json > <work>/checks.json`, as in `SKILL.md`. The routes need `--start`. Tell the user to save or sync first.
 4. Compute. Run `python scripts/draw_plan.py plan --read <work>/read.json --checks <work>/checks.json --choices <work>/choices.json --out <work>/plan.json`. It prints a table with the count of each kind, and the items it skipped with the reason. It skips a route that uses a lift, a ramp or another level. It skips a box that the check could not compute. Then do the ownership check of `am-safe-change` for the plan view and the legend view.
-5. Preview. Run `python scripts/draw_plan.py svg --plan <work>/plan.json --read <work>/read.json --out <work>/plan.svg`. Open the picture in the Browser pane. The user looks at the picture before Revit changes. Boxes that fit have a solid stroke. Boxes that do not fit have a dashed red stroke. Show the counts table in chat as well.
+5. Preview. Run `python scripts/draw_plan.py svg --plan <work>/plan.json --read <work>/read.json --out <work>/plan.svg`. Open the picture in the Browser pane. The user looks at the picture before Revit changes. Boxes that fit have a solid stroke. If `draw_fail_boxes` is `true`, boxes that do not fit have a dashed red stroke. Show the counts table in chat as well.
+   Confirm the entrance doors before you go on. The script finds the doors that join a start room to the outside and that pass the width check. It lists them as `entrance_candidates` and prints them. Without a confirmed list, the plan is marked `"entrance_confirmed": false`, and the apply script stops with no change. Do these steps:
+   1. Show the user the candidates (door id, mark, inside room, width status) and the picture.
+   2. Ask the user to confirm the list or to change it. A door that is not a candidate is allowed, but the plan then shows a warning. A door that fails the width check is refused.
+   3. Write the doors that the user confirmed to `entrance_doors` in `<work>/choices.json` (door ids or marks). Write `[]` if the user wants no entrance.
+   4. Run the plan command of step 4 again, and the picture command of this step. Show the new counts table.
 6. Confirm. Ask Apply, Change scope or Cancel, as the skill says.
 7. Execute. Call `run_modify` with `dry_run: true`, the text of `scripts/apply_accessibility_graphics.py` and `inputs = {"plan_path": "<work>/plan.json"}`. Save the full record with `get_run`, not the `run_modify` response (issue #387). Check the content of the dry run: each new element in the view, no Error in `failures`. Then do the real run with the same inputs and `"receipt_path": "<work>/receipt.json"`. The user clicks Keep or Discard in Revit. After a Discard, delete the receipt file.
 8. Verify. Run `read_drawn_graphics.py` with `run_query` and `inputs = {"receipt_path": "<work>/receipt.json"}`. Save the full record with `get_run`. Then run
@@ -65,6 +71,7 @@ Then do the checklist in [plan-graphics](../../am-safe-change/recipes/plan-graph
 
 Facts to tell the user:
 
+- A box that does not fit (FAIL) is not drawn unless `draw_fail_boxes` is `true`. The plan lists each one in `skipped`.
 - A route line is a chain of detail lines, not one polyline. A hop between two rooms is drawn once, also when several target rooms use it.
 - Each new element carries the text `am-access:<key>` in its Comments parameter. A second run with the same plan stops, because the keys exist in the view.
 - The route goes from a room point (the centroid, or the nearest point inside the room) through the door location. It does not avoid furniture and it does not follow a corridor center line. Check item 1 of plan-graphics.
