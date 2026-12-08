@@ -4,18 +4,23 @@
 #   kind <TAB> name <TAB> regular expression (case-insensitive) <TAB> canary
 # kind "deny": a match is a hit. Its canary must give a hit with this name (self-test).
 # kind "allow": known safe text. Deny patterns skip it. Its canary must scan clean.
+# kind "multiline": a deny rule that runs over the whole draft, not one line (a key with its
+#   value on the next line, a path split across lines). Its canary writes \n for a line break.
 # Use only regex syntax that Python "re" and .NET "Regex" read the same way.
 # An allow rule must match one exact token and nothing around it: the scan blanks only the
 # match, so text next to it is still scanned. Never write an allow rule that starts or ends
 # with a wildcard (PR 344: such rules hid an email and a user path).
 # The credential canaries are fake and shorter than a real key, so no real-looking secret sits here.
-# The pin line below names every deny rule: kind, "deny", the count, the comma-separated names.
-# Both scanners refuse a file whose deny rules differ from the pin, so a file that lost a rule
-# (a cut or a bad merge) is an error, not a quieter scan. To add a rule: add its deny line and
-# add its name to the pin (and raise the count).
-pin	deny	20	user-profile-path,home-path,at-sign,long-number,guid,link,cred-github-token,cred-api-key-shape,cred-slack-token,cred-aws-key-id,cred-google-api-key,cred-jwt,cred-private-key-block,cred-key-value,cred-bearer,cred-url-userinfo,cred-basic-auth,cred-flag-glued-password,cred-cookie,cred-curl-user
-deny	user-profile-path	[a-z]:[\\/]+users[\\/]	see D:\Users\jdoe\notes.txt
-deny	home-path	/(users|home)/	see /Users/jdoe/notes.txt
+# The pin lines below name every rule of their kind as name=hash, where hash is the first 16 hex
+# characters of the SHA-256 of the regex text. Both scanners refuse a file whose rules differ
+# from the pin in name or in regex text, so a file that lost a rule (a cut or a bad merge), gained
+# an allow rule, or weakened a deny regex is an error, not a quieter scan. To add a rule: add its
+# line and add its name=hash to the pin of its kind (and raise the count).
+pin	deny	21	user-profile-path=fc158677239e8384,home-path=1feb18670cdd3158,at-sign=c3641f8544d7c02f,long-number=4d9b3b4f51ad3def,guid=e959819e5f042135,link=a81a2a334bff7638,cred-github-token=601f8b78c84b8bf4,cred-api-key-shape=dace79adc41c0f42,cred-slack-token=64757c8f2d3179c2,cred-aws-key-id=8e696556c8303398,cred-google-api-key=e54586cbf5aa21a2,cred-jwt=6e43bdf48d56b496,cred-private-key-block=83d6297d63624249,cred-key-value=6b936f0d5bd5ede1,cred-bearer=a005b69e375a0cf8,cred-url-userinfo=aec3fc08f3356197,cred-basic-auth=f38e5228b4e84572,cred-flag-glued-password=4d08c7a2e561330e,cred-cookie=0eab45f5902b4f23,cred-curl-user=d0cae48eb11726dd,phone=7b43e72f6a93f6e1
+pin	allow	1	plugin-id=f069e1802e5432e5
+pin	multiline	1	cred-key-next-line=b3cfc9753669af53
+deny	user-profile-path	(?:[a-z]:[\\/]+|\\\\[^\s\\/]+[\\/]+)users[\\/]|(?:^|[^\w\\/])\\users[\\/]	see D:\Users\jdoe\notes.txt, \\srv\Users\jdoe\x and \Users\jdoe\y
+deny	home-path	/(users|home)/|\busers/[^\s/]+/	see /Users/jdoe/notes.txt and Users/jdoe/Documents/x
 deny	at-sign	@	write to jdoe@example.com
 deny	long-number	\d{7,}	id 1234567
 deny	guid	[0-9a-f]{8}-[0-9a-f]{4}-	run 0123abcd-4567-89ab
@@ -27,11 +32,13 @@ deny	cred-aws-key-id	(^|[^a-z0-9])akia[0-9a-z]{12,}	id AKIAXXXXXXXXXXXX
 deny	cred-google-api-key	(^|[^a-z0-9])aiza[a-z0-9_-]{20,}	key AIzaxxxxxxxxxxxxxxxxxxxx
 deny	cred-jwt	eyj[a-z0-9_-]{5,}\.[a-z0-9_-]{5,}\.[a-z0-9_-]+	jwt eyJhbGci.eyJzdWIi.c2ln
 deny	cred-private-key-block	(?<!-)-{3,}begin [a-z ]*private key	---BEGIN PRIVATE KEY---
-deny	cred-key-value	(password|passwd|pwd|secret|token|api[_ -]?key|access[_ -]?key|authorization)["']?\s*[:=]\s*["']?[^\s"'<\[]	set password=abc
+deny	cred-key-value	(?:(?<![\w.-])(?=[\w.-]*?(?:password|passwd|pwd|passphrase|secret|token|api[_ -]?key|access[_ -]?key|authorization))[\w.-]+|(?:api|access)[_ ]key)["']?\s*[:=]\s*["']?(?!\[REDACTED\])[^\s"'<]+	set password=abc and SECRET_KEY=abcdef123
 deny	cred-bearer	bearer\s+[a-z0-9._~+/=-]{8,}	header Bearer abcdefgh12345678
 deny	cred-url-userinfo	://[^\s/@:]+:[^\s/@]+@	clone https://jdoe:pw@host.example/r
 deny	cred-basic-auth	\bbasic\s+(?=[a-z0-9+/]*[0-9+/=])[a-z0-9+/]{8,}={0,2}	X-Auth: Basic abcdefg123456
 deny	cred-flag-glued-password	\bmysql\w*[^\r\n]{0,200}?\s(?-i:-p)\S	mysql -u root -pabc123 db
 deny	cred-cookie	\bcookie\s*:\s*[^\s=;]+=\S	Cookie: sid=abc123
 deny	cred-curl-user	\bcurl\b[^\r\n]{0,200}?\s(?:-u\s*|--user[\s=]+)[^\s:]+:\S	curl -u jdoe:abc123 host
+deny	phone	(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}	call 212-555-0147
 allow	plugin-id	(?<![\w.+-])archi-magic@archi-magic(?![\w-]|\.\w)	run claude plugin update archi-magic@archi-magic now
+multiline	cred-key-next-line	(?<![\w.-])(?=[\w.-]*?(?:password|passwd|pwd|passphrase|secret|token|api[_ -]?key|access[_ -]?key|authorization))[\w.-]+["']?[ \t]*[:=][ \t]*\r?\n[ \t]+["']?[^\s"'<]	password:\n  abc
