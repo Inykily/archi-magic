@@ -1,11 +1,11 @@
 ---
 name: am-research
-description: Research a topic online for an architect and keep the result as a dated source table. Use it for product and material research, precedent study, background reading on a code topic, and a study plan with a resource library for an exam. It asks the scope first, splits the work over parallel subagents, keeps official and community sources in separate sections, and writes a daily note of what was added and removed. It never opens Revit or Rhino. Use when the user asks "research this product", "find precedents for", "background reading on a code topic", "build a study plan", "collect study resources", "make a source table", "update the resource library". NOT for reading the Revit model (use am-model-health), NOT for Revit API questions (use am-revit-api-docs), and NOT for reading review markups (use am-markup-intake).
+description: Research a topic online for an architect and keep the result as a dated source table. Use it for product and material research, precedent study, background reading on a code topic, and a resource library for an exam. It asks the scope first, splits the work over parallel subagents, keeps official and community sources in separate sections, and writes a daily note of what was added and removed. It never opens Revit or Rhino. Use when the user asks "research this product", "find precedents for", "background reading on a code topic", "collect study resources", "make a source table", "update the resource library". NOT for a study schedule (use am-study-plan), NOT for reading the Revit model (use am-model-health), NOT for Revit API questions (use am-revit-api-docs), and NOT for reading review markups (use am-markup-intake).
 ---
 
 # am-research
 
-Online research and study work for architects. It makes one source table, one Markdown library and one daily note. It never touches Revit or Rhino.
+Online research for architects. It makes one source table, one Markdown library and one daily note. It never touches Revit or Rhino.
 
 The script `scripts/source_table.py` checks, cleans and compares the table. It uses Python 3 and no extra packages. `<skill folder>` is the folder of this SKILL.md. The commands below start with `python`. If `python` prints "Python was not found" (the Microsoft Store alias), write `py -3` instead.
 
@@ -17,16 +17,16 @@ The script `scripts/source_table.py` checks, cleans and compares the table. It u
    - Deadline: the date the user needs the result.
    - Depth: a quick scan (about 10 sources), a normal pass (about 30), or a full library.
    Do not ask for facts you can find yourself. Do not start the search before the user answers.
-2. **Make a study plan (optional).** Do this only for an exam or a long study. Ask for the hours each week and the exam date. Count the weeks from today to that date. Multiply the weeks by the hours. Split that time over the topics, and keep one week at the end for review. Show a weekly template: topic, reading, practice questions, review. Mark any week that has no time left. Ask the user to approve the plan before you change it.
-3. **Split the research by topic.** Make a list of 3 to 8 topics. Start one subagent for each topic, all in one message, so they run in parallel. Give each subagent:
+2. **Split the research by topic.** Make a list of 3 to 8 topics. Start one subagent for each topic, all in one message, so they run in parallel. Start each topic subagent with the Sonnet model (Agent tool `model: "sonnet"`). Search and summary do not need the main model. Give each subagent:
    - the topic and the purpose;
    - the seven columns of the source table (see below);
    - the rules in "Source rules" below;
    - this instruction: return only table rows as CSV, with no prose.
-4. **Merge the rows.** Collect all the rows in one CSV file, `sources.csv`, in the folder the user names. Run `python "<skill folder>/scripts/source_table.py" validate sources.csv`. Fix each problem the script prints. Exit code 1 means the table has problems. Exit code 2 means the file or its columns are bad. Then run `dedupe sources.csv -o sources.csv` to remove repeated links.
-5. **Render the library.** Run `python "<skill folder>/scripts/source_table.py" render sources.csv -o library.md --title "<topic>"`. The file has an Official section and a Community section. Show the user the counts for each section and the items that need a decision.
-6. **Write the daily note.** Keep the last table as `sources.prev.csv` before each update. After the update, run `python "<skill folder>/scripts/source_table.py" diff sources.prev.csv sources.csv`. Save the output as the note of the day. It lists what was added, what was removed and what was re-checked. Each item appears once.
-7. **Report.** Give the user the paths of the files, the counts, and the sources that the user must open by hand (paid, sign-in, or unknown access).
+   The main session checks the rows and merges the tables. Do not pass the subagent rows on to the user unchecked.
+3. **Merge the rows.** Collect all the rows in one CSV file, `sources.csv`, in the folder the user names. Run `python "<skill folder>/scripts/source_table.py" validate sources.csv`. Fix each problem the script prints. Exit code 1 means the table has problems. Exit code 2 means the file or its columns are bad. Then run `dedupe sources.csv -o sources.csv` to remove repeated links.
+4. **Render the library.** Run `python "<skill folder>/scripts/source_table.py" render sources.csv -o library.md --title "<topic>"`. The file has an Official section and a Community section. Show the user the counts for each section and the items that need a decision.
+5. **Write the daily note.** Keep the last table as `sources.prev.csv` before each update. After the update, run `python "<skill folder>/scripts/source_table.py" diff sources.prev.csv sources.csv`. Save the output as the note of the day. It lists what was added, what was removed and what was re-checked. Each item appears once.
+6. **Report.** Give the user the paths of the files, the counts, and the sources that the user must open by hand (paid, sign-in, or unknown access).
 
 ## The source table
 
