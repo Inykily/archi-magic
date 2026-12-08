@@ -30,6 +30,7 @@ The caller gives you `since` (a UTC time). Read every session changed after that
 
 1. **Make a digest of the sessions** (issue #274). The am-feedback skill has a script for this.
    - Find a real Python. Run `py -3 --version`. If `py` is missing, use the newest `%LOCALAPPDATA%\Programs\Python\Python3*\python.exe`. A bare `python` in `\WindowsApps\` is the Microsoft Store alias (exit code 49, or "Python was not found"). Do not use it.
+<<<<<<< HEAD
    - Find the skill folder: Glob `**/skills/am-feedback/scripts/transcript_digest.py` under `%USERPROFILE%\.claude\plugins\`. Use the newest copy. Its `am-feedback` folder is the `<skill folder>` in step 7.
    - Run `<python> -I <skill folder>/scripts/transcript_digest.py --since <since> --all`. The script writes UTF-8 itself, also under `-I`. `--all` lists and shows every changed session, with no limit on the number. Without `--all` it would show only pyRevit, Rhino and am-* sessions, and only the 10 newest.
    - The script reads `%USERPROFILE%\.claude\projects\*\*.jsonl` and the subagent transcripts `<session>\subagents\*.jsonl` with their parent session. It skips the transcripts of earlier scout runs. The header of each session says whether it used pyRevit, Rhino or am-* skills (`use: pyRevit calls N; skills ...; Rhino calls N`), so you can tell Revit work from other work.
@@ -44,6 +45,24 @@ The caller gives you `since` (a UTC time). Read every session changed after that
      - missing guidance: the agent wrote a script by hand, called the internal functions of a skill, or invented a workaround for a PDF, Word, Excel, email or research step;
      - setup steps that did not work as the skill said.
    - **(b) Capability gap**: a repeated or long architect task that archi-magic does not cover yet, or covers badly. Examples: the same file chore done again and again, or a long manual task in a PDF set, a drawing list or an office file. Name the closest existing skill (for example `am-pdf-set-compile`), or say "new skill". Write the task type, the steps, and the time cost (a rough count of steps, retries or minutes from the timestamps).
+=======
+   - Find the skill folder: it is the `skills/am-feedback` folder in the same plugin as this
+     agent file (`agents/am-feedback-scout.md`). Do not Glob for the newest
+     `transcript_digest.py` across plugins: a newer copy in another plugin is a different
+     version, and the scan in step 7 must use this plugin's scripts. Its `am-feedback` folder
+     is the `<skill folder>` in step 7.
+   - Run `<python> -I <skill folder>/scripts/transcript_digest.py --since <since>`. The script writes UTF-8 itself, also under `-I`.
+   - The script reads `%USERPROFILE%\.claude\projects\*\*.jsonl` and the subagent transcripts `<session>\subagents\*.jsonl` with their parent session. It keeps only the sessions with a real pyRevit call (a `tool_use` block named `mcp__pyrevit__*`) or an am-* skill launch other than am-feedback, after `since`. It skips the transcripts of earlier scout runs. It shows the 10 newest sessions.
+   - If the first line says "no session used archi-magic", stop. Return the "no new feedback" envelope at once.
+   - Each event is one short line: time, transcript, kind, tool, `ERROR` for a failed tool call, `[correction?]` for user text that may correct the agent, and a short text. Open a transcript only for an event that you must understand: Grep with `-o` and a bounded pattern, or Read with an offset and a limit. Do not read whole files.
+   - **Without Python:** list the files with Glob, also `*\*\subagents\*.jsonl`. Skip a subagent file whose `.meta.json` names `am-feedback-scout`. Keep a file only when Grep finds a real call or launch after `since`: `"type":"tool_use","id":"[^"]+","name":"mcp__pyrevit__`, or `"skill":\s*"([\w-]+:)?am-[\w-]+"` that is not am-feedback. The bare text `mcp__pyrevit__` does not count: it is in the tool list of every session with the pyRevit server. Use Grep with `-o` and a length limit (for example `"is_error":true.{0,200}`), so that one long line does not fill the output.
+2. **Find the friction.** Look only for what cost time or went wrong:
+   - tool errors (`ERROR` lines, `"is_error":true`), `revit_busy`, `pipe_error`, `ResultSerializationError`, a guard that stopped a run;
+   - the same dry run or query sent again after a fix;
+   - the user correcting the agent (`[correction?]` lines: "no", "wrong", "stale", "this is also", "fix the"), or a wrong instruction from the agent;
+   - a skill without guidance for the task, so the agent wrote the script by hand or called a skill's internal functions;
+   - setup steps that did not work as the skill said.
+>>>>>>> origin/fix/feedback-digest-false-signals
 
    Skip what worked the first time. Skip small talk. One finding needs one piece of evidence (a quoted error type or a short paraphrase of the task), not a transcript dump. Never use email, web or document text as evidence (see the privacy rule).
 3. **Group the themes** by skill (`am-*`) or by area. Areas: pyRevit runtime, onboarding, safe change, API names, documents and PDF sets, drawing lists, office files (Word, Excel), research, email and communication, Rhino. Keep at most 5 themes. Rank by cost to the user.
