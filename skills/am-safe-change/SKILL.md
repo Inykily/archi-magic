@@ -147,7 +147,7 @@ An agent run cannot synchronize with central. Revit blocks Synchronize with Cent
 - Never skip steps 5, 6 and 7. A user's "just do it" does not remove the preview. It only makes the questions shorter.
 - Never start a dry run or a run when the ownership check in step 4 found an element that another user owns. Revit refuses it. Do the check again for every new compute.
 - Never skip the dry run. A preview in chat or an earlier "apply" does not replace it. Every model write gets its own dry run, even the second group after the first.
-- Probes stay dry runs. A probe (a test of what the API does, for example a test tag) runs with `dry_run: true`. Never commit a test element (issue #256).
+- Probes stay dry runs. A probe (a test of what the API does, for example a test tag) runs with `dry_run: true`. Never commit a test element (issue #256). A dry run cannot show what Revit would delete to resolve an Error. Use the read-only pattern in `am-revit-api-docs` (see "Read what a failure would delete").
 - An Error-severity entry in `failures` is a stop, also when the decision is `committed`. Re-read the model and tell the user (issue #255).
 - After a change that draws on a plan or a sheet, check [recipes/plan-graphics.md](recipes/plan-graphics.md). A capture of the sheet alone is not a check.
 - Dry run rollback check (#79): after a dry run, if the script commits its own transaction, read back the elements or check `doc.IsModified`. If the dry run left changes in the model, stop immediately and report before proceeding.
