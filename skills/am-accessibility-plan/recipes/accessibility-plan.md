@@ -7,7 +7,7 @@ The thresholds, the code basis and the symbol sizes come from the user. Do not d
 ## A. Read-only steps (this skill)
 
 1. Ask the pilot level, the code basis and the entrance room (`SKILL.md`, "Before you start").
-2. Run `read_accessibility.py` for the level. Save `read.json`. Read the levels that a ramp or a lift joins in the same run (`level_names` with several levels).
+2. Run `read_accessibility.py` for the level. Save `read.json`. Read the levels that a ramp or a lift joins in the same run (`level_names` with several levels). The read includes the ramps of loaded links. Tell the user about links that it skipped (`links_skipped`).
 3. Confirm the thresholds with the user. Save the confirmed copy.
 4. Run `accessibility_checks.py` with `--start`. Add `--level` for each level and `--link` for each lift or ramp that the model cannot show. Show the tables.
 5. List the items the user must settle before drawing:

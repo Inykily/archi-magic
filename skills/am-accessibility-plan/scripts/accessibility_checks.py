@@ -635,7 +635,8 @@ def ramp_rows(data, rooms, cfg, level=None):
     """One row per ramp read, with the two rooms that hold its ends in plan.
 
     A ramp joins the room at its low end and the room at its high end. The end rooms come
-    from the room boundaries. status is the slope check: PASS, FAIL or UNKNOWN (no slope).
+    from the room boundaries. A ramp of a linked model (source "link") has host levels and host
+    coordinates, so it joins host rooms the same way. source is "host" or "link". status is the slope check: PASS, FAIL or UNKNOWN (no slope).
     joined is True when two different rooms were found.
     """
     names = level_set(level)
@@ -646,6 +647,7 @@ def ramp_rows(data, rooms, cfg, level=None):
             continue
         slope = ramp.get("slope")
         row = {"id": ramp.get("id"), "name": ramp.get("name"),
+               "source": ramp.get("source") or "host", "link": ramp.get("link"),
                "low_level": ramp.get("low_level") or ramp.get("level"),
                "high_level": ramp.get("high_level") or ramp.get("low_level") or ramp.get("level"),
                "slope": slope, "max_slope_inv_setting": ramp.get("max_slope_inv"),
@@ -668,6 +670,13 @@ def ramp_rows(data, rooms, cfg, level=None):
                 row["low_room_id"], row["high_room_id"] = low.get("id"), high.get("id")
         rows.append(row)
     return rows
+
+
+def _ramp_source_text(row):
+    """host, or link <tag> for a ramp of a linked model."""
+    if row.get("source") == "link":
+        return "link %s" % row["link"] if row.get("link") else "link"
+    return "host"
 
 
 def build_links(rooms, ramps, cfg, user_links=None):
@@ -705,10 +714,10 @@ def build_links(rooms, ramps, cfg, user_links=None):
     for row in ramps:
         if row["joined"]:
             links.append({"kind": "ramp", "a": str(row["low_room_id"]), "b": str(row["high_room_id"]),
-                          "status": row["status"], "slope": row["slope"], "source": "model",
-                          "label": "ramp %s (%s to %s, slope %s)" % (
+                          "status": row["status"], "slope": row["slope"], "source": "model (%s)" % _ramp_source_text(row),
+                          "label": "ramp %s (%s to %s, slope %s, %s)" % (
                               row.get("name") or row.get("id"), row["low_level"], row["high_level"],
-                              slope_text(row["slope"]))})
+                              slope_text(row["slope"]), _ramp_source_text(row))})
     return links, suggestions
 
 
@@ -835,7 +844,8 @@ def run_checks(data, cfg, level=None, start_tokens=None, targets=None, user_link
               "rooms_without_accessible_door": rooms_without_accessible_door(rooms, doors, cfg, targets),
               "corridors": corridor_widths(rooms, cfg),
               "door_clearances": door_clearances(doors, rooms, cfg),
-              "ramps": ramp_rows(data, rooms, cfg, level)}
+              "ramps": ramp_rows(data, rooms, cfg, level),
+              "links_skipped": data.get("links_skipped")}
     links, suggestions = build_links(rooms, result["ramps"], cfg, user_links)
     result["lift_suggestions"] = suggestions
     result["links"] = [{"kind": l["kind"], "label": l["label"], "status": l["status"],
@@ -960,11 +970,18 @@ def format_report(result, cfg):
     out.append("")
     ramps = result["ramps"]
     if ramps:
-        out.extend(_table(["Ramp", "Levels", "Slope", "Status", "Rooms joined", "Note"],
-                          [[r["name"] or r["id"], "%s > %s" % (r["low_level"], r["high_level"]),
+        out.extend(_table(["Ramp", "Source", "Levels", "Slope", "Status", "Rooms joined", "Note"],
+                          [[r["name"] or r["id"], _ramp_source_text(r),
+                            "%s > %s" % (r["low_level"], r["high_level"]),
                             slope_text(r["slope"]), r["status"],
                             "%s > %s" % (r["low_room"], r["high_room"]) if r["joined"] else "-", r["reason"]]
                            for r in ramps]))
+        out.append("")
+    skipped = result.get("links_skipped")
+    if skipped and skipped.get("count"):
+        out.append("Linked models that are not loaded were skipped (%d): instance ids %s. Their ramps are not in the table. "
+                   "Load them and read again, or add the ramp with --link." % (
+                       skipped["count"], ", ".join(str(i) for i in skipped.get("ids") or [])))
         out.append("")
     sug = result["lift_suggestions"]
     if sug:

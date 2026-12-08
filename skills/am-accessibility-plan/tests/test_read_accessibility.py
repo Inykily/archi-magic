@@ -125,6 +125,31 @@ class Ramp(object):
         return None
 
 
+class LinkInstance(object):
+    """A link instance. doc=None means the link is not loaded."""
+    def __init__(self, i, link_doc, dx=100.0, dz=12.0):
+        self.Id, self._doc = Eid(i), link_doc
+        self._transform = NS(Origin=pt(dx, 0.0, dz), OfPoint=lambda p: pt(p.X + dx, p.Y, p.Z + dz),
+                             OfVector=lambda v: v)
+        self._cat = None
+
+    def GetLinkDocument(self):
+        return self._doc
+
+    def GetTotalTransform(self):
+        return self._transform
+
+
+def make_link_doc(ramps):
+    """A link document with one level (elevation 0 in its own coordinates) and the given ramps."""
+    link_level = Level(1, "Link Level", 0.0)
+    ramp_type = NS(get_Parameter=lambda key: Param(12.0))
+    for r in ramps:
+        r._cat = "ramps"
+    return NS(IsFamilyDocument=False, Title="Linked Example", elements=[link_level] + ramps,
+              GetElement=lambda i: link_level if i.Value == 1 else ramp_type)
+
+
 class Collector(object):
     def __init__(self, elements):
         self._elements, self._kind = elements, None
@@ -155,7 +180,7 @@ def make_db():
         BuiltInCategory=NS(OST_Rooms="rooms", OST_Doors="doors", OST_Ramps="ramps"),
         StorageType=NS(String="String"),
         Element=NS(Name=NS(GetValue=lambda e: e.Name)),
-        Level=Level, RevitLinkInstance=type("RevitLinkInstance", (), {}))
+        Level=Level, RevitLinkInstance=LinkInstance)
     ns.FilteredElementCollector = Collector([])
     return ns
 
@@ -252,6 +277,88 @@ def test_ramp_on_another_level_is_read_with_that_level(run):
     out = json.loads(run({"level_ids": [2]})["payload"])
     assert [r["id"] for r in out["ramps"]] == [41]
     assert out["ramps"][0]["low_level"] == "Level 2"
+
+
+@pytest.fixture()
+def run_doc(monkeypatch):
+    db = make_db()
+
+    def go(doc, inputs):
+        monkeypatch.setitem(sys.modules, "pyrevit", NS(api=NS(DB=db)))
+        monkeypatch.setitem(sys.modules, "pyrevit.api", NS(DB=db))
+        return runpy.run_path(str(SCRIPT), init_globals={"doc": doc, "inputs": inputs})["result"]
+    return go
+
+
+def doc_with_links(*instances):
+    doc = make_doc()
+    doc.elements = doc.elements + list(instances)
+    return doc
+
+
+def test_reads_ramps_of_a_loaded_link_in_host_coordinates(run_doc):
+    link = LinkInstance(300, make_link_doc([Ramp(50, 1, 0.0)]))
+    out = json.loads(run_doc(doc_with_links(link), {"level_names": ["Level 2"]})["payload"])
+    ramps = dict((str(r["id"]), r) for r in out["ramps"])
+    assert sorted(ramps) == ["41", "L1:50"]
+    row = ramps["L1:50"]
+    assert row["source"] == "link" and row["link"] == "L1" and row["link_id"] == 300
+    assert ramps["41"]["source"] == "host" and "link_id" not in ramps["41"]
+    assert row["slope"] == pytest.approx(1.0 / 12.0, abs=1e-4)
+    assert row["ends"] == [[108.0, 6.0], [120.0, 6.0]]  # link points plus the instance offset
+    assert row["level"] == "Level 2" and row["low_level"] == "Level 2" and row["high_level"] == "Level 2"
+    assert row["max_slope_inv"] == 12.0
+    assert any("L1 = link Linked Example" in n for n in out["notes"])
+    assert "links_skipped" not in out
+
+
+def test_link_ramp_levels_come_from_the_elevation_in_the_host(run_doc):
+    link = LinkInstance(300, make_link_doc([Ramp(50, 1, 0.0)]), dz=0.0)  # the link sits on Level 1
+    out = json.loads(run_doc(doc_with_links(link), {"level_names": ["Level 1"]})["payload"])
+    row = [r for r in out["ramps"] if r["source"] == "link"][0]
+    assert row["level"] == "Level 1" and row["low_level"] == "Level 1"
+    assert row["ends"] == [[108.0, 6.0], [120.0, 6.0]]
+
+
+def test_link_ramp_with_unreadable_geometry_has_no_slope(run_doc):
+    link = LinkInstance(300, make_link_doc([Ramp(51, 1, 0.0, with_geometry=False)]))
+    out = json.loads(run_doc(doc_with_links(link), {"level_names": ["Level 2"]})["payload"])
+    row = [r for r in out["ramps"] if r["source"] == "link"][0]
+    assert row["id"] == "L1:51" and row["slope"] is None and row["ends"] is None
+    assert row["low_level"] == "Level 2"
+    assert any("L1:51" in n for n in out["notes"])
+
+
+def test_unloaded_links_are_listed_as_skipped(run_doc):
+    loaded = LinkInstance(300, make_link_doc([Ramp(50, 1, 0.0)]))
+    unloaded_a, unloaded_b = LinkInstance(301, None), LinkInstance(302, None)
+    out = json.loads(run_doc(doc_with_links(unloaded_a, loaded, unloaded_b), {"level_names": ["Level 2"]})["payload"])
+    assert out["links_skipped"] == {"count": 2, "ids": [301, 302]}
+    assert [r["id"] for r in out["ramps"]] == [41, "L1:50"]  # the tag counts loaded links only
+    assert any("not loaded" in n for n in out["notes"])
+
+
+def test_link_ramps_can_be_turned_off(run_doc):
+    link = LinkInstance(300, make_link_doc([Ramp(50, 1, 0.0)]))
+    out = json.loads(run_doc(doc_with_links(link, LinkInstance(301, None)),
+                             {"level_names": ["Level 2"], "read_link_ramps": False})["payload"])
+    assert [r["id"] for r in out["ramps"]] == [41]
+    assert "links_skipped" not in out
+
+
+def test_link_ramps_and_link_rooms_share_one_tag(run_doc):
+    link = LinkInstance(300, make_link_doc([Ramp(50, 1, 0.0)]))
+    out = json.loads(run_doc(doc_with_links(link), {"level_names": ["Level 2"], "include_links": True})["payload"])
+    assert [n for n in out["notes"] if n.startswith("L1 = ")] == ["L1 = link Linked Example"]
+    assert "L1:50" in [r["id"] for r in out["ramps"]]
+
+
+def test_summary_counts_link_ramps_and_skipped_links(run_doc, tmp_path):
+    link = LinkInstance(300, make_link_doc([Ramp(50, 1, 0.0)]))
+    target = tmp_path / "read.json"
+    summary = run_doc(doc_with_links(link, LinkInstance(301, None)),
+                      {"level_names": ["Level 2"], "out_path": str(target)})
+    assert summary["ramps"] == 2 and summary["link_ramps"] == 1 and summary["links_skipped"] == 1
 
 
 def test_door_without_width_reads_as_null(run):
