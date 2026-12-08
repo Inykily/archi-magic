@@ -406,7 +406,13 @@ A dry run cannot resolve an Error to see what Revit would delete. The preprocess
 
 ```python
 # Read-only: report what Revit would delete. IronPython 2.7 and CPython 3.
+# CPython (pythonnet) needs a unique __namespace__ on a class that implements a .NET interface.
+from uuid import uuid4
+
+
 class WouldDeletePreprocessor(DB.IFailuresPreprocessor):
+    __namespace__ = "ArchiMagic.WouldDelete." + uuid4().hex
+
     def __init__(self):
         self.found = []
 
