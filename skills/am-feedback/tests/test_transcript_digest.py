@@ -548,3 +548,36 @@ def test_clean_run_has_no_skipped_line(tmp_path):
     make_projects(tmp_path)
     text = td.build_digest(str(tmp_path / "projects"), td.parse_utc(BEFORE), include_all=True)
     assert "SKIPPED" not in text
+
+# ---- TODO-9969: digest redact() gaps -------------------------------------------------------------
+
+def test_digest_redacts_a_comma_joined_value_tail():
+    assert td.redact("password=abcdef123,ter2xyz") == "password=[REDACTED]"
+    assert td.redact("password=abc, token=def") == "password=[REDACTED], token=[REDACTED]"
+
+
+def test_digest_redacts_passphrase_and_password_is():
+    secret = PW
+    assert td.redact("passphrase: " + secret) == "passphrase: [REDACTED]"
+    assert td.redact("password is " + secret) == "password is [REDACTED]"
+    assert td.redact("token is " + secret) == "token is [REDACTED]"
+
+
+def test_digest_redacts_emails_paths_and_phones():
+    cases = [
+        ("mail jdoe@example.com", "mail [REDACTED]"),
+        ("see /Users/jdoe/x", "see [REDACTED]"),
+        ("see C:\\Users\\jdoe\\x", "see [REDACTED]"),
+        ("see Users/jdoe/Documents/x", "see [REDACTED]"),
+        ("call 212-555-0147", "call [REDACTED]"),
+    ]
+    for text, want in cases:
+        assert td.redact(text) == want, text
+    # The plugin id is not an address, and "home/office" is not a path.
+    assert td.redact("run archi-magic@archi-magic") == "run archi-magic@archi-magic"
+    assert td.redact("go home/office today") == "go home/office today"
+
+
+def test_digest_redacts_an_address_and_a_path_in_a_tool_command(tmp_path):
+    got = _tool_texts(tmp_path, ["mail jdoe@example.com from /Users/jdoe/x"])
+    assert got == ["mail [REDACTED] from [REDACTED]"]
