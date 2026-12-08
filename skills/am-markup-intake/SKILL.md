@@ -1,6 +1,6 @@
 ---
 name: am-markup-intake
-description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
+description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Also answers one written review comment (RFI style): "how do I answer this review comment", "I did not understand this RFI comment". Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
 ---
 
 # am-markup-intake
@@ -19,6 +19,10 @@ A "markup" is one reviewer mark: a cloud, a callout, a text box, a strike-out, a
 | `..\am-schedule-view\scripts\render-table.ps1` | User's computer | Shows the tracker as an interactive table page. |
 
 Run these scripts. Do not rewrite them.
+
+## Recipes
+
+- Answer one written review comment (RFI style, text or screenshot): claims, checks, owner, changes by kind, take back. See [recipes/review-comment-response.md](recipes/review-comment-response.md). It uses `scripts/review_comment.py`.
 
 ## Review a local narrated MP4
 
