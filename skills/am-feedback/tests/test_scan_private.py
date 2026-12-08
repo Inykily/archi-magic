@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Tests for scan_private.py and its PowerShell twin scan-private.ps1 (issue #273)."""
 
+import hashlib
 import io
 import os
 import shutil
@@ -166,7 +167,8 @@ def test_broken_pattern_file_or_a_dead_pattern_is_an_error(tmp_path, monkeypatch
     code, out = scan(draft)
     assert code == 2 and "does not compile" in out
     # A pattern that cannot find its own test line fails the self-test.
-    dead = write(tmp_path / "dead.txt", "pin\tdeny\t1\tat-sign\ndeny\tat-sign\t@@@@\tjdoe@example.com\n")
+    dead = write(tmp_path / "dead.txt", pin_line("deny", [("at-sign", "@@@@")]) +
+                 "\ndeny\tat-sign\t@@@@\tjdoe@example.com\n")
     monkeypatch.setattr(sp, "PATTERN_FILE", dead)
     code, out = scan(draft)
     assert code == 2 and "self-test: pattern 'at-sign' missed its test line" in out
@@ -461,13 +463,31 @@ def without_rule(text, name):
     return "".join(kept)
 
 
-def test_the_shipped_pin_names_every_deny_rule():
-    fields = pin_fields(PATTERN_TEXT)
-    assert fields is not None
-    deny = [ln.split("\t")[1] for ln in PATTERN_TEXT.splitlines() if ln.startswith("deny\t")]
-    assert fields[1] == "deny"
-    assert int(fields[2]) == len(deny)
-    assert fields[3].split(",") == deny
+def pin_line(kind, rules):
+    """A pin line for rules [(name, regex)] with the hashes both scanners expect."""
+    return "pin\t%s\t%d\t%s" % (kind, len(rules), ",".join(
+        "%s=%s" % (n, hashlib.sha256(r.encode("utf-8")).hexdigest()[:16]) for n, r in rules))
+
+
+def shipped_rules():
+    """The shipped pattern file as {kind: [(name, regex)]}."""
+    rules = {}
+    for ln in PATTERN_TEXT.splitlines():
+        if not ln.strip() or ln.startswith("#") or ln.startswith("pin\t"):
+            continue
+        kind, name, rx, _canary = ln.split("\t")
+        rules.setdefault(kind, []).append((name, rx))
+    return rules
+
+
+def test_the_shipped_pin_names_every_rule_with_its_hash():
+    rules = shipped_rules()
+    pins = [ln.split("\t") for ln in PATTERN_TEXT.splitlines() if ln.startswith("pin\t")]
+    assert [p[1] for p in pins] == ["deny", "allow", "multiline"]
+    for _pin, kind, count, joined in pins:
+        assert int(count) == len(rules[kind])
+        assert joined.split(",") == [
+            "%s=%s" % (n, hashlib.sha256(r.encode("utf-8")).hexdigest()[:16]) for n, r in rules[kind]]
 
 
 @pytest.mark.parametrize("name", ["at-sign", "cred-bearer", "home-path", "cred-key-value"])
@@ -505,6 +525,15 @@ def test_a_rule_that_is_not_in_the_pin_and_a_missing_pin_are_errors(tmp_path, mo
 def test_a_wrong_pin_count_is_an_error(tmp_path, monkeypatch):
     fields = pin_fields(PATTERN_TEXT)
     bad = PATTERN_TEXT.replace("\t".join(fields), "\t".join(fields[:2] + [str(int(fields[2]) + 1)] + fields[3:]))
+    monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / "p.txt", bad))
+    code, out = scan(write(tmp_path / "d.md", "plain\n"))
+    assert (code, out.strip()) == (2, "SCAN ERROR: pin count does not match its rule list. This is not a clean scan.")
+
+
+def test_a_pin_line_with_a_rule_named_twice_is_an_error(tmp_path, monkeypatch):
+    fields = pin_fields(PATTERN_TEXT)
+    doubled = fields[3].split(",")[0] + "," + fields[3]
+    bad = PATTERN_TEXT.replace("\t".join(fields), "\t".join(fields[:2] + ["22"] + [doubled]))
     monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / "p.txt", bad))
     code, out = scan(write(tmp_path / "d.md", "plain\n"))
     assert (code, out.strip()) == (2, "SCAN ERROR: pin count does not match its rule list. This is not a clean scan.")
@@ -668,3 +697,243 @@ def test_the_private_key_rule_still_flags_every_run_of_dashes(tmp_path, dashes, 
     draft = write(tmp_path / "d.md", "k " + before + "-" * dashes + "BEGIN " + "RSA " + "PRIVATE KEY" + "\n")
     code, out = scan(draft)
     assert (code, hit_names(out, draft)) == (1, {1: ["cred-private-key-block"]})
+
+
+# ---- TODO-9969: old SCAN CLEAN gaps from the PR #346 review -------------------------------------
+
+def test_unc_and_drive_less_windows_paths_are_hits(tmp_path):
+    draft = write(tmp_path / "d.md", "see " + BS + BS + "srv" + BS + "Users" + BS + "jdoe" + BS + "x\n"
+                                     "see " + BS + "Users" + BS + "jdoe" + BS + "y\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["user-profile-path"], 2: ["user-profile-path"]}
+
+
+def test_a_bare_user_path_and_a_path_split_across_two_lines_are_hits(tmp_path):
+    draft = write(tmp_path / "d.md", "see Users/jdoe/Documents/x\nsee /\nUsers/jdoe/x\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["home-path"], 2: ["home-path"], 3: ["home-path"]}
+
+
+def test_a_phone_number_is_a_hit_and_ordinary_digit_shapes_stay_clean(tmp_path):
+    draft = write(tmp_path / "d.md", "call 212-555-0147\ncall +1 (212) 555-0147\non 2026-12-07\nid 1234567\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["phone"], 2: ["phone"], 4: ["long-number"]}
+
+
+def test_secret_key_passphrase_and_bracketed_values_are_hits(tmp_path):
+    draft = write(tmp_path / "d.md", "\n".join([
+        "SECRET_KEY=abcdef123",
+        "passphrase: " + PW,
+        "password=[" + PW + "]",
+        "MY_SECRET=" + PW,
+    ]) + "\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["cred-key-value"], 2: ["cred-key-value"],
+                                     3: ["cred-key-value"], 4: ["cred-key-value"]}
+    assert PW not in out
+
+
+def test_a_key_with_its_value_on_the_next_line_is_a_hit_on_the_key_line(tmp_path):
+    draft = write(tmp_path / "d.md", "password:\n  " + PW + "\n token:\n\t\"" + PW + "\"\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["cred-key-next-line"], 3: ["cred-key-next-line"]}
+    assert PW not in out
+
+
+def test_a_key_followed_by_a_plain_sentence_on_the_next_line_stays_clean(tmp_path):
+    draft = write(tmp_path / "d.md", "Set a password:\nUse a strong one.\n")
+    code, out = scan(draft)
+    assert code == 0, out
+
+
+def test_a_count_shaped_key_is_flagged_like_the_digest(tmp_path):
+    # Fail closed, as the digest does: a numeric PIN under max_password is a real secret.
+    draft = write(tmp_path / "d.md", "run --max_tokens=100\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["cred-key-value"]}
+
+
+def test_placeholders_stay_clean(tmp_path):
+    draft = write(tmp_path / "d.md", "Value shown as password=[REDACTED] and token: <name>.\n")
+    code, out = scan(draft)
+    assert code == 0, out
+
+
+# Fullwidth and lookalike characters are written as code points, as in the SPLITTERS tests.
+def test_a_fullwidth_address_or_path_is_an_error_not_clean(tmp_path):
+    for text in ("mail jdoe" + chr(0xFF20) + "example.com\n",
+                 "see " + chr(0xFF0F) + "Users" + chr(0xFF0F) + "jdoe\n"):
+        draft = write(tmp_path / "d.md", text)
+        code, out = scan(draft)
+        assert code == 2, out
+        assert out.startswith("SCAN ERROR: line 1 of %s holds encoded, fullwidth or lookalike characters" % draft)
+        assert "jdoe" not in out
+
+
+def test_a_percent_encoded_path_is_an_error_not_clean(tmp_path):
+    for text in ("see %2FUsers%2Fjdoe%2Fx\n", "see %252FUsers%252Fjdoe\n", "mail jdoe%40example.com\n"):
+        draft = write(tmp_path / "d.md", text)
+        code, out = scan(draft)
+        assert code == 2, out
+        assert out.startswith("SCAN ERROR: line 1 of %s holds encoded, fullwidth or lookalike characters" % draft)
+        assert "jdoe" not in out
+
+
+def test_a_cyrillic_homoglyph_path_is_an_error_not_clean(tmp_path):
+    # Cyrillic e and s look exactly like Latin e and s. A Cyrillic U looks like Y, not U,
+    # so "/Ysers" is not a user path and stays clean.
+    for text in ("see /Us" + chr(0x0435) + "rs/jdoe/x\n",
+                 "see /U" + chr(0x0455) + "ers/jdoe/x\n"):
+        draft = write(tmp_path / "d.md", text)
+        code, out = scan(draft)
+        assert code == 2, out
+        assert "holds encoded, fullwidth or lookalike characters" in out
+    draft = write(tmp_path / "d.md", "see /" + chr(0x0423) + "sers/jdoe/x\n")
+    code, out = scan(draft)
+    assert code == 0, out
+
+
+def test_ordinary_compatibility_text_stays_clean(tmp_path):
+    # A fullwidth comma, a ligature, a circled digit and halfwidth katakana: the fold changes
+    # them, but nothing they spell is a match, so the draft stays clean.
+    text = ("word " + chr(0xFF0C) + " word " + chr(0xFB01) + "le " + chr(0x2460) + " "
+            + chr(0xFF71) + chr(0xFF72) + "\n")
+    draft = write(tmp_path / "d.md", text)
+    code, out = scan(draft)
+    assert code == 0, out
+
+
+def test_a_folded_match_on_a_line_that_already_hits_is_a_hit_not_an_error(tmp_path):
+    draft = write(tmp_path / "d.md", "mail jdoe@example.com and jdoe" + chr(0xFF20) + "example.com\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["at-sign"]}
+
+
+def test_a_long_s_path_is_a_hit(tmp_path):
+    # Python's case-insensitive match reads the long s as an s. The PowerShell twin does not, so
+    # it refuses the draft instead (SCAN ERROR); both are non-clean, the exit code differs.
+    draft = write(tmp_path / "d.md", "see /u" + chr(0x017F) + "ers/jdoe/x\n")
+    code, out = scan(draft)
+    assert code == 1, out
+    assert hit_names(out, draft) == {1: ["home-path"]}
+
+
+def test_a_weakened_deny_regex_is_an_error(tmp_path, monkeypatch):
+    bad = PATTERN_TEXT.replace("/(users|home)/|\\busers/[^\\s/]+/", "zzz")
+    monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / "p.txt", bad))
+    code, out = scan(write(tmp_path / "d.md", "plain\n"))
+    assert code == 2
+    assert out.strip() == ("SCAN ERROR: pattern file rule(s) do not match their pin: home-path. "
+                           "This is not a clean scan.")
+
+
+def test_an_appended_allow_rule_is_an_error(tmp_path, monkeypatch):
+    wide = PATTERN_TEXT.rstrip("\n") + "\nallow\twide\t.*\tx\n"
+    monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / "p.txt", wide))
+    code, out = scan(write(tmp_path / "d.md", "plain\n"))
+    assert code == 2
+    assert out.strip() == ("SCAN ERROR: pattern file has rule(s) that its pin does not name: wide. "
+                           "This is not a clean scan.")
+
+
+def test_an_allow_rule_with_a_weakened_regex_is_an_error(tmp_path, monkeypatch):
+    bad = PATTERN_TEXT.replace("(?<![\\w.+-])archi-magic@archi-magic(?![\\w-]|\\.\\w)", "archi-magic")
+    monkeypatch.setattr(sp, "PATTERN_FILE", write(tmp_path / "p.txt", bad))
+    code, out = scan(write(tmp_path / "d.md", "plain\n"))
+    assert code == 2
+    assert out.strip() == ("SCAN ERROR: pattern file rule(s) do not match their pin: plugin-id. "
+                           "This is not a clean scan.")
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_the_new_gap_drafts(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    lines = [
+        "see " + BS + BS + "srv" + BS + "Users" + BS + "jdoe" + BS + "x",
+        "see " + BS + "Users" + BS + "jdoe" + BS + "y",
+        "see Users/jdoe/Documents/x",
+        "see /",
+        "Users/jdoe/x",
+        "call 212-555-0147",
+        "SECRET_KEY=abcdef123",
+        "passphrase: " + PW,
+        "password=[" + PW + "]",
+        "password:",
+        "  " + PW,
+        "Set a password:",
+        "Use a strong one.",
+        "run --max_tokens=100",
+    ]
+    hits = write(tmp_path / "hits.md", "\n".join(lines) + "\n")
+    code_py, out_py = scan(hits)
+    code_ps, out_ps = run_ps(hits)
+    assert code_py == code_ps == 1, out_ps
+    assert out_py == out_ps
+    assert PW not in out_py and PW not in out_ps
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_the_fold_refusal(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    cases = {
+        "fullwidth-at": "mail jdoe" + chr(0xFF20) + "example.com\n",
+        "fullwidth-slash": "see " + chr(0xFF0F) + "Users" + chr(0xFF0F) + "jdoe\n",
+        "percent": "see %2FUsers%2Fjdoe%2Fx\n",
+        "percent-double": "see %252FUsers%252Fjdoe\n",
+        "cyrillic-e": "see /Us" + chr(0x0435) + "rs/jdoe/x\n",
+        "cyrillic-s": "see /U" + chr(0x0455) + "ers/jdoe/x\n",
+    }
+    for name, text in sorted(cases.items()):
+        draft = write(tmp_path / (name + ".md"), text)
+        code_py, out_py = scan(draft)
+        code_ps, out_ps = run_ps(draft)
+        assert code_py == code_ps == 2, (name, out_ps)
+        assert out_py == out_ps, name
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_a_term_and_on_the_sharp_s(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHI_MAGIC_PRIVATE_TERMS", str(tmp_path / "none.txt"))
+    draft = write(tmp_path / "d.md", "the straße is closed\nTower B is late\n")
+    # -Term cannot be repeated: PowerShell refuses a named parameter given twice, even for
+    # an array parameter, and -File mode binds no comma syntax either. One term goes on
+    # -Term (the sharp-s case), the other in a terms file, as the skill itself does.
+    terms = write(tmp_path / "t.txt", "tower b\n")
+    code_py, out_py = scan("--term", "strasse", "--terms", terms, draft)
+    code_ps, out_ps = run_ps("-Term", "strasse", "-TermsFile", terms, draft)
+    assert code_py == code_ps == 1, out_ps
+    assert out_py == out_ps
+
+
+@pytest.mark.skipif(PWSH is None, reason="no PowerShell on this computer")
+def test_powershell_twin_agrees_on_a_tampered_pattern_file(tmp_path):
+    shutil.copy(PS1, str(tmp_path / "scan-private.ps1"))
+    draft = write(tmp_path / "d.md", "plain\n")
+    ps1 = str(tmp_path / "scan-private.ps1")
+
+    def run_copy(text):
+        write(tmp_path / "private-patterns.txt", text)
+        cmd = [PWSH, "-NoProfile", "-NonInteractive"] + (["-ExecutionPolicy", "Bypass"] if os.name == "nt" else [])
+        res = subprocess.run(cmd + ["-File", ps1, draft], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return res.returncode, res.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip()
+
+    weakened = PATTERN_TEXT.replace("/(users|home)/|\\busers/[^\\s/]+/", "zzz")
+    wide = PATTERN_TEXT.rstrip("\n") + "\nallow\twide\t.*\tx\n"
+    for text in (weakened, wide):
+        cut_file = write(tmp_path / "p-py.txt", text)
+        old = sp.PATTERN_FILE
+        sp.PATTERN_FILE = cut_file
+        try:
+            code_py, out_py = scan(draft)
+        finally:
+            sp.PATTERN_FILE = old
+        code_ps, out_ps = run_copy(text)
+        assert code_py == code_ps == 2, out_ps
+        assert out_py.strip() == out_ps
