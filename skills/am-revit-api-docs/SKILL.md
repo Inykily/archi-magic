@@ -53,7 +53,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 
 | Error text you see | Cause | Fix |
 |---|---|---|
-| `revit_busy` (31 sessions) | A dialog is open, or another agent session holds Revit | Follow the house rule: name the dialog, then stop. A window whose name ends in `Monitor` during a sync or a reload is a progress window, not a dialog. Tell the user to wait until it closes. Do not ask the user to answer it. With no dialog listed, say "another agent session probably holds Revit". Do not loop. |
+| `revit_busy` (31 sessions) | A dialog is open, or another agent session holds Revit | Follow the house rule: name the dialog, then stop. A window whose name ends in `Monitor` during a sync or a reload is a progress window, not a dialog. Tell the user to wait until it closes. Do not ask the user to answer it. After the user says the dialog is closed, call `get_context` first, then keep the first queries light (see "Slow scans"). With no dialog listed, say "another agent session probably holds Revit". Do not loop. |
 | `invalid_params` with `'script' is required` (2 sessions) | The argument was named `code` | Name it `script`. See the sample query skeleton below. |
 | `invalid_params: 'name' is required.` from `lookup_revit_api` | The argument was named `query` | Name it `name`: `lookup_revit_api(name="Wall.Create")`. |
 | `skill_not_found: No skill named ''` from `get_skill` | The argument was named `skill`. The server text `get_skill("revit-scripting")` does not show the argument name. | Name it `name`: `get_skill(name="revit-scripting")`. |
@@ -73,6 +73,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `AttributeError: 'ElementId' object has no attribute 'IntegerValue'` (5 sessions) | `IntegerValue` is gone in Revit 2026. The runtime hint can say "a collector returned elements of an unexpected class". That hint is wrong here. | `.Value`, wrapped in `int()` (see "Revit 2026 differences") |
 | `AttributeError: ... has no attribute 'Int64'` or `NameError: name 'System' is not defined` | `System` is not imported by default | Add `import System` at the top of the script. `DB.Int64` does not exist. |
 | `TypeError: CreateInstance() takes no arguments (1 given)` | The script made an Int64 from the type of a value (`<id>.Value.GetType()(n)`) to avoid `import System` | `from System import Int64`, then `DB.ElementId(Int64(n))`. |
+| `InvalidOperationException: This operation is not valid for when the revision numbering is per sheet.` from `Revision.RevisionNumber` (issue #138) | The project numbers revisions per sheet, so a revision has no single number | Do not read `RevisionNumber`. Read `SequenceNumber`, `RevisionDate`, `Description`, `Issued` and `Visibility`. Read the number on one sheet with `ViewSheet.GetRevisionNumberOnSheet(revision_id)`. |
 | `GetModelUpdatesStatus() takes exactly 2 arguments` | It needs the document and an element id | There is no one-call "model has unsynced changes" check. Do not promise one. |
 
 ### Names, rooms, locations and categories
@@ -227,6 +228,7 @@ One live query ran about 190 seconds. It called `GetMaterialIds` on about 552,00
 - Do not call `GetMaterialIds`, `Parameters` or geometry on every element. Time a sample of 200 elements, multiply, and say the estimate to the user before the full run.
 - Split the work into several queries (one category each), save results between them, and set `timeout_s`.
 - Use `engine="cpython"` for large loops. Save or sync the model first.
+- After a `revit_busy` stop, call `get_context` first. Make the first queries light: one category or one view, in small batches. Run a whole-model scan only after those answer. Ask the user to save before the first heavy query. In one real session, Revit closed after a whole-model query that followed a closed dialog. The cause is not known. Only the order of events is known.
 
 ### Named slow patterns and their fast forms (issue #259)
 
