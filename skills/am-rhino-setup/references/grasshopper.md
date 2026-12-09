@@ -44,7 +44,7 @@ Notes:
 4. Build the whole graph in one `g1_apply_graph` call. Give each slider and component a short `key`. Use the keys in the wires.
 5. Read the answer. It lists each placed object, each failed placement and each failed wire. A failure does not stop the other steps, so the canvas can be half built. Fix each failure. Do not start again from the beginning.
 6. Solve. `g1_apply_graph` solves at the end when `solve` is true (the default). Read the solve summary and the component messages in `g1_get_canvas_graph`.
-7. Show the result to the user. Use `get_viewport_image` or ask the user to look in Rhino.
+7. Show the result to the user. Use `get_viewport_image` in Rendered mode (never Raytraced, see "Raytraced hangs Rhino" in `rhino-gotchas.md`) or ask the user to look in Rhino.
 8. Never call `g1_clear_canvas` or `g1_delete_component` without the user's clear yes for that action. `g1_clear_canvas` also needs `confirm=true`.
 
 Notes on `apply_graph`:
