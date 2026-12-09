@@ -31,7 +31,7 @@ Use Revit 2026 with CPython and a saved project. Qualify the native placement an
    ```
 
 3. Run the same script with `run_query` and the request. Save the full record as `read.json`. Run `python sheet_placement_preview.py read.json > plan.json`. Render the plan with am-schedule-view. Stop on blocked rows. Exact repeats need no transaction. The native dry run measures the actual body, label and schedule bounds.
-4. Check destination sheet ownership and the current project and policy. Run the script with `run_modify`, `dry_run:true`, `mode:"dry-run"` and the exact reviewed `plan`. Save the full record as `dry.json`. Run a fresh original query and save it as `fresh.json`.
+4. Check destination sheet ownership and the current project and policy. Run the script with `run_modify`, `dry_run:true`, `mode:"dry-run"` and the exact reviewed `plan`. Call `get_run` with the dry run's `run_id` and save that record, unchanged, as `dry.json`. The `run_modify` response is not enough. The script names each missing field. Instead of a file, give `--run-id <run_id>` (and `--fresh-run-id`, `--dry-run-id`). The script then reads the runtime's saved record. Run a fresh original query and save it as `fresh.json`.
 
    ```sh
    python sheet_placement_preview.py plan.json --run dry.json --fresh fresh.json --decision rolled_back

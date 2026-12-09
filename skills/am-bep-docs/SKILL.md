@@ -17,6 +17,19 @@ Run Python on your own computer. Keep the files private. Write each script to a 
 | Search every deliverable before and after an edit, with a positive control (`scripts/change_sweep.py`) | [recipes/change-sweep.md](recipes/change-sweep.md) |
 | Give each fact mined from project folders a source, a date and a status | [recipes/sourcing-facts.md](recipes/sourcing-facts.md) |
 
+## Scripts
+
+All scripts run on your own computer. Run each one from this skill's folder. Each script has `--help`.
+
+| Script | What it does | Needs |
+|---|---|---|
+| `scripts/change_sweep.py` | Searches files for terms before and after an edit (read only) | Python 3 |
+| `scripts/safe_install.py` | Installs an edited file into a synced folder; refuses on a lock, a read-only flag, a recent write or a changed target; keeps a backup | Python 3 |
+| `scripts/docx_table_rows.py` | Replaces the rows of a Word table and copies the cell format to a new file | python-docx |
+| `scripts/pdf_toc_check.py` | Compares the PDF table of contents with the Word headings (read only) | pypdf |
+| `scripts/column_guard.py` | Checks that the answers column of a workbook did not change (read only) | Python 3 |
+| `scripts/refresh-export-word.ps1` | Updates the fields and the table of contents in Word, saves, and exports a PDF | Windows, desktop Word |
+
 ## Read the BEP text first
 
 To read a BEP and compare it with model facts, use the reader in `am-markup-intake`: `skills/am-markup-intake/scripts/bep_document_cli.py`. See "Compare a local BIM execution plan with Revit model facts" in that skill. The reader checks. It does not edit.
