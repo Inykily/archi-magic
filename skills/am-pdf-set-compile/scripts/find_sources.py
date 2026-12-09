@@ -59,6 +59,7 @@ import json
 import os
 import re
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also under python -I
 
 
 def isolated_hint(packages, no_user_site=None, user_site=None):
@@ -498,7 +499,8 @@ def parse_source_map(items):
         if "=" not in it:
             raise ValueError("a --source-map is VALUE=FOLDER or VALUE=FILE: " + it)
         k, v = it.split("=", 1)
-        out[k.strip().upper()] = v.strip().strip('"')
+        from winpath import windows_path
+        out[k.strip().upper()] = windows_path(v.strip().strip('"'))
     return out
 
 
@@ -549,6 +551,8 @@ def choose(sheets, single, pages, prefer, prefer_prefix, sources=None):
             entry["number_in_source"] = pick["number"]
         if named and sources is not None:
             entry["source_from_list"] = named
+        if (s.get("list_name") or "").strip():
+            entry["list_name"] = s["list_name"].strip()
         plan.append(entry)
     return plan, missing
 
@@ -599,6 +603,8 @@ def main(argv=None):
     ap.add_argument("--no-text", action="store_true")
     ap.add_argument("--workers", type=int, default=0)
     a = ap.parse_args(argv)
+    from winpath import fix_args  # Git Bash /c/... paths on Windows
+    fix_args(a, ("sheets", "folder", "plan", "add_to_plan", "prefer", "cache"))
     for stream in (sys.stdout, sys.stderr):  # file names can hold characters the Windows console code page lacks
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")

@@ -25,6 +25,7 @@ The pyrevit MCP tools can be deferred. Load them with ToolSearch (for example `s
    - It prints the matching sections with their exact URLs and a snippet. Every word must appear in the section. Use fewer, distinctive words: `"forms select_views"`, `"bundle.yaml"`, `"configs agent"`.
    - `-Index` prints `llms.txt`, one line per docs page, for browsing by topic.
    - `-Refresh` forces a re-download. The index is cached under `%LOCALAPPDATA%\archi-magic\cache` for 7 days; if the site is unreachable, the script warns and uses the cache.
+   - The first output line says which source answered: `Source: docs index`, `Source: cache` or `Source: local source`. If the docs index and the cache both fail, the script searches the installed `pyrevitlib` source and prints `file:line` matches. Exit code 0 then means the local source answered. Read each file to confirm, because these are not docs pages. Exit code 2 means nothing could answer.
 2. **Read the page.** Fetch the URL the search returned when you need the full text or the code samples.
 3. **Confirm against the installed source.** It's the truth for the user's version. pyRevit 7 per-user lives at `%APPDATA%\pyRevit-Master`:
    - `pyrevitlib\pyrevit\` holds the Python API: `forms`, `script`, `revit`, `output`, `coreutils`, `userconfig`. Grep for the function and read its docstring and signature.

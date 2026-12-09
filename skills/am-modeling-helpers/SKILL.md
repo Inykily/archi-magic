@@ -54,6 +54,10 @@ These rules come from the user in the #132 field sessions. Follow them every tim
 
 To fill an empty door sill (threshold) parameter with the transition detail reference (`<detail>/<sheet>`), use [recipes/door-thresholds.md](recipes/door-thresholds.md). It matches the floor finish of the From Room and the To Room to the finish pair in each transition detail name, with a code-to-word map that the user confirms. Only clear matches go to the preview. Every other door is listed with its reason (issue #299). The write is the am-safe-change [door-sill.md](../am-safe-change/recipes/door-sill.md) recipe.
 
+## Ceilings and floors that follow walls
+
+When the user asks to stop ceilings or finish floors from following walls or from being deleted, read [recipes/ceiling-floor-wall-tie.md](recipes/ceiling-floor-wall-tie.md) first (issue #416).
+
 ## Model writes go through am-safe-change
 
 This skill ships no apply script. The plan scripts write a change preview with `steps` and `ownership_ids`. Give it to `am-safe-change`. If `am-safe-change` has a recipe for the step, use that recipe. If not, follow its path for "a change with no recipe yet": one transaction, a stale-state guard (read the floors or keys again and compare them with the preview), and a result that lists the values after the change. The dry run is mandatory.

@@ -158,9 +158,9 @@ try {
     Save-State $path $now $lastPost
     $since = $anchor.ToString('o')
     $user = "archi-magic: $interval minutes since the last feedback scout. " +
-            'Claude will offer a read-only scout of recent archi-magic sessions. Nothing is posted without your "Post".'
+            'Claude will offer a read-only scout of your recent architect work (Revit, PDF sets, office files, research, email). Nothing is posted without your "Post".'
     $ctx = "archi-magic feedback scout is due (interval $interval minutes; $anchorName $since UTC). " +
-           'Offer the scout to the user in one short line. Say what it does: it reads recent archi-magic sessions, read-only, and posts nothing without "Post". ' +
+           'Offer the scout to the user in one short line. Say what it does: it reads your recent architect work (Revit, PDF sets, office files, research, email), read-only, and posts nothing without "Post". ' +
            "Dispatch the agent archi-magic:am-feedback-scout in the background, with the input since=$since, only after the user says yes. " +
            'Do not interrupt a model change, a dry run or a Keep/Discard prompt to make the offer. ' +
            'If the user says no, drop the offer until the next nudge. ' +
