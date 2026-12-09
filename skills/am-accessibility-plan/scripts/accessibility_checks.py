@@ -359,6 +359,14 @@ def rect_in_room(origin, u, s, t0, t1, d0, d1, boundary, tol_ft):
     return True, ""
 
 
+def rect_corners(origin, u, s, t0, t1, d0, d1):
+    """The four corners (x, y in feet, rounded to 0.001 ft) of the rectangle that
+    rect_in_room tests. door_clearance stores them so that a drawing uses the same box."""
+    def pt(t, d):
+        return [round(origin[0] + u[0] * t + s[0] * d, 3), round(origin[1] + u[1] * t + s[1] * d, 3)]
+    return [pt(t0, d0), pt(t1, d0), pt(t1, d1), pt(t0, d1)]
+
+
 def _rooms_by_id(rooms):
     return dict((str(r.get("id")), r) for r in rooms)
 
@@ -468,11 +476,13 @@ def door_clearance(door, rooms_by_id, cfg):
                  "depth_in": depth, "latch_extension_in": ext}
         if room is not None:
             entry["room"] = room.get("number")
-            ok, reason = rect_in_room(loc, latch, direction, -width_ft / 2.0,
-                                      width_ft / 2.0 + ext / 12.0,
-                                      half_ft, half_ft + depth / 12.0, room["boundary"], tol_ft)
+            t0, t1 = -width_ft / 2.0, width_ft / 2.0 + ext / 12.0
+            d0, d1 = half_ft, half_ft + depth / 12.0
+            ok, reason = rect_in_room(loc, latch, direction, t0, t1, d0, d1,
+                                      room["boundary"], tol_ft)
             entry["status"] = "PASS" if ok else "FAIL"
             entry["reason"] = reason
+            entry["corners"] = rect_corners(loc, latch, direction, t0, t1, d0, d1)
         row[name] = entry
         results.append(entry["status"])
     if "FAIL" in results:
@@ -814,7 +824,14 @@ def routes(rooms, doors, cfg, start_keys, targets=None, links=None):
                "level": room.get("level")}
         if key in strict:
             path_rooms, items = _path(strict, key)
-            row.update(status="REACHABLE", hops=len(items),
+            steps = []
+            for i, item in enumerate(items):
+                steps.append({"kind": item["kind"], "label": item["label"],
+                              "door_id": item["door"].get("id") if item["kind"] == "door" else None,
+                              "from_room_id": by_key[path_rooms[i]].get("id"),
+                              "to_room_id": by_key[path_rooms[i + 1]].get("id")})
+            row.update(status="REACHABLE", hops=len(items), steps=steps,
+                       path_ids=[by_key[k].get("id") for k in path_rooms],
                        path=[by_key[k].get("number") for k in path_rooms],
                        doors=[i["label"] for i in items if i["kind"] == "door"],
                        links=[i["label"] for i in items if i["kind"] != "door"])

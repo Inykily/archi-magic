@@ -16,6 +16,9 @@ It answers these questions from the model: which doors are too narrow, which roo
 - `scripts/read_accessibility.py`: reads levels, rooms (with their boundary loops), doors (with their orientation) and ramps (run with `run_query`).
 - `scripts/accessibility_checks.py`: runs the checks on that result, on this computer, with no Revit.
 - `config/default-thresholds.json`: example thresholds, the corridor name pattern, the lift name pattern and the door side settings. Copy it and change the copy.
+- `scripts/draw_plan.py`: makes the draw plan from the read, the check result and the user's choices. It also makes the SVG preview and verifies a run against the plan. It runs on this computer, with no Revit.
+- `scripts/apply_accessibility_graphics.py`: draws the plan on the pilot plan view (run with `run_modify`, only through `am-safe-change`). It only adds new elements.
+- `scripts/read_drawn_graphics.py`: reads the drawn elements back by id (run with `run_query`).
 - `recipes/accessibility-plan.md`: the full set (route, symbols, clearances, accessible rooms, legend, sheets) and which `am-safe-change` recipe does each drawing step.
 
 ## Before you start
@@ -52,7 +55,7 @@ It answers these questions from the model: which doors are too narrow, which roo
    - Lifts and ramps: the route table names each lift or ramp it uses. A ramp joins the rooms that hold its two ends. Its slope is checked against the maximum (UNKNOWN when the slope is not readable, and an UNKNOWN ramp blocks the route). The tables show if a ramp is from the host or from a link. Show the lift suggestions that the route did not use.
    - Say "not a code review" in the summary. Say that the width is the nominal width minus an example deduction.
    - List what the checks do not look at: furniture, thresholds and level changes, hardware, turning space, stairs, lift car size, ramp landings and edge protection. Name each one that matters for the plan.
-6. **Ask what to draw.** Show the draw list from `recipes/accessibility-plan.md`. Ask which parts the user wants. Each drawing step goes through `am-safe-change`: preview, dry run, Keep or Discard. This skill has no apply script.
+6. **Ask what to draw.** Show the draw list from `recipes/accessibility-plan.md`. Ask which parts the user wants. Four parts have scripts in this skill: route lines, door clearance boxes, accessibility symbols and a legend, on one pilot plan view. Section B1 of the recipe gives the steps. Every change goes through `am-safe-change`: preview, dry run, Keep or Discard, re-read. Do not run `apply_accessibility_graphics.py` outside that flow. The other parts (view template, room fills, sheets) have no script. Follow the 8 steps of `am-safe-change` for them.
 
 ## What went wrong in earlier real use
 
@@ -68,7 +71,7 @@ It answers these questions from the model: which doors are too narrow, which roo
 ## Not covered
 
 - Code decisions. The user decides every value.
-- Drawing and model changes. Use `am-safe-change` (see the recipe).
+- Drawing and model changes. Use `am-safe-change` (see the recipe). The drawing scripts never create a line style, a family, a text type or a view. They never delete or change an existing element.
 - Stairs, lift car size, ramp landings and handrails, thresholds and level changes, turning space, furniture, and sight lines. The read does not carry them.
 - Corridor width and door maneuvering clearance are partly covered. They are estimates from the room boundary and the door orientation. They do not see furniture, columns that are not in the boundary, door swings or hardware.
 - Lifts and ramps are partly covered. Lifts in the model are rooms that the name pattern finds. A lift or a ramp that the model does not show must come from `--link`. Ramps in loaded links are read. Ramps in links that are not loaded are listed as skipped and are not read. Add them with `--link`.
