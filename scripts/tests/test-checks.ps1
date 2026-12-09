@@ -191,7 +191,11 @@ try {
     # line turns it red. am-rhino-layer-cleanup is 86 lines (41 without the tail).
     $t = New-Tree 'mb2'
     New-Item -ItemType Directory -Force (Join-Path $t 'plugins\rhino\skills') | Out-Null
-    Move-Item (Join-Path $t 'skills\am-rhino-layer-cleanup') (Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup')
+    # The pilot may already have moved the skill: move it only when it is still flat.
+    $flatMb2 = Join-Path $t 'skills\am-rhino-layer-cleanup'
+    if (Test-Path -LiteralPath $flatMb2) {
+        Move-Item $flatMb2 (Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup')
+    }
     $md = Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup\SKILL.md'
     Add-LinesBeforeHouseRules $md 259
     Expect 'legitimate: moved skill at 300 lines -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'PASS'
@@ -212,7 +216,9 @@ try {
     # remove plugins/ too, or the check still finds one SKILL.md and stays green.
     $t = New-Tree 'm8'
     Remove-Item -Recurse -Force (Join-Path $t 'skills')
-    Remove-Item -Recurse -Force (Join-Path $t 'plugins')
+    # A pilot may already have moved a skill to plugins/: remove that too, so this
+    # case still has zero SKILL.md files, which is its premise.
+    Remove-Item -Recurse -Force (Join-Path $t 'plugins') -ErrorAction SilentlyContinue
     Expect 'break: sync-house-rules zero matches -> red' (Invoke-Check 'sync-house-rules.ps1' $t) $true 'no SKILL.md found'
 
     # 8a. Legitimate: with skills/ gone, sync-house-rules still updates the split skill.

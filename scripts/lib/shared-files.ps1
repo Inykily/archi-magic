@@ -15,6 +15,11 @@ $AmSharedFiles = @(
     # Publishing a page as a claude.ai artifact (docs/publishing-artifacts.md). Each skill that publishes gets its own copy,
     # because an installed skill cannot read files above its own folder. Add one line here for each such skill.
     @{ Source = 'docs/publishing-artifacts.md';                Copy = 'skills/am-markup-intake/references/publishing-artifacts.md' }
+    # Rhino gotchas (skills/am-rhino-setup/references/rhino-gotchas.md). The moved
+    # am-rhino-layer-cleanup skill reads the "Slots" and "Which document and slot"
+    # pages, and an installed plugin cannot read files above its own folder, so it
+    # holds its own copy. Edit the source, then run scripts/sync-shared-files.ps1.
+    @{ Source = 'skills/am-rhino-setup/references/rhino-gotchas.md'; Copy = 'plugins/rhino/skills/am-rhino-layer-cleanup/references/rhino-gotchas.md' }
     # JSON helper for Windows PowerShell 5.1 (no 2 MB limit, arrays stay arrays). The scripts/lib file is the source.
     @{ Source = 'scripts/lib/am-json.ps1'; Copy = 'skills/am-schedule-view/scripts/lib/am-json.ps1' },
     # Units helpers for Revit-Rhino moves. The source is the am-revit2rhino copy;

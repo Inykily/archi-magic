@@ -16,6 +16,11 @@
       "description": "AEC skills for Claude Code. All skills are prefixed am-*. Also installs superpowers and frontend-design."
     },
     {
+      "name": "archi-magic-rhino",
+      "source": "./plugins/rhino",
+      "description": "Rhino skills for Claude Code. Layer cleanup for Rhino 8 and 9 documents through rhino-mcp. Needs archi-magic-core."
+    },
+    {
       "name": "superpowers",
       "source": {
         "source": "url",
