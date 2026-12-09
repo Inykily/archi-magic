@@ -405,7 +405,9 @@ def test_runtime_receipts_allow_new_ids_but_reject_duplicate_runs_and_changed_ge
     ]}
 
     def record(id, decision, key, data, added=()):
-        return {"run_id": id, "decision": decision, "status": "ok", "approval": "user",
+        mode = "modify" if decision == "committed" else "query" if key != "receipt_json" else "dry_run"
+        return {"run_id": id, "decision": decision, "status": "ok", "mode": mode, "exit_code": 0,
+                "result_truncated": False, "approval": "user" if mode == "modify" else None,
                 "result": {"status": "ok", key: preview.encode(data)},
                 "changes": {"added_ids": list(added), "added_count": len(added), "modified_count": 0,
                             "deleted_count": 0, "by_category": {"Placements": len(added)}}}
@@ -432,6 +434,7 @@ def test_real_placement_rolls_back_if_geometry_differs_from_approved_dry_run(pla
     receipt = json.loads(dry_result["receipt_json"])
     ids = preview.receipt_ids(plan, receipt)
     dry = {"status": "ok", "run_id": "dry-1", "decision": "rolled_back", "result": dry_result,
+           "mode": "dry_run", "exit_code": 0, "result_truncated": False, "approval": None,
            "changes": {"added_ids": ids, "added_count": len(ids), "modified_count": 0,
                        "deleted_count": 0, "by_category": {"Placements": len(ids)}}}
     # Simulate the host rolling back its outer dry-run transaction.
