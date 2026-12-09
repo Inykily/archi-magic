@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-area-report: READ-ONLY room and area report (run with run_query).
 
 Runs on the pyRevit Agent Runtime, IronPython 2.7 (no f-strings) or CPython 3.
@@ -14,6 +13,10 @@ inputs (all optional):
   tolerance_pct   +/- percent that still counts as "OK". Default 5.
   include_area_plans  true (default): also total Area elements by area scheme and level.
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 from pyrevit.api import DB
 
 try:
@@ -310,7 +313,7 @@ def main():
 
 def ascii_safe(obj):
     r"""IronPython's json encoder in the agent runtime fails on non-ASCII text (for example
-    "Café"). Escape every non-ASCII character as a literal \uXXXX sequence. Decode
+    "Cafe" with an accent on the e). Escape every non-ASCII character as a literal \uXXXX sequence. Decode
     these sequences before you show a name to the user or write it to a CSV."""
     if isinstance(obj, dict):
         return dict((ascii_safe(k), ascii_safe(v)) for k, v in obj.items())
@@ -329,3 +332,8 @@ result = main()
 if inputs.get("occupancy_snapshot") is not True:
     result = ascii_safe(result)
 print("am-area-report: %s, %s rooms" % (result.get("status"), result.get("room_count")))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-param-qa: read-only parameter completeness check for the pyRevit Agent Runtime.
 
 Submit with the pyrevit MCP tool run_query, passing `inputs`
@@ -18,6 +17,10 @@ instance first, then on its type. A parameter is:
   EMPTY   - present but has no value, or a blank text value
 A numeric 0 that the user entered counts as filled (Parameter.HasValue is True).
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import sys
 
 from pyrevit.api import DB
@@ -180,3 +183,8 @@ else:
         "rows_truncated": total_offenders > len(rows),
     })
     print("am-param-qa: %d categories, %d elements with problems" % (len(summary), total_offenders))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-fill-standards: read-only filled region and fill pattern list for the
 pyRevit Agent Runtime.
 
@@ -36,6 +35,10 @@ IronPython result JSON (see issue #76). The jsonable step below smuggles
 it through as UTF-8 bytes read back as latin-1, the same method as
 am-model-health and am-material-audit. The compute step needs no change.
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import datetime
 import sys
 
@@ -313,3 +316,8 @@ else:
         result = jsonable(result)
         print("am-fill-standards: %d types, %d swatches, %d labels" % (
             len(types), len(swatches), len(labels)))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

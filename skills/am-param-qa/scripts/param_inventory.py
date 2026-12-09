@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-param-qa inventory mode: read-only parameter inventory for the pyRevit Agent Runtime.
 
 Submit with the pyrevit MCP tool run_query, passing `inputs`
@@ -25,6 +24,10 @@ families. Usage counts match by GUID when Revit resolves the parameter,
 else by parameter name; a name-matched count on a duplicate name is
 flagged "usage-ambiguous".
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import sys
 
 try:
@@ -591,3 +594,8 @@ else:
     print("am-param-qa inventory: %d parameters, %d bound, %d unbound shared"
           % (result["summary"]["parameters"], result["summary"]["bound"],
              result["summary"]["unbound_shared"]))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

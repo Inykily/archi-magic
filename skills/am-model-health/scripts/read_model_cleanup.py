@@ -1,5 +1,9 @@
 """Read candidate identities and references for a Revit model cleanup review."""
 
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
+
 import hashlib
 import json
 import re
@@ -355,3 +359,8 @@ if "doc" in globals():
         result = read_inventory(doc, request.get("selected_ids"))  # noqa: F821
     except ValueError as error:
         result = {"kind": "revit-cleanup-inventory", "status": "stopped", "message": str(error)}
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

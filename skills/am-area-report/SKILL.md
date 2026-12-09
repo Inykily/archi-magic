@@ -7,7 +7,17 @@ description: Make a read-only room and area report from the open Revit model thr
 
 Reports room and area quantities from the open Revit model. It never changes the model.
 
-The script `scripts/area_report.py` does the work. Read the file and pass its full text as the `script` argument of `run_query`. Pass settings in `inputs`.
+The script `scripts/area_report.py` does the work. Do not read or retype it. Pass this short loader as the `script` argument of `run_query`, and pass settings in `inputs`. Replace `<skill dir>` with the absolute path of this skill's folder:
+```python
+p = r"<skill dir>\scripts\area_report.py"
+with open(p) as f:
+    src = f.read()
+exec(compile(src, p, "exec"), globals())
+```
+
+- The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+- The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
+- If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\area_report.py" --mode=query --revit=<year>`. Do not retype the script.
 
 ## Before you start
 

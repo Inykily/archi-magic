@@ -13,7 +13,16 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
 
 - Call `get_context` first. Then call `get_skill("revit-scripting")` before you submit any script. The pyRevit server asks for both.
 - Use only `run_query` here (read-only, rolled back). Never use `run_modify` in this skill. If the user wants a rename or a sync, hand over to `am-safe-change` as a separate task, with Keep/Discard approval in Revit.
-- Do not rewrite the read script. Read `scripts/read_fills.py` in this skill's folder and pass its full text as the `script` argument of `run_query`. Optional `inputs`: `{"reference_view_name": "<name>"}` or `{"reference_view_id": 123}`.
+- Do not read or rewrite the read script `scripts/read_fills.py`. Pass this short loader as the `script` argument of `run_query`. Replace `<skill dir>` with the absolute path of this skill's folder. Optional `inputs`: `{"reference_view_name": "<name>"}` or `{"reference_view_id": 123}`.
+  ```python
+  p = r"<skill dir>\scripts\read_fills.py"
+  with open(p) as f:
+      src = f.read()
+  exec(compile(src, p, "exec"), globals())
+  ```
+  - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+  - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
+  - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\read_fills.py" --mode=query --revit=<year>`. Do not retype the script.
 - The script runs on IronPython 2.7 (no f-strings). It reads ElementIds with `.Value` (Revit 2024+) and falls back to `.IntegerValue`.
 - If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait 20 to 30 seconds and try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
 - If `list_revit_instances` returns an empty list after a pipe or connection error, Revit closed. Tell the user unsaved work may be lost. Offer to run `am-revit-crash-doctor` once Revit is closed. If `get_context` fails because no Revit answers, treat it the same way.

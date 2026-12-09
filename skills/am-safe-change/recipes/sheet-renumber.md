@@ -33,7 +33,7 @@ Then say the scope back in one sentence, for example: "I will add 1 to sheets A3
 
 ## Step 3: read
 
-`run_query` with the content of `scripts/read_sheets.py`. Save the JSON result as `read.json`. The result has every sheet: `id`, `number`, `name`, `placeholder`.
+`run_query` with the loader for `scripts/read_sheets.py` (\"Script loader\" in SKILL.md). Save the JSON result as `read.json`. The result has every sheet: `id`, `number`, `name`, `placeholder`.
 
 ## Step 4: compute
 
@@ -58,7 +58,7 @@ How the computation works (`scripts/lib/sheet_shift.py`):
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_sheet_shift.py`, and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_sheet_shift.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. Compare:
    `python "<skill dir>\scripts\sheet_preview.py" compare --preview preview.json --actual dryrun.json`
    It must print `MATCHES PREVIEW`. If it prints `DIFFERENT`, stop.

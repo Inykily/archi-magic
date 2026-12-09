@@ -36,7 +36,17 @@ Issues use fixed numbers; next new issue is #5. Never renumber. Status: [OPEN], 
 
 ## Files
 
-Pass `workspace` = the absolute path of this skill's `scripts/` folder on every `run_query` and `run_modify`, so that `import issue_board` works. Read the script file and pass its full text as `script`.
+Pass `workspace` = the absolute path of this skill's `scripts/` folder on every `run_query` and `run_modify`, so that `import issue_board` works. Do not read or retype a script file. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name:
+```python
+p = r"<skill dir>\scripts\<script>"
+with open(p) as f:
+    src = f.read()
+exec(compile(src, p, "exec"), globals())
+```
+
+- The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+- If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
+- Use the same loader for the dry run and for the real run of a `run_modify` script. Do not edit the file between the two runs.
 
 | File | Where it runs | Changes the model? |
 |---|---|---|

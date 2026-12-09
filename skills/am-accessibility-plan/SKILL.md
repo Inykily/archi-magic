@@ -19,6 +19,18 @@ It answers these questions from the model: which doors are too narrow, which roo
 - `scripts/draw_plan.py`: makes the draw plan from the read, the check result and the user's choices. It also makes the SVG preview and verifies a run against the plan. It runs on this computer, with no Revit.
 - `scripts/apply_accessibility_graphics.py`: draws the plan on the pilot plan view (run with `run_modify`, only through `am-safe-change`). It only adds new elements.
 - `scripts/read_drawn_graphics.py`: reads the drawn elements back by id (run with `run_query`).
+
+**Script loader.** Do not read or retype any of these scripts. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name:
+```python
+p = r"<skill dir>\scripts\<script>"
+with open(p) as f:
+    src = f.read()
+exec(compile(src, p, "exec"), globals())
+```
+
+- The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+- If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
+- Use the same loader for the dry run and for the real run. Do not edit the file between the two runs.
 - `recipes/accessibility-plan.md`: the full set (route, symbols, clearances, accessible rooms, legend, sheets) and which `am-safe-change` recipe does each drawing step.
 
 ## Before you start

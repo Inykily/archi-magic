@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Worksharing ownership read for am-safe-change (issue #97). Read-only (run_query / --mode=query).
 
 Use it twice in the skill:
@@ -37,6 +36,10 @@ GetWorksharingTooltipInfo only for OwnedByOtherUser. updates is the
 GetModelUpdatesStatus name. The script never borrows, syncs or relinquishes.
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import io
 import json
 import os
@@ -322,6 +325,7 @@ def main():
         return read(merged)
     TEXT_ESCAPE = False  # json.dumps escapes the text itself, so the file holds real text
     full = read(merged)
+    full["scriptVersion"] = SCRIPT_VERSION
     try:
         size = write_result(out_path, full)
     except Exception as e:
@@ -330,3 +334,8 @@ def main():
 
 
 result = main()
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

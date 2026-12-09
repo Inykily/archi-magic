@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-model-health: read-only model QA for the pyRevit Agent Runtime.
 
 Submit with the pyrevit MCP tool run_query (or `pyrevit agent run <this file> --mode=query`).
@@ -12,6 +11,10 @@ The script changes nothing and writes no files. It sets `result` to a JSON-safe 
 Optional inputs (dict): {"max_ids": 300, "top_warnings": 15}.
 Use {"warning_triage": true} for the separate read-only warning inventory.
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import datetime
 import hashlib
 import json
@@ -1506,3 +1509,8 @@ else:
     bad = len([m for m in metrics if m["status"] == "bad"])
     warn = len([m for m in metrics if m["status"] == "warn"])
     print("am-model-health: %d metrics, %d bad, %d warn" % (len(metrics), bad, warn))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

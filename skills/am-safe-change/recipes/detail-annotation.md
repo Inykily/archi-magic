@@ -81,7 +81,7 @@ The command prints the chat table. Exit code 1 means BLOCKED. Blocking warnings:
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_detail_annotation.py`, and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_detail_annotation.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. Compare: `python "<skill dir>\scripts\detail_annotation_preview.py" compare --preview preview.json --actual dryrun.json`. It must print `MATCHES PREVIEW`.
 3. Side effects: `python "<skill dir>\scripts\detail_annotation_preview.py" side-effects --preview preview.json --dryrun dryrun.json`.
    - Each new filled region adds its own sketch. In the field, 3 filled regions added 38 elements: 18 `<Sketch>` lines, 14 "Automatic Sketch Dimensions" and 6 with no category (the sketch and its sketch plane). The real run gave the same counts.
