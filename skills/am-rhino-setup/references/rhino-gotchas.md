@@ -1,6 +1,6 @@
 # Rhino gotchas (rhino-mcp tools and RhinoCommon scripts)
 
-Read this page before you model or script in Rhino 8 through the rhino-mcp tools or the RhinoCode fallback. Each item cost a real session time. Issues: #289, #290, #292, #293, #306.
+Read this page before you model or script in Rhino 8 through the rhino-mcp tools or the RhinoCode fallback. Each item cost a real session time. Issues: #289, #290, #292, #293, #306, #382, #383.
 
 Items marked "from the RhinoAI source; not tested live" come from reading McNeel's source code (`mcneel/RhinoAI`, router 0.4.0), not from a run in Rhino. Every `mcneel/RhinoAI#n` number is a McNeel issue or pull request. A bare `#n` is an archi-magic issue.
 
@@ -161,6 +161,8 @@ am-revit2rhino and am-rhino2revit follow these rules.
 
 ## Viewport pictures (#289, #306)
 
+- Use Rendered mode for pictures. Never use Raytraced unless the user asks for it. Set the viewports to Shaded before every save. See "Raytraced hangs Rhino (#382)".
+
 - A large `get_viewport_image` result goes over the tool-result limit (seen: 900 x 560 gave about 63,000 characters). The harness then saves it to a file. Keep inline captures small (for example 600 x 400 or less).
 - For a larger or a repeatable picture, capture to a PNG file inside `run_python` (code below). Then open the PNG with the Read tool. This avoids the size limit.
 - A capture right after a layer visibility change can come back almost blank. Call `doc.Views.Redraw()` before the capture. If the image is still almost empty, capture again once.
@@ -211,6 +213,59 @@ print("AM_RESULT " + out_path)
 
 Not verified: `DisplayModeDescription.FindByName("Shaded")` did not seem to change the mode. The picture used the viewport's own mode.
 
+## Raytraced hangs Rhino (#382)
+
+Use Rendered mode for every image. Use Raytraced only when the user asks for it. In one long session, a Raytraced Perspective view made Rhino stop responding on a large file (about 22 MB, about 12,000 block instances). No dialog was open.
+
+The display mode is saved with the view. A file that is saved while a view is in Raytraced can hang every later Open, because Rhino starts the Raytraced view on open.
+
+### Before every save
+
+1. Set every viewport to Shaded.
+2. Read each viewport mode back. Do not trust the set call (see the "Not verified" note in "Viewport pictures").
+3. Save after that.
+
+```python
+import Rhino
+doc = __rhino_doc__
+shaded = Rhino.Display.DisplayModeDescription.FindByName("Shaded")
+rows = []
+for view in doc.Views:
+    vp = view.ActiveViewport
+    if shaded is not None:
+        vp.DisplayMode = shaded
+    rows.append([vp.Name, vp.DisplayMode.EnglishName])
+doc.Views.Redraw()
+print("AM_RESULT " + repr(rows))
+```
+
+If a mode is not "Shaded" in the result, ask the user to set it in Rhino. Not tested live.
+
+### If a file hangs on Open
+
+1. Do not open the file again in the same Rhino.
+2. Start a fresh Rhino (or a new slot, see "Slots"). Write the pid of the new slot in a file.
+3. Set the viewports to Shaded in the new, empty document.
+4. Check the units of the new document and of the file (see "open_doc: units, tolerance and leftovers").
+5. Bring the file in with `-_Import`, not Open. Import does not take the saved views, so no Raytraced view starts. Run `run_command` with `-_Import "<full path of the .3dm>"`. Then match the units and the tolerance, and count the objects.
+6. Ask the user to finish or cancel any dialog before the next `run_python` (see "Commands that wait").
+7. Save a new version in Shaded (see `design-iteration-method.md`). Do not overwrite the hung file.
+
+For `-_Open` (it keeps the units but can hang on this file) and for the scale step after an import, see "open_doc: units, tolerance and leftovers" (#365).
+
+### Before you stop a Rhino that does not respond
+
+1. Ask the user to look for open dialog windows in Rhino. A dialog behind another window can look like a hang.
+2. Confirm that the file is on disk: size, and time of the last write. Use PowerShell, not a Rhino call.
+3. Ask the user for a yes. Name the Rhino window and the file that can lose changes.
+4. Do not stop the user's own Rhino without a yes. Stop only a slot that you started, after the user says yes.
+
+### Not verified (from the issue; no test)
+
+- A smaller file can also hang in Raytraced. No one tested it.
+- The Raytraced sample count that you set in the hung Rhino can stay as an application setting after a restart. No one confirmed it.
+- The Shaded script above and the claim that `-_Import` does not bring in a saved Raytraced view are not tested live.
+
 ## File tools and router errors (from the RhinoAI source; not tested live)
 
 - `save_doc` is "save a copy". The Rhino window keeps its old file path. It overwrites an existing file with no warning. It cannot write render meshes. Use `Write3dmFile` (see `write-back-working-file.md`) when you need them.
@@ -242,4 +297,4 @@ Candidate pattern, seen to work once (#306): `Material.ToPhysicallyBased()`, the
 
 ## One change, one Undo
 
-Rhino has no Keep/Discard approval. Ask the user to save the file first. Put one change in each call, so one Undo in Rhino removes it. In a script, wrap the change in `doc.BeginUndoRecord("<name>")` and `doc.EndUndoRecord(<serial>)`.
+Rhino has no Keep/Discard approval. Ask the user to save the file first. Put one change in each call, so one Undo in Rhino removes it. In a script, wrap the change in `doc.BeginUndoRecord("<name>")` and `doc.EndUndoRecord(<serial>)`. See `design-iteration-method.md` for the pattern and for a design change that uses many calls.
