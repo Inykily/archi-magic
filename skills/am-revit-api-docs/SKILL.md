@@ -64,6 +64,8 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `pipe_error`, a long silent run, `timed out`, or `timeout: The script ran longer than its <n> second limit` | A whole-model scan or a per-element loop is too slow, and may crash Revit | See "Slow scans" below. |
 | `result (<n> characters across 1 line) exceeds maximum allowed tokens. Output has been saved to <file>` (issue #278) | The `result` is too large for the tool output. Claude Code saved the MCP envelope to a tool-results file. In that file, `result` is a JSON string. | Read the saved file and parse `result` with `json.loads`. Do not copy values from it by hand. Next time, write the result to a file. See the result-size rule in "Query budget". |
 | `status: error` with `error.type: other_document_modified` from a read-only script that opened another model (issue #276) | Add-ins changed the document when it opened. The script did not change it. | See "Read another model: add-ins change it on open" below. |
+| `revit_failure: Revit rolled back <n> transaction(s) because of errors` in a dry run that tried to resolve an Error (issue #418) | The runtime rolls back every transaction that ends with an Error, even after the script resolves it. A dry run cannot show what an Error resolution would delete. | Do not resolve the Error. In the `FailuresPreprocessor`, read `GetFailingElementIds()`, `GetAdditionalElementIds()` and `HasResolutionOfType(FailureResolutionType.DeleteElements)`. Report the ids as "would delete". See "Read what a failure would delete". |
+| `AttributeError` for `GetDefaultResolutionType` | The method does not exist. | Use `GetCurrentResolutionType()` on the `FailureMessageAccessor`. |
 
 ### Element ids and numbers
 
@@ -415,6 +417,37 @@ status = probe.Commit()
 # preprocessor.failed_ids now holds the pairs that fail at commit.
 # The real transaction leaves those pairs out.
 ```
+
+### Read what a failure would delete (issue #418)
+
+A dry run cannot resolve an Error to see what Revit would delete. The preprocessor below only reads. It saves the ids and rolls back.
+
+```python
+# Read-only: report what Revit would delete. IronPython 2.7 and CPython 3.
+# CPython (pythonnet) needs a unique __namespace__ on a class that implements a .NET interface.
+from uuid import uuid4
+
+
+class WouldDeletePreprocessor(DB.IFailuresPreprocessor):
+    __namespace__ = "ArchiMagic.WouldDelete." + uuid4().hex
+
+    def __init__(self):
+        self.found = []
+
+    def PreprocessFailures(self, accessor):
+        for msg in accessor.GetFailureMessages():
+            self.found.append({
+                "severity": str(msg.GetSeverity()),
+                "failing": [int(e.Value) for e in msg.GetFailingElementIds()],
+                "additional": [int(e.Value) for e in msg.GetAdditionalElementIds()],
+                "delete_resolution": bool(msg.HasResolutionOfType(DB.FailureResolutionType.DeleteElements)),
+            })
+        return DB.FailureProcessingResult.ProceedWithRollBack
+```
+
+- Set it with `GetFailureHandlingOptions()` and `SetFailuresPreprocessor`, as in the probe above. Put `preprocessor.found` in the `result`.
+- Do not call `ResolveFailure` or `DeleteElements` here.
+- Tell the user in words: "Revit would delete element <id> (<category>, <name>) to resolve this error." Read the category and name of each id with `run_query`. Say that "would delete" is a read of the failure, not a test run of the deletion.
 
 The probe transaction returns `RolledBack`. Read the failed ids from the preprocessor. Map each failed id back to its type and direction pair. The real transaction leaves those pairs out. The result: one dry run plus one real run, with no commit-time rollback.
 
