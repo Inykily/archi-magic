@@ -745,6 +745,69 @@ INK = (10, 10, 10)
 INK2 = (96, 96, 92)
 INK3 = (160, 160, 155)
 PANEL_W, PANEL_H = 820, 500
+PANEL_MARGIN = 8   # pixels kept free on each side of the panel
+MIN_TEXT_PX = 7    # the smallest text size the scaled panel uses
+CHAR_W = 0.6       # width of one monospace character, per pixel of text size
+LOG_X = 30         # left edge of the message log (panel units)
+OPTIONS_X = 500    # left edge of the battle option list (panel units)
+
+
+# ---- panel layout (pure Python, so the tests can check it without Rhino) -----------------
+def panel_layout(view_w, view_h, margin=PANEL_MARGIN):
+    """Place the PANEL_W x PANEL_H panel in a view of view_w x view_h pixels.
+    The panel is drawn in panel units; this gives the screen position and the scale.
+    It scales down (never up) until the panel fits inside the view with `margin` pixels
+    free on each side, then centres it. Returns (left, top, scale)."""
+    room_w = max(1.0, view_w - 2.0 * margin)
+    room_h = max(1.0, view_h - 2.0 * margin)
+    scale = min(1.0, room_w / PANEL_W, room_h / PANEL_H)
+    return (view_w - PANEL_W * scale) / 2.0, (view_h - PANEL_H * scale) / 2.0, scale
+
+
+def text_px(size, scale):
+    """Screen size of a panel text of `size` pixels. Rounded down, so scaled text does not
+    grow out of its scaled place (only MIN_TEXT_PX can make it larger)."""
+    return max(MIN_TEXT_PX, int(size * scale))
+
+
+def text_width(text, size):
+    """Approximate width in pixels of monospace text of `size` pixels."""
+    return len(text) * size * CHAR_W
+
+
+def wrap_lines(messages, max_chars, max_rows):
+    """Word-wrap log messages to max_chars and keep the last max_rows lines.
+    Returns a list of (line, from_newest_message)."""
+    rows = []
+    for i, msg in enumerate(messages):
+        newest = i == len(messages) - 1
+        line = ""
+        for word in msg.split():
+            while len(word) > max_chars:
+                if line:
+                    rows.append((line, newest))
+                    line = ""
+                rows.append((word[:max_chars], newest))
+                word = word[max_chars:]
+            if not line:
+                line = word
+            elif len(line) + 1 + len(word) <= max_chars:
+                line += " " + word
+            else:
+                rows.append((line, newest))
+                line = word
+        rows.append((line, newest))
+    return rows[-max_rows:]
+
+
+def log_rows(mode, log):
+    """The message log lines to draw and where: (rows, top). In a battle the log stays left
+    of the option list; on other screens it uses the full panel width."""
+    if mode in ("battle", "swap", "faint_swap"):
+        room, top, max_rows = OPTIONS_X - 20 - LOG_X, 332, 6
+    else:
+        room, top, max_rows = PANEL_W - 18 - LOG_X, PANEL_H - 118, 4
+    return wrap_lines(log[-4:], int(room / (12 * CHAR_W)), max_rows), top
 
 
 def _rhino():
@@ -782,10 +845,17 @@ def make_conduit(game):
         def __init__(self, g):
             super(BuildlingsConduit, self).__init__()
             self.game = g
+            # panel units -> screen pixels; set for each frame in DrawForeground
+            self.ox, self.oy, self.s = 0.0, 0.0, 1.0
+
+        def at(self, x, y):
+            return self.ox + self.s * x, self.oy + self.s * y
 
         # -- primitives --
         def line(self, d, a, b, color=None):
-            d.Draw2dLine(PointF(float(a[0]), float(a[1])), PointF(float(b[0]), float(b[1])),
+            ax, ay = self.at(a[0], a[1])
+            bx, by = self.at(b[0], b[1])
+            d.Draw2dLine(PointF(float(ax), float(ay)), PointF(float(bx), float(by)),
                          color or ink, 1.0)
 
         def pline(self, d, pts, color=None):
@@ -793,10 +863,13 @@ def make_conduit(game):
                 self.line(d, a, b, color)
 
         def text(self, d, s, x, y, size=13, color=None, centre=False):
-            d.Draw2dText(s, color or ink, Point2d(x, y), centre, size, font)
+            sx, sy = self.at(x, y)
+            d.Draw2dText(s, color or ink, Point2d(sx, sy), centre, text_px(size, self.s), font)
 
         def rect(self, d, x, y, w, h, fill=None, stroke=None):
-            d.Draw2dRectangle(Rect(int(x), int(y), int(w), int(h)), stroke or ink, 1,
+            sx, sy = self.at(x, y)
+            d.Draw2dRectangle(Rect(int(round(sx)), int(round(sy)), max(1, int(round(w * self.s))),
+                                   max(1, int(round(h * self.s)))), stroke or ink, 1,
                               fill if fill is not None else Color.Transparent)
 
         def ring(self, d, cx, cy, r, color=None, n=14):
@@ -825,8 +898,9 @@ def make_conduit(game):
                 if view is not None and e.Viewport.Id != view.ActiveViewportID:
                     return
                 b = e.Viewport.Bounds
-                x0 = max(8, int((b.Width - PANEL_W) / 2))
-                y0 = max(8, int((b.Height - PANEL_H) / 2))
+                # Draw in panel units from (0, 0); at() scales them to fit this view.
+                self.ox, self.oy, self.s = panel_layout(b.Width, b.Height)
+                x0, y0 = 0, 0
                 d = e.Display
                 self.rect(d, x0, y0, PANEL_W, PANEL_H, fill=paper, stroke=ink)
                 g = self.game
@@ -884,7 +958,8 @@ def make_conduit(game):
                         self.rect(d, x + 5, y + 5, cs - 10, cs - 10, stroke=ink)
                         self.rect(d, x + 10, y + 10, cs - 20, cs - 20, stroke=ink)
             px, py = g.pos
-            d.DrawDot(float(gx + px * cs + cs / 2.0), float(gy + py * cs + cs / 2.0), "", ink, ink)
+            dx, dy = self.at(gx + px * cs + cs / 2.0, gy + py * cs + cs / 2.0)
+            d.DrawDot(float(dx), float(dy), "", ink, ink)
             # side bar: portfolio
             sx = gx + len(SITE[0]) * cs + 28
             self.text(d, "PORTFOLIO  %d / %d" % (len(g.party), PARTY_MAX), sx, y0 + 48, 11)
@@ -919,7 +994,7 @@ def make_conduit(game):
                 self.text(d, "braced %d" % me.brace, x0 + 30, y0 + 104, 11, ink2)
             self.creature(d, me.species, x0 + 40, y0 + 120, 300, 200)
             self.line(d, (x0 + 30, y0 + 322), (x0 + PANEL_W - 30, y0 + 322), ink3)
-            ax = x0 + 520
+            ax = x0 + OPTIONS_X
             for i, a in enumerate(a for a in g.actions() if a.id != "quit"):
                 self.text(d, "%s   %s" % (a.key, a.label.split("  ", 1)[-1]), ax, y0 + 332 + i * 17, 11, ink2)
 
@@ -933,9 +1008,9 @@ def make_conduit(game):
 
         def draw_footer(self, d, x0, y0):
             g = self.game
-            ly = y0 + PANEL_H - 118 if g.mode not in ("battle", "swap", "faint_swap") else y0 + 332
-            for i, msg in enumerate(g.log[-4:]):
-                self.text(d, msg, x0 + 30, ly + i * 20, 12, ink if i == len(g.log[-4:]) - 1 else ink2)
+            rows, top = log_rows(g.mode, g.log)
+            for i, (msg, newest) in enumerate(rows):
+                self.text(d, msg, x0 + LOG_X, y0 + top + i * 20, 12, ink if newest else ink2)
             self.line(d, (x0 + 18, y0 + PANEL_H - 30), (x0 + PANEL_W - 18, y0 + PANEL_H - 30), ink3)
             self.text(d, "choose on the command line.  esc quits.  your document is not changed.",
                       x0 + 18, y0 + PANEL_H - 22, 11, ink2)

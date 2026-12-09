@@ -130,3 +130,81 @@ def test_core_has_no_rhino_import_at_module_level():
 def test_file_is_ascii():
     with open(os.path.join(HERE, "..", "game", "buildlings.py"), "rb") as f:
         f.read().decode("ascii")
+
+
+# ---- panel layout: nothing is cut off in a narrow view ----------------------------------------
+
+VIEWS = [(w, h) for w in range(600, 1921, 40) for h in (int(w * 0.6), int(w * 0.75), 1080)]
+
+
+@pytest.mark.parametrize("w,h", VIEWS + [(615, 360), (615, 420), (1920, 1080)])
+def test_panel_fits_inside_the_view(w, h):
+    left, top, s = B.panel_layout(w, h)
+    assert 0 < s <= 1.0
+    assert left >= B.PANEL_MARGIN - 1e-9 and top >= B.PANEL_MARGIN - 1e-9
+    assert left + B.PANEL_W * s <= w - B.PANEL_MARGIN + 1e-9
+    assert top + B.PANEL_H * s <= h - B.PANEL_MARGIN + 1e-9
+
+
+def test_panel_keeps_full_size_and_centres_in_a_big_view():
+    left, top, s = B.panel_layout(1920, 1080)
+    assert s == 1.0
+    assert (left, top) == ((1920 - B.PANEL_W) / 2.0, (1080 - B.PANEL_H) / 2.0)
+
+
+def test_panel_scales_down_at_the_reported_615_px_width():
+    left, top, s = B.panel_layout(615, 420)
+    assert s < 1.0
+    assert left + B.PANEL_W * s <= 615 - B.PANEL_MARGIN
+
+
+def _battle_texts(seeds=range(20)):
+    """Play random games and collect every battle option label and log line."""
+    options, logs = set(), set()
+    for seed in seeds:
+        g = B.Game(seed)
+        g.apply("starter:Glulamb")
+        for _ in range(3000):
+            if g.over:
+                break
+            acts = [a for a in g.actions() if a.id != "quit"]
+            if g.mode in ("battle", "swap", "faint_swap"):
+                options.update("%s   %s" % (a.key, a.label.split("  ", 1)[-1]) for a in acts)
+            logs.update(g.log[-4:])
+            g.apply(g.rng.choice([a.id for a in acts]))
+    return options, logs
+
+
+OPTIONS, LOGS = _battle_texts()
+
+
+@pytest.mark.parametrize("w", range(600, 1921, 40))
+def test_scaled_option_list_stays_inside_the_panel(w):
+    left, top, s = B.panel_layout(w, int(w * 0.6))
+    px = B.text_px(11, s)
+    assert px <= 11 * s  # text never grows out of its scaled place
+    right = (B.PANEL_W - 18) * s
+    for label in OPTIONS:
+        assert B.OPTIONS_X * s + B.text_width(label, px) <= right, label
+
+
+def test_battle_log_wraps_left_of_the_option_list():
+    assert OPTIONS and LOGS
+    longest = max(LOGS, key=len)
+    assert B.LOG_X + B.text_width(longest, 12) > B.OPTIONS_X  # the case that overlapped
+    for mode in ("battle", "map"):
+        rows, top = B.log_rows(mode, [longest, longest, longest, longest])
+        limit = B.OPTIONS_X - 20 if mode == "battle" else B.PANEL_W - 18
+        assert rows
+        for line, _ in rows:
+            assert B.LOG_X + B.text_width(line, 12) <= limit, line
+        assert top + 20 * (len(rows) - 1) + 12 < B.PANEL_H - 30  # above the footer line
+
+
+def test_wrap_lines_keeps_every_word_and_marks_the_newest_message():
+    rows = B.wrap_lines(["one two three", "four five six seven"], 9, 10)
+    assert " ".join(r[0] for r in rows).split() == "one two three four five six seven".split()
+    assert [r[1] for r in rows] == [False, False, True, True]
+    assert all(len(r[0]) <= 9 for r in rows)
+    assert B.wrap_lines(["abcdefghij"], 4, 10) == [("abcd", True), ("efgh", True), ("ij", True)]
+    assert len(B.wrap_lines(["a b c d e f"], 1, 3)) == 3
