@@ -74,6 +74,8 @@ try {
     $script:ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
     $script:ser.MaxJsonLength = [int]::MaxValue
     $script:ser.RecursionLimit = 256
+    # A broken serializer fails on the first call (seen on some PS 7 hosts); probe it.
+    [void]$script:ser.DeserializeObject('{}')
 } catch { $script:ser = $null }
 function ConvertFrom-JsonText([string]$text) {
     if ($script:ser) { return , $script:ser.DeserializeObject($text) }
