@@ -15,4 +15,6 @@ $AmSharedFiles = @(
     # Publishing a page as a claude.ai artifact (docs/publishing-artifacts.md). Each skill that publishes gets its own copy,
     # because an installed skill cannot read files above its own folder. Add one line here for each such skill.
     @{ Source = 'docs/publishing-artifacts.md';                Copy = 'skills/am-markup-intake/references/publishing-artifacts.md' }
+    # JSON helper for Windows PowerShell 5.1 (no 2 MB limit, arrays stay arrays). The scripts/lib file is the source.
+    @{ Source = 'scripts/lib/am-json.ps1'; Copy = 'skills/am-schedule-view/scripts/lib/am-json.ps1' }
 )
