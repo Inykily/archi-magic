@@ -176,8 +176,9 @@ try {
     Move-Item (Join-Path $t 'skills\am-grilling') (Join-Path $t 'plugins\rhino\skills\am-grilling')
     Set-Text (Join-Path $t 'plugins\rhino\.claude-plugin\plugin.json') '{ "name": "archi-magic-rhino" }'
     Add-MarketEntry $t 'archi-magic-rhino' './plugins/rhino'
-    # The tree already holds the revit pilot, so this case adds a second split manifest (rhino).
-    Expect 'legitimate: one skill moved to a plugin -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('(?s)Checked split plugin manifests: {0}; .*PASS' -f ($n.Plugins + 1))
+    # The tree already holds both pilots (rhino + revit), so moving a skill into the
+    # existing rhino plugin adds no new split manifest.
+    Expect 'legitimate: one skill moved to a plugin -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('(?s)Checked split plugin manifests: {0}; .*PASS' -f $n.Plugins)
 
     # b1. Break: a moved skill over 300 lines without house rules. am-grilling is 80 lines
     # (35 without the tail), so 266 filler lines before the house rules make 301.
