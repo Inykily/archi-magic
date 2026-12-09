@@ -208,9 +208,17 @@ try {
     Expect 'break: split manifest pins version -> red' (Invoke-Check 'check-version-bump.ps1' $t) $true 'pins "version"'
 
     # 8. Break: sync-house-rules finds no SKILL.md (a wrong layout must not pass silently).
+    # The tree already holds a split skill (pilot 2), so skills/ alone is not all of them:
+    # remove plugins/ too, or the check still finds one SKILL.md and stays green.
     $t = New-Tree 'm8'
     Remove-Item -Recurse -Force (Join-Path $t 'skills')
+    Remove-Item -Recurse -Force (Join-Path $t 'plugins')
     Expect 'break: sync-house-rules zero matches -> red' (Invoke-Check 'sync-house-rules.ps1' $t) $true 'no SKILL.md found'
+
+    # 8a. Legitimate: with skills/ gone, sync-house-rules still updates the split skill.
+    $t = New-Tree 'm8a'
+    Remove-Item -Recurse -Force (Join-Path $t 'skills')
+    Expect 'legitimate: sync-house-rules updates plugins skill -> green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged am-revit-api-docs'
 
     # 8b. Break: a Rhino script prints bare JSON (Rhino noise lines make it unparseable).
     $t = New-Tree 'm8b'
