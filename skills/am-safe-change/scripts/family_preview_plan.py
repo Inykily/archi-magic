@@ -5,10 +5,14 @@ from __future__ import print_function
 import argparse
 import json
 import math
+import os
 import re
 import sys
 
 from focus_view_preview import close_values, load, triple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from run_record import run_problem  # noqa: E402
 
 
 VIEW_NAME = "Archi Magic Family Preview"
@@ -159,6 +163,13 @@ def verify_run(plan, record, kept=False):
     envelope = record.get("response", record)
     expected = ("modify", "committed") if kept else ("dry_run", "rolled_back")
     approvals = ("user", "auto") if kept else (None,)
+    problem = run_problem(
+        envelope, ("run_id", "mode", "decision"),
+        (("mode", (expected[0],)), ("decision", (expected[1],)), ("approval", approvals)),
+        ("reckless", "failures", "dialogs", "blocked", "closed_documents", "unclosed_documents"),
+        "a run record with the requested outcome")
+    if problem:
+        raise ValueError(problem)
     if ((envelope.get("mode"), envelope.get("decision")) != expected
             or envelope.get("approval") not in approvals or not envelope.get("run_id")
             or any(envelope.get(key) for key in ("reckless", "failures", "dialogs", "blocked", "closed_documents",
