@@ -176,7 +176,9 @@ try {
     Move-Item (Join-Path $t 'skills\am-grilling') (Join-Path $t 'plugins\rhino\skills\am-grilling')
     Set-Text (Join-Path $t 'plugins\rhino\.claude-plugin\plugin.json') '{ "name": "archi-magic-rhino" }'
     Add-MarketEntry $t 'archi-magic-rhino' './plugins/rhino'
-    Expect 'legitimate: one skill moved to a plugin -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false '(?s)Checked split plugin manifests: 1; .*PASS'
+    # The tree already holds both pilots (rhino + revit), so moving a skill into the
+    # existing rhino plugin adds no new split manifest.
+    Expect 'legitimate: one skill moved to a plugin -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('(?s)Checked split plugin manifests: {0}; .*PASS' -f $n.Plugins)
 
     # b1. Break: a moved skill over 300 lines without house rules. am-grilling is 80 lines
     # (35 without the tail), so 266 filler lines before the house rules make 301.
@@ -201,7 +203,7 @@ try {
     Add-LinesBeforeHouseRules $md 1
     Expect 'break: moved skill at 301 lines -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'lines without house rules; max is 300'
 
-    # b4. Legitimate: the control tree stays green even though 5 flat skills are over 300 lines.
+    # b4. Legitimate: the control tree stays green even though 4 flat skills are over 300 lines.
     $t = New-Tree 'mb4'
     Expect 'legitimate: flat skills over 300 lines -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'PASS'
 
@@ -211,12 +213,19 @@ try {
     Expect 'break: split manifest pins version -> red' (Invoke-Check 'check-version-bump.ps1' $t) $true 'pins "version"'
 
     # 8. Break: sync-house-rules finds no SKILL.md (a wrong layout must not pass silently).
+    # The tree already holds a split skill (pilot 2), so skills/ alone is not all of them:
+    # remove plugins/ too, or the check still finds one SKILL.md and stays green.
     $t = New-Tree 'm8'
     Remove-Item -Recurse -Force (Join-Path $t 'skills')
     # A pilot may already have moved a skill to plugins/: remove that too, so this
     # case still has zero SKILL.md files, which is its premise.
     Remove-Item -Recurse -Force (Join-Path $t 'plugins') -ErrorAction SilentlyContinue
     Expect 'break: sync-house-rules zero matches -> red' (Invoke-Check 'sync-house-rules.ps1' $t) $true 'no SKILL.md found'
+
+    # 8a. Legitimate: with skills/ gone, sync-house-rules still updates the split skill.
+    $t = New-Tree 'm8a'
+    Remove-Item -Recurse -Force (Join-Path $t 'skills')
+    Expect 'legitimate: sync-house-rules updates plugins skill -> green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged am-revit-api-docs'
 
     # 8b. Break: a Rhino script prints bare JSON (Rhino noise lines make it unparseable).
     $t = New-Tree 'm8b'
@@ -265,10 +274,11 @@ try {
     Expect 'break: deny list line matches empty text -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t, '-PrivateTerms', $terms)) $true 'deny list line 2 matches empty text'
 
     # 9. Legitimate: a simulated split stays green for every check. Every skill moves
-    # except the 5 over the 300-line cap (am-revit-api-docs, am-model-health,
-    # am-safe-change, am-issue-board, am-markup-intake): they stay flat in skills/ and
-    # get their split pass when they move. A full split of the current tree cannot be
-    # green until then, so the mixed layout is the split this test can prove.
+    # except the 4 over the 300-line cap (am-model-health, am-safe-change,
+    # am-issue-board, am-markup-intake): they stay flat in skills/ and get their split
+    # pass when they move. am-revit-api-docs already moved (pilot 2). A full split of
+    # the current tree cannot be green until then, so the mixed layout is the split
+    # this test can prove.
     $t = New-Tree 'split'
     $groups = @{
         core  = @('am-welcome', 'am-grilling', 'am-grill-me')
@@ -276,7 +286,7 @@ try {
     }
     $all = @(Get-ChildItem (Join-Path $t 'skills') -Directory | ForEach-Object Name)
     $groups.revit = @($all | Where-Object { $groups.core -notcontains $_ -and $groups.rhino -notcontains $_ })
-    $overCap = @('am-revit-api-docs', 'am-model-health', 'am-safe-change', 'am-issue-board', 'am-markup-intake')
+    $overCap = @('am-model-health', 'am-safe-change', 'am-issue-board', 'am-markup-intake')
     $groups.revit = @($groups.revit | Where-Object { $overCap -notcontains $_ })
     foreach ($g in $groups.Keys) {
         New-Item -ItemType Directory -Force (Join-Path $t "plugins\$g\skills") | Out-Null
