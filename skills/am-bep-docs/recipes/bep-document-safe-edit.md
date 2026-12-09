@@ -28,6 +28,14 @@ Do these checks in this order. Stop at the first failure and tell the user.
 7. Run `cmp` again between the new file and the synced file. This proves the install.
 8. Read the result back (section 6).
 
+`scripts/safe_install.py` does steps 1 to 7. It refuses when a check fails and changes nothing then.
+
+```powershell
+python scripts/safe_install.py "C:/work/BEP.docx" "C:/synced/BEP.docx" --last-installed "C:/work/BEP.last-installed.docx" --dry-run
+```
+
+Run it with `--dry-run` first. Then run it again without `--dry-run`. It copies the file next to the target under a temp name, checks that it opens and has the same size and hash, keeps a dated backup, and replaces the target. Exit code 1 means a check refused the install. Read the `problems` list. Do not delete a lock file to get past it.
+
 Each install makes a new version on the cloud platform. After each install, check the version number on the platform.
 
 A file that is only a cloud placeholder (not downloaded yet) is not tested. Ask the user to download it first.
@@ -37,15 +45,23 @@ A file that is only a cloud placeholder (not downloaded yet) is not tested. Ask 
 - Edit leaf paragraphs only. A paragraph that contains `w:txbxContent` is a text-box anchor. If you rewrite its text, you delete the text box.
 - Search `body.iter(qn('w:p'))`, not `doc.paragraphs`. Then you find paragraphs in table cells.
 - When you write into a table cell, keep the format of the first run. Remove the character style, the color and the underline. For an empty cell, copy the run format from a neighbor cell. If you skip this step, new cells get a large default font.
-- To replace table rows, clone a template row. Check the row count before and after.
+- To replace table rows, clone a template row. Check the row count before and after. `scripts/docx_table_rows.py` does this. It needs python-docx. It writes a new file, copies the run format of the template row, copies the format from a neighbor cell for an empty cell, and refuses merged cells and text-box anchors.
+
+```powershell
+python scripts/docx_table_rows.py "work.docx" "work-new.docx" --table 3 --rows rows.json
+```
 - `table.columns[i]` fails with an IndexError on a table with merged cells. Use `row.cells[i]` and check the cell count of the first row.
 - Text in text boxes, tracked changes and fields is not read by every script. State which parts you could not check.
 
 ## 4. Refresh the Word file and check the PDF
 
 1. Open the document in Word through COM. Update every table of contents. Save.
-2. Export a PDF.
-3. Check the PDF with a PDF library: the page count, and that each appendix heading is on the page that the table of contents gives.
+2. Export a PDF. `scripts/refresh-export-word.ps1` does both on a local copy. It needs desktop Word. It stops with "Word not found" (exit 3) when Word is missing.
+3. Check the PDF with `scripts/pdf_toc_check.py` (needs pypdf). It compares the page that the table of contents gives with the page where each heading really is.
+
+```powershell
+python scripts/pdf_toc_check.py "work.docx" "work.pdf" --expect-pages 24
+```
 4. Run the COM script through the PowerShell tool. If the execution policy blocks `powershell -File`, tell the user. Do not change the policy.
 
 A Word save after your script makes a new version on the platform. Check the version number.
@@ -56,7 +72,11 @@ The answers column belongs to the reviewers. Never change it.
 
 1. Before the edit, read the whole answers column into memory.
 2. Make the edit on the copy.
-3. After the edit, read the column again. If any value differs, stop. Do not install the file.
+3. After the edit, read the column again. If any value differs, stop. Do not install the file. `scripts/column_guard.py` does this check on two copies. Exit code 1 means the column changed.
+
+```powershell
+python scripts/column_guard.py "before.xlsx" "after.xlsx" --sheet "Open items" --header "Answer"
+```
 4. Before you write a cell, assert its old value. A stale row map then fails loudly.
 
 ## 6. Read back after the edit

@@ -7,7 +7,8 @@ import math
 from pathlib import Path
 import sys
 
-from sheet_creation_preview import SHA256, bounded, checked_run, element_id, encode, fields, load, text, token, uid
+from sheet_creation_preview import (SHA256, add_run_id_arguments, bounded, checked_run, element_id, encode, fields, load,
+                                    run_record_paths, text, token, uid)
 from view_duplicate_preview import read_payload
 
 MAX_ROWS = 50
@@ -296,7 +297,7 @@ def same_placement_batch(left, right, *, exact_ids=False):
 
 
 def check_receipt_record(plan, record, outcome):
-    changes = checked_run(record, outcome)
+    changes = checked_run(record, outcome, mode="dry_run" if outcome == "rolled_back" else "modify")
     receipt = read_payload(record, "receipt_json")
     ids = set(receipt_ids(plan, receipt))
     added = changes.get("added_ids")
@@ -317,7 +318,7 @@ def verify_outcome(plan, record, fresh, outcome, dry=None):
     if len(identifiers) != len(set(identifiers)):
         raise ValueError("Use distinct Revit runs for the dry run, real run, and independent read.")
     receipt = check_receipt_record(plan, record, outcome)
-    changes = checked_run(fresh, "rolled_back")
+    changes = checked_run(fresh, "rolled_back", mode="query")
     if any(changes[key] for key in ("added_count", "modified_count", "deleted_count")):
         raise ValueError("The independent Revit query reported model changes.")
     if outcome != "rolled_back":
@@ -343,13 +344,15 @@ def main(argv=None):
     parser.add_argument("--fresh", type=Path, help="Full independent Revit query record")
     parser.add_argument("--decision", choices=("rolled_back", "discarded", "committed"))
     parser.add_argument("--dry-run", type=Path, help="Full approved dry-run record for the real run")
+    add_run_id_arguments(parser)
     args = parser.parse_args(argv)
     try:
-        if args.run or args.fresh or args.decision or args.dry_run:
-            if not all((args.run, args.fresh, args.decision)):
+        run, fresh, dry_run = run_record_paths(args)
+        if run or fresh or args.decision or dry_run:
+            if not all((run, fresh, args.decision)):
                 raise ValueError("Verification needs --run, --fresh, and --decision.")
-            result = verify_outcome(load(args.source), load(args.run, envelope=True), load(args.fresh, envelope=True),
-                                    args.decision, load(args.dry_run, envelope=True) if args.dry_run else None)
+            result = verify_outcome(load(args.source), load(run, envelope=True), load(fresh, envelope=True),
+                                    args.decision, load(dry_run, envelope=True) if dry_run else None)
         else:
             snapshot = load(args.source, envelope=True)
             if isinstance(snapshot, dict) and "result" in snapshot:

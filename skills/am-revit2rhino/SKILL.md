@@ -1,11 +1,11 @@
 ---
 name: am-revit2rhino
-description: Send the active Revit 3D view to Rhino 8 on the same PC. The user picks one of two routes. DWG route - Revit's own DWG export of the 3D view (ACIS solids, internal origin; it writes a file and does not change the model), then an import into Rhino with an explicit unit. Mesh route - read element meshes and element ids with a read-only query, then rebuild them in Rhino as meshes with the Revit element id as user text, for traceability (slower on big views). Both routes check that a target .3dm is not open, label the units, and report counts. Use when the user asks to "send this view to Rhino", "Revit to Rhino", "export the 3D view to Rhino", "bring the Revit model into Rhino", "Revit meshes with element ids in Rhino". NOT for Rhino to Revit (use am-rhino2revit), NOT for a 3D viewer page (use am-model-viewer), and NOT for connecting Claude to Rhino (use am-rhino-setup).
+description: Send the active Revit 3D view to Rhino 8 or 9 on the same PC. The user picks one of two routes. DWG route - Revit's own DWG export of the 3D view (ACIS solids, internal origin; it writes a file and does not change the model), then an import into Rhino with an explicit unit. Mesh route - read element meshes and element ids with a read-only query, then rebuild them in Rhino as meshes with the Revit element id as user text, for traceability (slower on big views). Both routes check that a target .3dm is not open, label the units, and report counts. Use when the user asks to "send this view to Rhino", "Revit to Rhino", "export the 3D view to Rhino", "bring the Revit model into Rhino", "Revit meshes with element ids in Rhino". NOT for Rhino to Revit (use am-rhino2revit), NOT for a 3D viewer page (use am-model-viewer), and NOT for connecting Claude to Rhino (use am-rhino-setup).
 ---
 
 # am-revit2rhino
 
-Sends the geometry of one Revit 3D view to Rhino 8 on the same PC. Revit and Rhino must both run on this PC.
+Sends the geometry of one Revit 3D view to Rhino 8 or 9 on the same PC. Revit and Rhino must both run on this PC.
 
 Two terms:
 - **Internal origin**: the 0,0,0 point of Revit's own coordinates. Both routes keep it, so the geometry lands at the same coordinates in Rhino.

@@ -2,6 +2,8 @@
 
 Use this recipe when the user asks to "make the next massing option", "make opt N.1 from opt N", or to change tower heights or arm angles in a new iteration file. Read `rhino-gotchas.md` first.
 
+For design comments on a block-based model that must stay editable (swap, move, trim), use `design-iteration-method.md` (#383) instead. For every image, use Rendered mode, never Raytraced. Set the viewports to Shaded before every save (see "Raytraced hangs Rhino (#382)" in `rhino-gotchas.md`).
+
 ## 1. Ask the key questions once
 
 Ask in one AskUserQuestion round (max 4 questions). Let the user type a free answer for each, because answers like "flip the current stepping" or "opt1 already meets the rule" do not fit fixed options.
@@ -39,10 +41,10 @@ Do not ask for facts you can read from the model (layer names, units, current he
 
 1. Run `rhino_massing_check.py` with `INPUTS = {"layers": ["<new option layer>"], "base_layers": ["<base option layer>"], "sliver_area": <small area>}`.
 2. Report `NOT_SOLID`, `SLIVER_FACES` and `DOWNWARD_FACES`, and the volume change against the base option.
-3. Check by picture with a fixed camera (code in `rhino-gotchas.md`). Restore the view after.
+3. Check by picture with a fixed camera (code in `rhino-gotchas.md`) in Rendered mode, not Raytraced (#382). Restore the view after.
 
 ## 6. Save and verify
 
-1. Save the new file with `save_doc`. It saves a copy: the Rhino window keeps its old file path. It overwrites an existing file with no warning, so use a new name.
+1. Set every viewport to Shaded (#382). Save the new file with `save_doc`. It saves a copy: the Rhino window keeps its old file path. It overwrites an existing file with no warning, so use a new name.
 2. Read the saved file with `File3dm.Read`. Its units and absolute tolerance must equal the source file's values.
 3. Report both files' units and tolerances, the new layer names, and the check results.

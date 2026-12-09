@@ -3,10 +3,13 @@
 import argparse
 import hashlib
 import json
-import os
 from pathlib import Path
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from run_record import GET_RUN_HINT, default_run_dir, find_run_record, quoted_list  # noqa: E402
 
 
 def element_id(value):
@@ -52,14 +55,6 @@ REQUIRED_FIELDS = (
     "mode", "status", "decision", "run_id", "exit_code", "error", "result_truncated",
     "blocked", "failures", "dialogs", "warnings", "closed_documents", "unclosed_documents",
 )
-GET_RUN_HINT = "save the get_run record for this run_id, not the run_modify response."
-
-
-def quoted_list(names):
-    quoted = ["'" + name + "'" for name in names]
-    if len(quoted) <= 2:
-        return " and ".join(quoted)
-    return ", ".join(quoted[:-1]) + " and " + quoted[-1]
 
 
 def dry_run_problem(run):
@@ -123,30 +118,6 @@ def verify_dry_run(by_id, saved):
 def load(path):
     with open(path, encoding="utf-8-sig") as stream:
         return json.load(stream)
-
-
-def default_run_dir():
-    appdata = os.environ.get("APPDATA")
-    if not appdata:
-        raise ValueError("APPDATA is not set. Give --run-dir.")
-    return Path(appdata) / "pyRevit" / "agent" / "runs"
-
-
-def find_run_record(run_dir, run_id):
-    """Find <run_dir>/<date>-<time>-<run_id>/response.json, the runtime's own record."""
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id):
-        raise ValueError("The run id has characters that are not allowed.")
-    run_dir = Path(run_dir)
-    if not run_dir.is_dir():
-        raise ValueError(f"Run folder not found: {run_dir}")
-    hits = [folder / "response.json" for folder in run_dir.iterdir()
-            if folder.is_dir() and (folder.name == run_id or folder.name.endswith("-" + run_id))
-            and (folder / "response.json").is_file()]
-    if not hits:
-        raise ValueError(f"No run folder with response.json for run id {run_id} in {run_dir}.")
-    if len(hits) > 1:
-        raise ValueError(f"{len(hits)} run folders match run id {run_id}. Use a longer run id or --dry-run.")
-    return hits[0]
 
 
 def main():

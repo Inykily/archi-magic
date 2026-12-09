@@ -551,6 +551,8 @@ def choose(sheets, single, pages, prefer, prefer_prefix, sources=None):
             entry["number_in_source"] = pick["number"]
         if named and sources is not None:
             entry["source_from_list"] = named
+        if (s.get("list_name") or "").strip():
+            entry["list_name"] = s["list_name"].strip()
         plan.append(entry)
     return plan, missing
 

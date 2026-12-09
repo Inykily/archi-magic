@@ -1,6 +1,6 @@
 ---
 name: am-rhino-area-report
-description: Read-only area report of the open Rhino 8 document through McNeel's rhino-mcp tools. It totals the areas of closed planar curves, single planar surfaces and hatches by layer (and optionally by a user text key such as "Room"), in document units with m2 and ft2, lists what it skipped and why, and can save the table as a CSV file. Use when the user asks "Rhino areas", "area by layer in Rhino", "area takeoff from Rhino", "sum the closed curves", "Rhino area schedule to CSV". NOT for Revit rooms (use am-area-report), NOT for model problems (use am-rhino-model-health), and NOT for connecting Claude to Rhino (use am-rhino-setup).
+description: Read-only area report of the open Rhino 8 or 9 document through McNeel's rhino-mcp tools. It totals the areas of closed planar curves, single planar surfaces and hatches by layer (and optionally by a user text key such as "Room"), in document units with m2 and ft2, lists what it skipped and why, and can save the table as a CSV file. Use when the user asks "Rhino areas", "area by layer in Rhino", "area takeoff from Rhino", "sum the closed curves", "Rhino area schedule to CSV". NOT for Revit rooms (use am-area-report), NOT for model problems (use am-rhino-model-health), and NOT for connecting Claude to Rhino (use am-rhino-setup).
 ---
 
 # am-rhino-area-report

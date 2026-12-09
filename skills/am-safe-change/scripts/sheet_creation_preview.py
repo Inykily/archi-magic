@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import re
 import sys
@@ -12,6 +13,9 @@ import unicodedata
 from uuid import UUID
 
 from view_duplicate_preview import element_id, read_payload
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from run_record import record_path, run_problem  # noqa: E402
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_SHEETS = 10000
@@ -290,6 +294,17 @@ def snapshot_payload(data):
 
 def checked_run(record, outcome, *, mode=None):
     expected = "rejected" if outcome == "discarded" else "ok"
+    expect = [("status", (expected,)), ("decision", (outcome,))]
+    required = ["status", "decision", "run_id", "changes"]
+    if mode is not None:
+        required += ["mode", "exit_code", "result_truncated"]
+        expect += [("mode", (mode,)), ("exit_code", (0,)), ("result_truncated", (False,))]
+        if mode != "modify":
+            expect.append(("approval", (None,)))
+    problem = run_problem(record, required, expect, ("error", "failures", "dialogs", "blocked", "warnings",
+                                                     "unclosed_documents"), "a run record with the required outcome")
+    if problem:
+        raise ValueError(problem)
     exit_code = record.get("exit_code")
     if (record.get("decision") != outcome or record.get("status") != expected
             or (mode is not None and (record.get("mode") != mode or record.get("result_truncated") is not False
@@ -350,6 +365,23 @@ def verify_outcome(plan, record, fresh, outcome, dry=None):
     return receipt
 
 
+def add_run_id_arguments(parser):
+    """Let each get_run record be read from the runtime's run folder by run id."""
+    parser.add_argument("--run-id", help="Read --run from the runtime's run folder")
+    parser.add_argument("--fresh-run-id", help="Read --fresh from the runtime's run folder")
+    parser.add_argument("--dry-run-id", help="Read --dry-run from the runtime's run folder")
+    parser.add_argument("--run-dir", type=Path, help="Run folder for the run ids (default: %%APPDATA%%\\pyRevit\\agent\\runs)")
+
+
+def run_record_paths(args):
+    if args.run_dir and not (args.run_id or args.fresh_run_id or args.dry_run_id):
+        raise ValueError("--run-dir needs a run id option.")
+    found = tuple(record_path(path, run_id, args.run_dir, name) for path, run_id, name in (
+        (args.run, args.run_id, "--run"), (args.fresh, args.fresh_run_id, "--fresh"),
+        (args.dry_run, args.dry_run_id, "--dry-run")))
+    return tuple(Path(item) if item else None for item in found)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Snapshot or approved preview JSON")
@@ -357,13 +389,15 @@ def main(argv=None):
     parser.add_argument("--fresh", type=Path, help="Independent read or kept verification record")
     parser.add_argument("--decision", choices=("rolled_back", "discarded", "committed"))
     parser.add_argument("--dry-run", type=Path, help="Full approved dry-run record before Keep")
+    add_run_id_arguments(parser)
     args = parser.parse_args(argv)
     try:
-        if args.run or args.fresh or args.decision or args.dry_run:
-            if not all((args.run, args.fresh, args.decision)):
+        run, fresh, dry_run = run_record_paths(args)
+        if run or fresh or args.decision or dry_run:
+            if not all((run, fresh, args.decision)):
                 raise ValueError("Verification needs --run, --fresh, and --decision.")
-            result = verify_outcome(load(args.source), load(args.run, envelope=True), load(args.fresh, envelope=True),
-                                    args.decision, load(args.dry_run, envelope=True) if args.dry_run else None)
+            result = verify_outcome(load(args.source), load(run, envelope=True), load(fresh, envelope=True),
+                                    args.decision, load(dry_run, envelope=True) if dry_run else None)
         else:
             result = compute(snapshot_payload(load(args.source, envelope=True)))
         print(encode(result))

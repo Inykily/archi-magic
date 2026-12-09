@@ -25,7 +25,15 @@ Usage:
       sheet (for example "CD #3"). Each item gets "source" (empty when the cell is empty), and the
       script prints one SOURCE VALUE line per value. find_sources.py --source-map uses it.
 
-The file is opened read-only. Nothing in the workbook changes.
+  --name-col LETTER (with --number-col only): a column that holds the wanted bookmark of each
+      sheet (for example a "list name" column). Each item gets "list_name" (empty when the cell is
+      empty). compile_set.py --bookmark-source list uses it: the list name when filled, else the
+      file name.
+  --work-dir FOLDER: where the script puts a copy of the list when Excel has the file open
+      (default: a folder am-pdf-set-compile in the temp folder).
+
+The file is opened read-only. Nothing in the workbook changes. When the file is locked (open in
+Excel), the script prints LIST LOCKED, copies the file to the work folder, and reads the copy.
 Exit codes: 0 ok, 2 bad arguments or bad file, 3 openpyxl is missing.
 """
 import argparse
@@ -33,7 +41,9 @@ import datetime
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # also under python -I
 
 
@@ -104,7 +114,29 @@ def looks_like_sheet(text):
     return bool(SHEET_LIKE.match(text or ""))
 
 
-def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None, headers=None, source_col=None):
+def open_workbook(openpyxl, path, work_dir=None):
+    """Open the list read-only. When the file is locked (open in Excel), copy it to the work
+    folder and open the copy. Return (workbook, path that was read, copied True or False).
+    Raises OSError with one plain line when the copy fails too."""
+    try:
+        return openpyxl.load_workbook(path, read_only=True, data_only=True), path, False
+    except PermissionError:
+        pass
+    work_dir = work_dir or os.path.join(tempfile.gettempdir(), "am-pdf-set-compile")
+    base, ext = os.path.splitext(os.path.basename(path))
+    copy = os.path.join(work_dir, base + " (copy)" + ext)
+    print("LIST LOCKED  %s is open in another program (Excel). Reading a copy: %s" % (path, copy))
+    try:
+        os.makedirs(work_dir, exist_ok=True)
+        shutil.copyfile(path, copy)
+    except OSError as e:
+        raise OSError("LIST NOT READ  %s is locked and cannot be copied (%s). "
+                      "Close the file in Excel, or save a copy of it, then run again." % (path, e))
+    return openpyxl.load_workbook(copy, read_only=True, data_only=True), copy, True
+
+
+def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None, headers=None, source_col=None,
+            name_col=None):
     """Return the marked sheets from a list of row tuples (pure logic, used by the tests).
     mark_col None means every row with a sheet number. Then a number cell that does not look
     like a sheet number is a group header: it is skipped, added to headers as (row, text), and
@@ -132,6 +164,8 @@ def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None
             item["group"] = group
         if source_col is not None:
             item["source"] = get(source_col)
+        if name_col is not None:
+            item["list_name"] = get(name_col)
         out.append(item)
     return out
 
@@ -145,13 +179,13 @@ def parse_block(text, mark_default=None):
     return col_index(parts[0]), col_index(parts[1]), mark
 
 
-def extract_blocks(rows, blocks, header_rows=3, group_col=None, headers=None, source_col=None):
+def extract_blocks(rows, blocks, header_rows=3, group_col=None, headers=None, source_col=None, name_col=None):
     """Pure logic: read each (number, title, mark) block in order into one list. Each item gets
     "block" (1-based) when there is more than one block. headers: {block: [(row, text)]}."""
     out = []
     for k, (num, title, mark) in enumerate(blocks, start=1):
         got = extract(rows, num, title, mark, header_rows, group_col,
-                      None if headers is None else headers.setdefault(k, []), source_col)
+                      None if headers is None else headers.setdefault(k, []), source_col, name_col)
         if len(blocks) > 1:
             for g in got:
                 g["block"] = k
@@ -184,10 +218,12 @@ def main(argv=None):
                     help="NUMBER:TITLE[:MARK] column letters of one block (repeat, in reading order)")
     ap.add_argument("--header-rows", type=int, default=3)
     ap.add_argument("--source-col", help="column that names the source issue of each sheet (for find_sources.py --source-map)")
+    ap.add_argument("--name-col", help="column with the wanted bookmark of each sheet (for compile_set.py --bookmark-source list)")
+    ap.add_argument("--work-dir", help="folder for the copy of a locked list (default: temp folder)")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
     from winpath import fix_args  # Git Bash /c/... paths on Windows
-    fix_args(a, ("xlsx", "json"))
+    fix_args(a, ("xlsx", "json", "work_dir"))
     for stream in (sys.stdout, sys.stderr):  # file names can hold characters the Windows console code page lacks
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
@@ -202,7 +238,11 @@ def main(argv=None):
     if not a.xlsx:
         ap.print_usage()
         return 2
-    wb = openpyxl.load_workbook(a.xlsx, read_only=True, data_only=True)
+    try:
+        wb, _, _ = open_workbook(openpyxl, a.xlsx, a.work_dir)
+    except OSError as e:
+        print(e)
+        return 2
     if a.columns:
         tabs = [wb[a.tab]] if a.tab else wb.worksheets
         for ws in tabs:
@@ -226,6 +266,9 @@ def main(argv=None):
     if a.source_col and a.block:
         print("--source-col works with --number-col only. One source column cannot serve two column blocks.")
         return 2
+    if a.name_col and a.block:
+        print("--name-col works with --number-col only. One name column cannot serve two column blocks.")
+        return 2
     ws = wb[a.tab]
     rows = list(ws.iter_rows(values_only=True))
     mark = None if a.all_rows else (col_index(a.mark_col) if a.mark_col else None)
@@ -247,10 +290,11 @@ def main(argv=None):
     headers = {}
     try:
         source = col_index(a.source_col) if a.source_col else None
+        name = col_index(a.name_col) if a.name_col else None
     except ValueError as e:
         print("Bad column:", e)
         return 2
-    sheets = extract_blocks(rows, blocks, a.header_rows, group, headers, source)
+    sheets = extract_blocks(rows, blocks, a.header_rows, group, headers, source, name)
     mark = blocks[0][2]
     head = "(all rows)" if mark is None else " | ".join(
         cell_text(rows[r][mark]) for r in range(min(a.header_rows, len(rows))) if mark < len(rows[r]) and cell_text(rows[r][mark]))
@@ -270,6 +314,9 @@ def main(argv=None):
             counts[s["source"]] = counts.get(s["source"], 0) + 1
         for v in sorted(counts):
             print("SOURCE VALUE  %s  %d sheets" % (v or "(empty: normal rules)", counts[v]))
+    if name is not None:
+        filled = sum(1 for s in sheets if s["list_name"])
+        print("LIST NAME COLUMN  %s  %d of %d sheets have a list name" % (col_letter(name), filled, len(sheets)))
     seen = {}
     for s in sheets:
         seen[s["sheet"].upper()] = seen.get(s["sheet"].upper(), 0) + 1

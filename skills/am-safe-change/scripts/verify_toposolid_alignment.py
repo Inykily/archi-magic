@@ -3,10 +3,14 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 
 from toposolid_grade_check import finite
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from run_record import run_problem  # noqa: E402
 
 TRANSACTION = "Try reviewed Toposolid alignment and roll back"
 LIMIT = 2 * 1024 * 1024
@@ -26,6 +30,14 @@ def load_record(path, mode):
     record = raw.get("response", raw)
     run_id = record.get("run_id")
     decisions = ("rolled_back",) if mode == "query" else ("no_changes", "rolled_back")
+    problem = run_problem(
+        record, ("run_id", "mode", "status", "decision", "exit_code", "result_truncated", "changes", "result"),
+        (("mode", (mode,)), ("status", ("ok",)), ("decision", decisions), ("exit_code", (0,)),
+         ("result_truncated", (False,)), ("approval", (None,))),
+        ("error", "warnings", "failures", "dialogs", "blocked", "closed_documents", "unclosed_documents", "reckless"),
+        "a clean {} record".format(mode))
+    if problem:
+        raise ValueError(problem)
     if (record.get("mode") != mode or record.get("status") != "ok" or record.get("decision") not in decisions
             or not isinstance(run_id, str) or not run_id.strip()
             or type(record.get("exit_code")) is not int or record["exit_code"] != 0
