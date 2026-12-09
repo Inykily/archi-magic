@@ -1,0 +1,34 @@
+{
+  "kind": "accessibility-read",
+  "document": "Example Model",
+  "levels": [
+    {"id": 1, "name": "Level 1", "elevation_ft": 0.0, "rooms": 6, "doors": 5, "in_scope": true},
+    {"id": 2, "name": "Level 2", "elevation_ft": 12.0, "rooms": 4, "doors": 3, "in_scope": true}
+  ],
+  "rooms": [
+    {"id": 1, "number": "101", "name": "ENTRY LOBBY", "level": "Level 1", "area_ft2": 240.0, "boundary": {"outer": [[0, 0], [20, 0], [20, 12], [0, 12]], "inner": []}},
+    {"id": 2, "number": "102", "name": "CORRIDOR", "level": "Level 1", "area_ft2": 160.0, "boundary": {"outer": [[20, 0], [60, 0], [60, 4], [20, 4]], "inner": []}},
+    {"id": 3, "number": "103", "name": "OFFICE", "level": "Level 1", "area_ft2": 320.0, "boundary": {"outer": [[20, 4], [40, 4], [40, 20], [20, 20]], "inner": []}},
+    {"id": 4, "number": "104", "name": "TOILET", "level": "Level 1", "area_ft2": 36.0, "boundary": null},
+    {"id": 5, "number": "E1", "name": "ELEVATOR 1", "level": "Level 1", "area_ft2": 36.0, "boundary": {"outer": [[60, 0], [66, 0], [66, 6], [60, 6]], "inner": []}},
+    {"id": 6, "number": "105", "name": "SERVICE PASSAGE", "level": "Level 1", "area_ft2": 20.0, "boundary": null},
+    {"id": 11, "number": "E1", "name": "ELEVATOR 1", "level": "Level 2", "area_ft2": 36.0, "boundary": {"outer": [[60, 0], [66, 0], [66, 6], [60, 6]], "inner": []}},
+    {"id": 12, "number": "201", "name": "HALL", "level": "Level 2", "area_ft2": 140.0, "boundary": {"outer": [[20, 0], [60, 0], [60, 3.5], [20, 3.5]], "inner": []}},
+    {"id": 14, "number": "202", "name": "BALCONY", "level": "Level 2", "area_ft2": 240.0, "boundary": {"outer": [[0, 0], [20, 0], [20, 12], [0, 12]], "inner": []}},
+    {"id": 15, "number": "203", "name": "STORE", "level": "Level 2", "area_ft2": 100.0, "boundary": {"outer": [[20, 10], [30, 10], [30, 20], [20, 20]], "inner": []}}
+  ],
+  "doors": [
+    {"id": 1, "mark": "D1", "level": "Level 1", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 1, "to_room": 2, "location": [20.0, 2.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 2, "mark": "D2", "level": "Level 1", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 2, "to_room": 3, "location": [22.0, 4.0], "facing": [0.0, 1.0], "hand": [1.0, 0.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 3, "mark": "D3", "level": "Level 1", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 3, "to_room": 4, "location": [40.0, 12.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 4, "mark": "D4", "level": "Level 1", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": null, "to_room": 1, "location": [0.0, 6.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 5, "mark": "D5", "level": "Level 1", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 2, "to_room": 5, "location": [60.0, 2.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 6, "mark": "D6", "level": "Level 2", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 12, "to_room": 11, "location": [60.0, 2.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 7, "mark": "D7", "level": "Level 2", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 14, "to_room": 12, "location": [20.0, 2.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0], "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0},
+    {"id": 8, "mark": "D8", "level": "Level 2", "family": "Swing_Single", "type": "36 x 84", "width_in": 36.0, "from_room": 12, "to_room": 15, "location": [25.0, 3.5], "facing": null, "hand": null, "facing_flipped": false, "hand_flipped": false, "host_width_in": 8.0}
+  ],
+  "ramps": [
+    {"id": 301, "name": "Ramp A", "level": "Level 1", "low_level": "Level 1", "high_level": "Level 2", "slope": 0.0625, "ends": [[8.0, 6.0], [12.0, 6.0]], "max_slope_inv": 12.0}
+  ],
+  "notes": []
+}
