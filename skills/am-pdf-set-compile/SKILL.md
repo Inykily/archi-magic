@@ -11,8 +11,8 @@ A "package" is one issue of the set (for example "80% CD, 2026-11-20"). Each pac
 
 | Script | What it does |
 |---|---|
-| `scripts/read_sheet_list.py` | Shows the columns of the Excel list. Writes the sheets that one issue column marks, in list order, to JSON. Reads lists with two or more column blocks, and an optional source column. Read only. |
-| `scripts/compile_set.py` | Plans the set (dry run), builds the PDF with bookmarks, checks it, and reports the changes since the last build. `--compress` makes the file smaller. `--check-list` compares a built PDF with the list. `--edit` changes a PDF that exists: `--remove` takes sheets out, `--replace` puts a new page in place of a sheet, `--set-bookmarks` and `--bookmarks-from-title-block` rewrite bookmarks. `--check-folder` lists files newer than the pages of a built PDF. |
+| `scripts/read_sheet_list.py` | Shows the columns of the Excel list. Writes the sheets that one issue column marks, in list order, to JSON. Reads lists with two or more column blocks, and an optional source column and an optional list name column (`--name-col`). Reads a list that Excel has open (it reads a copy). Read only. |
+| `scripts/compile_set.py` | Plans the set (dry run), builds the PDF with bookmarks, checks it, and reports the changes since the last build. `--compress` makes the file smaller. `--bookmark-source list` takes each bookmark from the list name column. `--check-list` compares a built PDF with the list. `--edit` changes a PDF that exists: `--remove` takes sheets out, `--replace` puts a new page in place of a sheet, `--set-bookmarks` and `--bookmarks-from-title-block` rewrite bookmarks. `--check-folder` lists files newer than the pages of a built PDF. |
 | `scripts/title_block_titles.py` | Reads the title text of each page of a built PDF and writes a CSV (sheet, proposed bookmark, text, confidence). Read only. |
 | `scripts/rename_sheet_files.py` | Renames the sheet PDFs of a folder to the naming rule. Dry run by default. `--apply` renames. Older copies of one sheet go to `_superseded`. Writes an undo CSV. |
 | `scripts/build_package_list.py` | Merges the issue columns of one or more Excel lists into one package drawing list. Applies a "which issue wins" rule. Writes a Sheets tab and a Check tab. |
@@ -39,7 +39,7 @@ These rules are the same for every package. Do not ask the user about them again
 
 1. Only sheets that the issue column marks go in. A list tab made only for this set (no issue column) puts every row with a sheet number in: use `--all-rows`. Leave out every other PDF, and list it in the report.
 2. When one sheet number has two or more PDFs, the script first reads the sheet number in each title block. A file whose title block shows a different listed number goes to that number (NUMBER FROM TITLE BLOCK). Then the newest file (modified time) wins. List the files you ignore. A SAME NUMBER, CHECK line means a title block was not readable: show the files to the user and ask which is which.
-3. The bookmark is the PDF file name without ".pdf", on one naming rule: `<SHEET> <TITLE>`, one space after the sheet number, no leading "-" or "_" in the title, single spaces, upper case. `A-101 - Plan.pdf`, `A-101-PLAN.pdf` and `A-101 _PLAN.pdf` all give `A-101 PLAN`. The script does this and prints a NAME FIXED line for each change. Do not use the titles from the Excel list.
+3. The bookmark is the PDF file name without ".pdf", on one naming rule: `<SHEET> <TITLE>`, one space after the sheet number, no leading "-" or "_" in the title, single spaces, upper case. `A-101 - Plan.pdf`, `A-101-PLAN.pdf` and `A-101 _PLAN.pdf` all give `A-101 PLAN`. The script does this and prints a NAME FIXED line for each change. Do not use the titles from the Excel list. One exception: the user asks for the list name as the bookmark (see Package options). That name follows the same rule, and the script prints NAME FIXED when it changes it.
    A page taken from a combined PDF has no file name: its bookmark is the sheet number plus the title from the source's own bookmark. With no source bookmark, the title comes from the drawing list, and the chart says so.
 4. Bookmarks are flat (one level) and in the same order as the pages.
 5. A marked sheet with no PDF is left out. Report it as missing. Do not add a blank page.
@@ -54,6 +54,7 @@ Record these for each package. Use them on every rebuild of that package.
 | "Remove A-730 from this package" (the list still marks it) | `--exclude A-730` (repeat for each sheet). The script prints REMOVED BY USER. |
 | "If a sheet is not in folder B, take it from folder A" | `--fallback "<folder A>"`. The main folder always wins. The fallback fills only sheet numbers that the main folder does not have. The script prints FALLBACK. |
 | "Delete these sheets from this PDF" (no rebuild, no source folder) | `compile_set.py --edit "<existing.pdf>" --remove <SHEET> ... --out "<new.pdf>"`. See "Fix an existing build". |
+| "Use the list name as the bookmark" (the list has a column with the wanted bookmark, for some sheets or for all) | Read the list with `--name-col <letter>`. Build with `--bookmark-source list`. A sheet with a filled cell gets that text as its bookmark. A sheet with an empty cell gets the file name. Both follow the naming rule of Fixed rule 3. The script prints BOOKMARK FROM LIST for each bookmark that differs from the file name. Use the same option on every rebuild of that package. |
 | "Make the file smaller" | `--compress` on the build. It compresses page content and writes repeated fonts and images once. The pages look the same. Compare the SIZE line with the last build. |
 | "Memo this in the chart" (many-folder mode) | `source_chart.py --note "<SHEET>=<text>"` (repeat for each sheet), or `--notes <notes.json>` with `{"<SHEET>": "<text>"}`. The text goes in the Note column. |
 
@@ -73,6 +74,8 @@ Record these for each package. Use them on every rebuild of that package.
 4. **Read the list.**
    `python "<skill dir>\scripts\read_sheet_list.py" "<list.xlsx>" --tab "<tab>" --number-col B --title-col C --mark-col M --json "<work>\sheets.json"`
    Use your own column letters. Use a work folder such as `$env:TEMP\am-pdf-set-compile\<package>`.
+   The list can be open in Excel. The script then prints LIST LOCKED, copies the file to a work folder (`--work-dir`, default the temp folder), and reads the copy. Say so in the report. When it cannot copy the file, it prints one LIST NOT READ line: ask the user to close the list or to save a copy of it. The same copy step works for `--columns` in step 3.
+   To use the list name as the bookmark, add `--name-col <letter>` (with `--number-col`, not with `--block`).
    A list with two or more column blocks (a HINT line in step 3): use `--block` once per block, in reading order, for example `--block B:C:M --block I:J:P`. Do not run the script once per block and merge the files by hand.
 5. **Dry run.**
    `python "<skill dir>\scripts\compile_set.py" "<source folder>" "<work>\sheets.json" "<output.pdf>" --dry --report "<work>\plan.json"`
@@ -83,7 +86,8 @@ Record these for each package. Use them on every rebuild of that package.
    - Exit 6: a source PDF has more than one page. Stop and tell the user.
    - Exit 7: the check failed. Tell the user. Do not hand over the file as good.
    - Exit 8 (`--edit` only): a sheet is not in the PDF, or its bookmark and title block do not agree. The script wrote nothing. Show the lines to the user.
-7. **Report.** Give the full output path. Give the page count, the VERIFY line, the SIZE line, the TIME line, and every MISSING, NEWEST, NUMBER FROM TITLE BLOCK, SAME NUMBER, CHECK, NOT LISTED, FALLBACK, REMOVED BY USER and NAME FIXED line in plain words.
+   - Exit 9: the folder of the output file does not exist (OUTPUT FOLDER NOT FOUND). Ask the user for the new path. Do not create the old folder. For a first build into a new folder, confirm the path with the user, create the folder, and run again.
+7. **Report.** Give the full output path. Give the page count, the VERIFY line, the SIZE line, the TIME line, and every MISSING, NEWEST, NUMBER FROM TITLE BLOCK, SAME NUMBER, CHECK, NOT LISTED, FALLBACK, REMOVED BY USER and NAME FIXED line in plain words. Add each BOOKMARK FROM LIST line, and a LIST LOCKED line when the script read a copy of the list.
 
 ## Many folders and combined PDFs
 
@@ -191,10 +195,11 @@ Use this when one package takes sheets from several issues, and the user needs o
 
 When the user says that sheets changed (for example "T-005 was updated, recompile"):
 
-1. Rescan the source folder. Run the dry run again with the same package settings.
-2. The script reads the page list stored in the old PDF and prints CHANGE lines: ADDED, UPDATED (new file or newer time), RENAMED (bookmark), REMOVED, ORDER.
-3. Build with `--overwrite` only if the user allowed replacement for this package. Otherwise ask for a new name.
-4. Tell the user what is different: each CHANGE line, plus new NOT LISTED files (for example a new PDF that the list does not mark yet). Give the build time.
+1. **Check where the output is.** The user may have moved or renamed the finished PDF or its folder. When the old path does not exist, ask for the new path. Use only the new path. Never write to the old path, and never create the old folder again. The script stops with OUTPUT FOLDER NOT FOUND (exit 9) when the folder of the output file does not exist.
+2. Rescan the source folder. Run the dry run again with the same package settings.
+3. The script reads the page list stored in the old PDF and prints CHANGE lines: ADDED, UPDATED (new file or newer time), RENAMED (bookmark), REMOVED, ORDER.
+4. Build with `--overwrite` only if the user allowed replacement for this package. Otherwise ask for a new name.
+5. Tell the user what is different: each CHANGE line, plus new NOT LISTED files (for example a new PDF that the list does not mark yet). Give the build time.
 
 ## Common mistakes
 
@@ -224,6 +229,9 @@ When the user says that sheets changed (for example "T-005 was updated, recompil
 | Use a low-confidence title block read | Show it to the user. The scripts skip it. |
 | Rename files with a one-off script, or delete the older copy | Use `rename_sheet_files.py`. The older copy goes to `_superseded`. |
 | Build the merged drawing list with throwaway openpyxl code | Use `build_package_list.py`. |
+| Rename bookmarks to the list name with a throwaway script | Use `--name-col` and `--bookmark-source list`. |
+| Rebuild to the old output path after the user moved the PDF | Ask for the new path. Use only that path. |
+| Skip a list that Excel has open, or ask the user to close it first | Read it: the script copies it. Say so in the report. |
 
 ## House rules (all am-* skills)
 
