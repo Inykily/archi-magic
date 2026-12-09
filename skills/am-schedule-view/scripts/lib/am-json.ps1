@@ -17,6 +17,8 @@ try {
     $script:AmJsonSerializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
     $script:AmJsonSerializer.MaxJsonLength = [int]::MaxValue
     $script:AmJsonSerializer.RecursionLimit = 256
+    # A broken serializer fails on the first call (seen on some PS 7 hosts); probe it.
+    [void]$script:AmJsonSerializer.DeserializeObject('{}')
 } catch { $script:AmJsonSerializer = $null }
 
 # True when the reader has no 2 MB limit (JavaScriptSerializer is available).
