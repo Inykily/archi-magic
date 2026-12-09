@@ -174,3 +174,70 @@ def test_autopilot_wins_some_rounds():
             t += 1 / 60.0
         wins += game.state == "won"
     assert wins >= 1
+
+
+# ---- camera save and restore (the orbit pivot moved after a run) ------------------------------
+
+class _V(object):
+    def __init__(self, x, y, z):
+        self.X, self.Y, self.Z = float(x), float(y), float(z)
+
+    def xyz(self):
+        return (self.X, self.Y, self.Z)
+
+
+class _FakeViewport(object):
+    """Copies the RhinoViewport calls the game makes. SetViewProjection with
+    updateTargetLocation=True puts a new target on the line of sight, as Rhino does."""
+
+    def __init__(self, target=(0, 0, 0)):
+        self.CameraLocation = _V(-300, -520, 420)
+        self.CameraTarget = _V(*target)
+        self.CameraDirection = _V(300, 520, -420)
+        self.CameraUp = _V(0, 0, 1)
+        self.calls = []
+
+    def info(self):
+        return (self.CameraLocation, self.CameraDirection, self.CameraUp)
+
+    def SetViewProjection(self, info, update_target):
+        self.calls.append(("SetViewProjection", update_target))
+        self.CameraLocation, self.CameraDirection, self.CameraUp = info
+        if update_target:
+            loc, d = self.CameraLocation, self.CameraDirection
+            self.CameraTarget = _V(loc.X + 3 * d.X, loc.Y + 3 * d.Y, loc.Z + 3 * d.Z)
+
+    def SetCameraTarget(self, t, update_location):
+        self.calls.append(("SetCameraTarget", update_location))
+        assert update_location is False
+        loc = self.CameraLocation
+        self.CameraTarget = t
+        self.CameraDirection = _V(t.X - loc.X, t.Y - loc.Y, t.Z - loc.Z)
+
+    def SetCameraDirection(self, d, update_target):
+        self.calls.append(("SetCameraDirection", update_target))
+        assert update_target is False
+        self.CameraDirection = d
+
+    def play(self):
+        """The game moves the camera, as place_camera does."""
+        self.CameraLocation = _V(500, -900, 300)
+        self.CameraTarget = _V(700, 300, 0)
+        self.CameraDirection = _V(200, 1200, -300)
+        self.CameraUp = _V(0, 0.2, 1)
+
+
+@pytest.mark.parametrize("target", [(0, 0, 0), (40, -15, 7)])
+def test_restore_view_puts_the_camera_back_exactly(target):
+    # (0,0,0) is on the line of sight; (40,-15,7) is not, and must still come back.
+    vp = _FakeViewport(target)
+    before = (vp.CameraTarget.xyz(), vp.CameraLocation.xyz(), vp.CameraDirection.xyz(),
+              vp.CameraUp.xyz())
+    saved = g.save_view(vp, vp.info())
+    vp.play()
+    err = g.restore_view(vp, saved)
+    after = (vp.CameraTarget.xyz(), vp.CameraLocation.xyz(), vp.CameraDirection.xyz(),
+             vp.CameraUp.xyz())
+    assert after == before
+    assert err == {"target": 0.0, "location": 0.0, "direction": 0.0, "up": 0.0}
+    assert ("SetViewProjection", True) not in vp.calls

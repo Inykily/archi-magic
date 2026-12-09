@@ -29,6 +29,7 @@ The pure game logic at the top has no Rhino imports, so tests load this file wit
 No code, names, rules text, look, sounds or art come from any commercial city-building game.
 """
 import json
+import math
 import time
 
 INPUTS = globals().get("INPUTS") or {}
@@ -337,6 +338,48 @@ INK_2 = (96, 96, 92)
 PAPER = (248, 247, 242)
 
 
+# ---- save and restore the camera (pure Python: the viewport is passed in) -------------------
+def save_view(vp, info):
+    """Remember the camera before the game takes over the view. `info` is
+    Rhino.DocObjects.ViewportInfo(vp). The target is kept as a separate value, because
+    the ViewportInfo restore alone does not bring the target back."""
+    return {"info": info, "target": vp.CameraTarget, "location": vp.CameraLocation,
+            "direction": vp.CameraDirection, "up": vp.CameraUp}
+
+
+def _gap(a, b):
+    return math.sqrt((a.X - b.X) ** 2 + (a.Y - b.Y) ** 2 + (a.Z - b.Z) ** 2)
+
+
+def _turn(a, b):
+    """Angle in radians between two vectors (0 when one of them has no length)."""
+    la = math.sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z)
+    lb = math.sqrt(b.X * b.X + b.Y * b.Y + b.Z * b.Z)
+    if la == 0 or lb == 0:
+        return 0.0
+    c = (a.X * b.X + a.Y * b.Y + a.Z * b.Z) / (la * lb)
+    return math.acos(max(-1.0, min(1.0, c)))
+
+
+def restore_view(vp, saved, tol=1e-6):
+    """Put the camera back as save_view found it, then read it back.
+    Returns the remaining errors: target and location in model units, direction and up in
+    radians. All are 0 when the restore is exact."""
+    # updateTargetLocation must be False. With True, Rhino puts a new target on the line of
+    # sight: the picture stays the same, but the orbit pivot moves (seen after a game run).
+    vp.SetViewProjection(saved["info"], False)
+    if _gap(vp.CameraTarget, saved["target"]) > tol:
+        vp.SetCameraTarget(saved["target"], False)
+    if _turn(vp.CameraDirection, saved["direction"]) > tol:
+        vp.SetCameraDirection(saved["direction"], False)
+    if _turn(vp.CameraUp, saved["up"]) > tol:
+        vp.CameraUp = saved["up"]
+    return {"target": _gap(vp.CameraTarget, saved["target"]),
+            "location": _gap(vp.CameraLocation, saved["location"]),
+            "direction": _turn(vp.CameraDirection, saved["direction"]),
+            "up": _turn(vp.CameraUp, saved["up"])}
+
+
 def _rhino_main():
     import Rhino
     import Rhino.Display as rd
@@ -529,7 +572,7 @@ def _rhino_main():
         vp.ZoomBoundingBox(BoundingBox(P(-40, -40, 0), P(W * CELL + 40, H * CELL + 40, 30)))
 
     # ---- save the view state, then take over the view --------------------------------------
-    saved_info = Rhino.DocObjects.ViewportInfo(vp)
+    saved_view = save_view(vp, Rhino.DocObjects.ViewportInfo(vp))
     saved_mode = vp.DisplayMode
     saved_flags = (vp.ConstructionGridVisible, vp.ConstructionAxesVisible, vp.WorldAxesVisible)
     was_modified = doc.Modified
@@ -576,7 +619,7 @@ def _rhino_main():
             except Exception as ex:
                 result.setdefault("cleanup_errors", []).append(str(ex))
         try:
-            vp.SetViewProjection(saved_info, True)
+            result["camera_restore_error"] = restore_view(vp, saved_view)
             vp.DisplayMode = saved_mode
             vp.ConstructionGridVisible, vp.ConstructionAxesVisible, vp.WorldAxesVisible = saved_flags
             view.Redraw()
