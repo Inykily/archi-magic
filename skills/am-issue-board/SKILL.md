@@ -45,7 +45,7 @@ exec(compile(src, p, "exec"), globals())
 ```
 
 - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
-- If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
+- If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
 - Use the same loader for the dry run and for the real run of a `run_modify` script. Do not edit the file between the two runs.
 
 | File | Where it runs | Changes the model? |

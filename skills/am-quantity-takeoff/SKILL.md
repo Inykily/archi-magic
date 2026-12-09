@@ -29,7 +29,7 @@ Three scripts do the work:
   exec(compile(src, p, "exec"), globals())
   ```
   - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
-  - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
+  - If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
 - The Revit scripts run on IronPython 2.7 and CPython 3. They read element IDs with `.Value` (Revit 2024 and later) and fall back to `.IntegerValue`.
 - If Revit answers `revit_busy`, read the open windows in the error. If it names a dialog, tell the user which dialog blocks Revit. Then stop. Do not try again in a loop. Do not close windows.
 - When a response is truncated, call `get_run` and save the full response. The merge refuses a truncated response.

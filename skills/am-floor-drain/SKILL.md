@@ -21,7 +21,7 @@ exec(compile(src, p, "exec"), globals())
 
 - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
 - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
-- If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\place-floor-drains.py" --mode=modify --revit=<year>`. Do not retype the script.
+- If the loader fails (for example, the runtime cannot read the file), stop and tell the user. Do not retype the script. Do not run a model change outside `run_modify` (the dry run and Keep/Discard are the approval).
 - Use the same loader for the dry run and for the real run. Do not edit the file between the two runs.
 
 ## Project notes (private, never in this repository)

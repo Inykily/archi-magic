@@ -28,7 +28,7 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
   exec(compile(src, p, "exec"), globals())
   ```
   - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
-  - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
+  - If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
 - The read scripts run on IronPython 2.7 and CPython 3. They return `{"payload": "<JSON text>"}`. Save the decoded payload (or the whole result) to a work folder, for example `$env:TEMP\am-modeling-helpers\<yyyyMMdd-HHmmss>\`. The terminal scripts accept either form.
 - If the response says the result is truncated, call `get_run` and use its full `result`.
 - If `result.error` is `no_project_document`, ask the user to open a project model. If it is `bad_inputs`, read `message`, fix the inputs, and run again.
