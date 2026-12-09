@@ -1,6 +1,6 @@
 ---
 name: am-markup-intake
-description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
+description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Also answers one written review comment (RFI style): "how do I answer this review comment", "I did not understand this RFI comment". Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
 ---
 
 # am-markup-intake
@@ -19,6 +19,10 @@ A "markup" is one reviewer mark: a cloud, a callout, a text box, a strike-out, a
 | `..\am-schedule-view\scripts\render-table.ps1` | User's computer | Shows the tracker as an interactive table page. |
 
 Run these scripts. Do not rewrite them.
+
+## Recipes
+
+- Answer one written review comment (RFI style, text or screenshot): claims, checks, owner, changes by kind, take back. See [recipes/review-comment-response.md](recipes/review-comment-response.md). It uses `scripts/review_comment.py`.
 
 ## Review a local narrated MP4
 
@@ -148,6 +152,8 @@ A reviewer can draw new section cuts on a plan as a line with a thick bar (the h
 - Before the hand-off, check the model read-only for existing section markers near each mark. The same spot must not be cut twice. `am-safe-change` (recipe "detail views", "New section from a markup") does this check with a distance tolerance.
 - The marks are the reviewer's, not existing model markers, unless the model shows a marker there. Check before you assume.
 
+To turn a PDF point into a model point, use the "PDF point to model point" method in `am-safe-change` (recipe "detail views", "New section from a markup", step 1).
+
 ## Rules in the scripts
 
 - **Duplicates.** Two records are one item when: one names the other in `matchesAnnotation`; or they are on the same file page and their regions overlap; or they are on the same sheet with similar words and no conflicting room, door, grid or detail tag. Similar words are compared on a copy that ignores case, punctuation and short forms ("Rm" = "room"). The item keeps every source and every verbatim wording.
@@ -224,6 +230,8 @@ python scripts/bep_document_cli.py "BEP.docx" --facts "model-facts.json"
 Review reported document locations against Word. Add `--field "body/block:3=central"` when that exact paragraph is the central model field. Use `current`, `central`, or `cloud` to select the corresponding observed host path. Use `--former-host "Old Project.rvt"` for a confirmed former host alias. An unfamiliar reference stays unresolved until its role or former alias is confirmed. Quote a filename containing spaces when it appears inside prose.
 
 The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
+
+To edit a BEP or other project document (Word, Excel, questionnaire), or to search all its deliverables for a changed fact, use `am-bep-docs`. This skill only reads.
 
 ## Confirm dimensions from a local product PDF
 
