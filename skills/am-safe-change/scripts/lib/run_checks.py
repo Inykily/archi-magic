@@ -39,6 +39,8 @@ Pure computation. Runs under CPython 3 and IronPython 2.7: no f-strings,
 no type annotations, no nonlocal. No Revit imports.
 """
 
+import recipe_errors as errors  # noqa: E402
+
 # Category names that are annotation. Revit names every tag category
 # "... Tags", so a name that ends in "Tags" is also an annotation.
 ANNOTATION_CATEGORIES = (
@@ -263,6 +265,10 @@ def failure_errors(run):
     A run can return decision "committed" and still hold an Error, for
     example "You now own the element, but your file is out of date". The
     edit may not have reached the model. Treat it as a stop.
+
+    Each entry comes back as a structured recipe error (see
+    recipe_errors): a stable code, the message, and the fix when the
+    text names a known cause. "text" stays on the dict, as before.
     """
     run = unwrap_run(run)
     out = []
@@ -276,7 +282,9 @@ def failure_errors(run):
         sev = str(severity).strip().lower()
         if sev in ("error", "documentcorruption", "document_corruption") or (
                 not sev and str(text).lower().startswith("error")):
-            out.append({"severity": str(severity) or "Error", "text": str(text)})
+            err = errors.from_failure(entry)
+            err["severity"] = "error"
+            out.append(err)
     return out
 
 

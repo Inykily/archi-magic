@@ -120,6 +120,12 @@ Marker audit: run `detail_read_references.py` with no inputs, save it as `refs-a
 `python "<skill dir>\scripts\detail_marker_plan.py" audit --read refs-after.json`
 It lists each reference marker whose target view is on no sheet, with the view the marker sits in and the target view. Such a marker shows `-/---`. A plan filter can hide it, and Revit gives no warning. Exit code 1 means it found one. Report each one and ask the user what to do (see "Remove a detail view").
 
+A marker can also be hidden for a second reason: a view filter of the plan's view template hides its section type. The audit does not check this. It happens when the marker points to a view of another section type than the type that the plan shows. Check it read-only (issue #410):
+1. Read the plan's view template. List its view filters, with the categories, the rules and the visibility of each filter (`View.GetFilters()`, `View.GetFilterVisibility`, `ParameterFilterElement`).
+2. Find a filter that hides sections with a rule on the section type. Read the section type of the hidden marker's target view.
+3. Tell the user which filter hides the marker. Offer to change the section type of the target view (`ChangeTypeId`) to the type that the plan shows. Do this only after the user agrees. It is a model change: use the normal `am-safe-change` approval.
+4. After Keep, check the marker in the plan again.
+
 When the user says they did a step by hand (for example "I deleted the detail"), read the model again before you close the task. Run the marker audit. A manual delete of the viewport leaves the view and its markers in the model.
 
 Capture check: when you capture a view to show the user, check that the cut geometry is present. `capture_view` sometimes returns a section with the cut geometry missing, then returns it correctly on the next call. This looks like a regen timing issue after a commit. If the capture misses the cut geometry, wait a few seconds and capture again. Do not report the first capture as the result.
@@ -129,6 +135,15 @@ Capture check: when you capture a view to show the user, check that the cut geom
 Use this path when the user marks new cuts on a plan, for example in a PDF markup or a screenshot, and no section exists there yet. It comes from issue #257: about 20 new detail sections from one markup.
 
 1. **Read the marks.** Use `am-markup-intake`. A flattened PDF has no annotations, so the marks are found by color (see its "Flattened PDF" section). For each section mark, write a name, the two ends of the cut line in model coordinates (feet), and one point on the thick bar or the arrow (`bar_side`). The look direction is towards the bar side. Reviewers often draw the head and the tail mirrored, so the bar side decides, not the order of the ends. When a position comes from an image, it is an estimate. Snap it to a model edge when you can (for example a floor sketch edge near the mark), and say so.
+
+   **PDF point to model point.** Use this method when the PDF page has the size of the sheet (issue #410):
+   1. Read the plan viewport. Get its transform with `Viewport.GetProjectionToSheetTransform()`.
+   2. Turn the PDF point into a sheet point in feet. The PDF origin is at the bottom-left of the page. Scale the point from PDF units to sheet feet.
+   3. Apply the inverse of the transform to the sheet point. The result is a model point.
+   4. For a plan that is not rotated, this is the same as: sheet position = viewport origin + model position / view scale.
+   5. The result is an estimate. Snap it to a model edge, and name the method in the dry run.
+
+   Rotated and cropped plans are not verified. For these, check each point against a known model point before you use it.
 2. **Check your first guess.** Colored marks on a PDF are usually the reviewer's, not model markers. Read the model before you assume a mark is an existing marker. A view filter in the plan template can hide existing markers.
 3. **Read the existing markers.** Run `scripts/read_section_markers.py` with `run_query`. Save the result as `markers.json`. It lists the cut line of every section and detail view.
 4. **Plan the cuts and remove duplicates.** Never cut the same spot twice.
@@ -148,8 +163,8 @@ Use this path when the user marks new cuts on a plan, for example in a PDF marku
 8. **Hide grids, levels and other markers in each new detail view.** Level heads, grid bubbles and the markers of other views made the viewports larger than their crop. Hide the categories Grids, Levels, Sections, Elevations and Callouts in each new view (`View.SetCategoryHidden`). When the view template controls Visibility/Graphics, the view cannot change it. Then propose a template that hides them, and say which views use that template.
 9. **Markers on the finish floor plans only.** A detail section shows its marker in every view that cuts it. It has no "Show in" setting. What worked:
    - On each new section, set "Hide at scales coarser than" (`SECTION_COARSER_SCALE_PULLDOWN_IMPERIAL`, or `..._METRIC`) to 12" = 1'-0". Read the parameter first and keep its storage type. Check the value in the dry run.
-   - On each finish floor plan, add a view-specific reference section at the same spot: `ViewSection.CreateReferenceSection(doc, plan_id, new_view_id, head, tail)`. Use the ends of the cut line. Check the head and tail against the look direction. `detail_apply_markers.py` does this with an `add_reference` step (see "Point a marker to another detail").
-   - To move a cut later: set the scale back, move the section, then set the scale again. Tell the user this in the summary.
+   - On each finish floor plan, add a view-specific reference section at the same spot: `ViewSection.CreateReferenceSection(doc, plan_id, new_view_id, head, tail)`. Use the ends of the cut line. Check the head and tail against the look direction. `CreateReferenceSection(head, tail)` looks to the left of the line from the head to the tail, as a real section does. Bounding boxes show no direction. A screen capture after you zoom to the marker is the reliable check. `detail_apply_markers.py` does this with an `add_reference` step (see "Point a marker to another detail").
+   - To move or adjust a cut later, the marker must show. Set "Hide at scales coarser than" to a fine scale for the edit, adjust the section, then set the value back (issue #410). Both are model changes under the normal `am-safe-change` approval. The section type has no "Show In" parameter, so a per-view setting is not possible. Tell the user this in the summary.
    - A view filter is another way. It must be on the Sections category with the rule "Sheet Number does not equal <sheet>". A rule on the markers' own category fails with "One of the given rules refers to a parameter that does not apply to this filter's categories", because that category offers only Workset. A template change reaches every plan that uses the template. Say how many before you apply.
 10. **Use the target view id.** In every later query, find the plan or the new view by its id (or name). Do not use `doc.ActiveView`. After a view change, `doc.ActiveView` can be the sheet, and a query then finds nothing, with no error.
 11. **Verify.** Re-read each new view's `ViewDirection` and compare it with the planned look. Then do step 8 of the skill. Capture a sheet by its name, not its number.
@@ -209,6 +224,31 @@ Steps:
    - `python "<skill dir>\scripts\delete_approval.py" remove.preview.json --dry-run dryrun.json --approved-preview-sha256 <digest>`
    Both must pass. After the retargets, the apply script reads the view's dependents again. If they differ from the Delete list, it stops, and Revit rolls everything back. Then run the real change. The user clicks Keep or Discard.
 7. **Verify.** Read `detail_read_references.py` again. Run `compare` with the fresh read and the marker audit (step 8). The view must be gone, and each retargeted marker must point to its new view.
+
+## Delete a detail view and keep its marker use
+
+Use this path when an equal detail already exists and the user wants to delete a detail view. Other views hold markers that point to the view, in plans and in sections. Deleting the view deletes those markers too. This path points them to the equal detail first, then deletes the view, in one change. It adds a planning step to "Remove a detail view" above, with a stricter rule for the target.
+
+| Step | File | Where it runs |
+|---|---|---|
+| Read | `scripts/detail_read_references.py` with `{"dependents_of": [<view id>]}` | Revit, `run_query` |
+| List and plan | `scripts/view_dependents_plan.py` (uses `scripts/lib/view_dependents.py`) | Terminal, CPython 3 |
+| Execute, compare | `scripts/detail_apply_markers.py`, `scripts/detail_marker_plan.py compare` | Revit, `run_modify`, then terminal |
+
+There is no separate read script. `detail_read_references.py` already reads the markers, callouts and viewports of a view, and everything that Revit deletes with it.
+
+1. **Read.** Run `detail_read_references.py` with `run_query` and `inputs: {"dependents_of": [<view id>]}`. Save the result as `refs.json`.
+2. **List.** `python "<skill dir>\scripts\view_dependents_plan.py" list --read refs.json --view <view id>`. It lists each marker and callout that points to the view, with the view it sits in. It also lists the viewport, the hidden helper viewports, and the views that a marker can point to. A view is such a target only when it has a viewport on a sheet.
+3. **Ask** (AskUserQuestion, one question for each marker): point it to the equal detail (Recommended), or delete the marker with the view. Offer the equal detail that the "Same condition check" found. Never delete a marker that the user did not choose.
+4. **Plan.** `python "<skill dir>\scripts\view_dependents_plan.py" plan --read refs.json --view <view id> --target <equal view id> --out remove.preview.json`. Add `--delete-marker <marker id>` for each marker that the user chose to delete. The steps are in this order: the retargets, then the delete. The preview is BLOCKED (exit code 1) when:
+   - the target view has no viewport on a sheet. A marker that points to it shows `-/---`. Place the target on a sheet first, or choose another target;
+   - a marker has no decision and no target;
+   - the target is the view itself, or is not in the read;
+   - the read has no dependents for the view.
+5. **Approve and apply.** Follow steps 5 to 7 of "Remove a detail view": `delete_approval.py`, the ownership check, the dry run with `detail_apply_markers.py`, `detail_marker_plan.py compare`, then the real run with Keep or Discard. Deletion follows the delete-approval rules of the skill. The Delete list names the view, its hidden viewport and its other dependents. It does not name the markers that were pointed to the new view.
+6. **Verify.** Read `detail_read_references.py` again. Run `detail_marker_plan.py compare` with the fresh read and the marker audit. The view must be gone. Each marker must point to the equal detail, and the equal detail must show a sheet number.
+
+Tests: `python -m pytest "<skill dir>\tests\test_view_dependents.py" -q`.
 
 ## Copy an existing cut
 
