@@ -22,6 +22,11 @@ envelope under "result"):
 A detail number is an integer. Text that is not an integer is skipped,
 and the preview warns about it.
 
+Every problem the compute step finds is a structured error (see
+recipe_errors): the preview carries an "errors" list with the code,
+the message, the place, and the fix, and the "warnings" list holds the
+same errors as one-line text for the renderer.
+
 Copy method (issue #257): each new detail copies its source section in
 one of two ways. "create_detail" (the default) calls
 ViewSection.CreateDetail with the turned source crop box.
@@ -32,6 +37,8 @@ and "Hide at scales coarser than" setting of the source.
 
 import json
 import re
+
+import recipe_errors as errors  # noqa: E402
 
 CREATE_DETAIL = "create_detail"
 DUPLICATE = "duplicate"
@@ -105,7 +112,7 @@ def load_read_result(data):
     if "result" in data and "sheets" not in data:
         data = data["result"]
     if data is None or "sheets" not in data:
-        raise ValueError("The read result has no sheets (check status and error).")
+        errors.fail("E_READ_MISSING", "The read result has no sheets.")
     return data
 
 
@@ -168,15 +175,19 @@ def compute_detail_plan(read, sheet_id, reference_id, details, title=None):
     sheets = dict((s["id"], s) for s in read.get("sheets", []))
     sheet = sheets.get(sheet_id)
     warnings = []
+    errs = []
     blocked = False
 
-    def warn(text, blocking):
-        warnings.append({"row": "", "text": text, "blocking": blocking})
-        return blocking
+    def report(code, message, where=None, severity="error", row=None):
+        err = errors.make(code, message, where=where, severity=severity)
+        errs.append(err)
+        warnings.append(errors.to_warning(err, row=row))
+        return err["severity"] == "error"
 
     if sheet is None:
-        warn("Sheet %s is not in the read result." % sheet_id, True)
-        return _blocked_preview(title or "Add detail views", warnings)
+        report("E_SHEET_MISSING", "Sheet %s is not in the read result." % sheet_id,
+               where=sheet_id)
+        return _blocked_preview(title or "Add detail views", warnings, errs)
     viewports = sheet.get("viewports", [])
     reference = None
     for vp in viewports:
@@ -184,22 +195,28 @@ def compute_detail_plan(read, sheet_id, reference_id, details, title=None):
             reference = vp
             break
     if reference is None:
-        warn("Reference viewport %s is not on sheet %s." % (reference_id, sheet["number"]), True)
-        return _blocked_preview(title or "Add detail views", warnings)
+        report("E_REFERENCE_MISSING",
+               "Reference viewport %s is not on sheet %s." % (reference_id, sheet["number"]),
+               where=reference_id)
+        return _blocked_preview(title or "Add detail views", warnings, errs)
     if reference.get("label_offset") is None or reference.get("label_line_length") is None:
-        warn("Reference viewport %s has no label settings to copy." % reference_id, True)
-        return _blocked_preview(title or "Add detail views", warnings)
+        report("E_REFERENCE_NO_LABEL",
+               "Reference viewport %s has no label settings to copy." % reference_id,
+               where=reference_id)
+        return _blocked_preview(title or "Add detail views", warnings, errs)
     if reference.get("viewport_type_id") is None:
-        warn("Reference viewport %s has no viewport type to copy." % reference_id, True)
-        return _blocked_preview(title or "Add detail views", warnings)
+        report("E_REFERENCE_NO_TYPE",
+               "Reference viewport %s has no viewport type to copy." % reference_id,
+               where=reference_id)
+        return _blocked_preview(title or "Add detail views", warnings, errs)
 
     existing = []
     for vp in viewports:
         n = parse_detail_number(vp.get("detail_number"))
         if n is None and vp.get("detail_number") not in (None, ""):
-            warnings.append({"row": vp.get("view_name", ""),
-                             "text": "Detail number %r is not an integer; it is skipped." % vp.get("detail_number"),
-                             "blocking": False})
+            report("E_DETAIL_NUMBER_NOT_INTEGER",
+                   "Detail number %r is not an integer; it is skipped." % vp.get("detail_number"),
+                   where=vp.get("id"), severity="warning", row=vp.get("view_name", ""))
         elif n is not None:
             existing.append(n)
     sections = dict((s["id"], s) for s in read.get("sections", []))
@@ -207,7 +224,9 @@ def compute_detail_plan(read, sheet_id, reference_id, details, title=None):
     proposed = propose_detail_numbers(existing, len(details))
     for n in proposed:
         if n in existing:
-            warn("Proposed detail number %d is already used on sheet %s." % (n, sheet["number"]), True)
+            report("E_DETAIL_NUMBER_USED",
+                   "Proposed detail number %d is already used on sheet %s." % (n, sheet["number"]),
+                   where=n)
 
     before = []
     after = []
@@ -216,12 +235,15 @@ def compute_detail_plan(read, sheet_id, reference_id, details, title=None):
     for detail, number in zip(details, proposed):
         src = sections.get(detail["source_view_id"])
         if src is None:
-            warn("Source section %s is not in the read result." % detail["source_view_id"], True)
+            report("E_SOURCE_MISSING",
+                   "Source section %s is not in the read result." % detail["source_view_id"],
+                   where=detail["source_view_id"])
             continue
         method = normalize_copy_method(detail.get("method"))
         if method is None:
-            warn("%s: copy method %r is not known. Use %s." % (
-                detail["name"], detail.get("method"), " or ".join(COPY_METHODS)), True)
+            report("E_COPY_METHOD_UNKNOWN",
+                   "%s: copy method %r is not known." % (detail["name"], detail.get("method")),
+                   where=detail["name"])
             continue
         methods.append((detail["name"], method))
         center = [detail["x"], detail["y"], 0.0]
@@ -253,6 +275,7 @@ def compute_detail_plan(read, sheet_id, reference_id, details, title=None):
             "after": after,
             "notes": notes,
             "warnings": warnings,
+            "errors": errs,
             "blocked": blocked,
             "params": {"sheet_id": sheet_id, "reference_id": reference_id,
                        "label_offset": list(reference["label_offset"]),
@@ -275,7 +298,7 @@ def copy_method_notes(methods):
     return notes
 
 
-def _blocked_preview(title, warnings):
+def _blocked_preview(title, warnings, errs):
     return {"kind": "change-preview",
             "title": title,
             "keyColumn": "Detail view",
@@ -285,6 +308,7 @@ def _blocked_preview(title, warnings):
             "after": [],
             "notes": [],
             "warnings": warnings,
+            "errors": errs,
             "blocked": True,
             "params": {},
             "steps": [],

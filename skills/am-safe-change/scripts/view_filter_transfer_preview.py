@@ -4,10 +4,14 @@ from __future__ import print_function
 
 import argparse
 import json
+import os
 import re
 import sys
 
 from view_duplicate_preview import MAX_BYTES, TEXT, element_id, read_payload, read_record, snapshot_digest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from run_record import run_problem  # noqa: E402
 
 TRANSACTION_NAME = "Test reviewed view filter transfer"
 RUN_ID = re.compile(r"^[0-9a-f]{12}\Z")
@@ -153,6 +157,14 @@ def complete_record(value):
 
 def checked_record(record, mode):
     record = complete_record(record)
+    problem = run_problem(
+        record, ("run_id", "mode", "status", "decision", "exit_code", "result_truncated", "error", "failures",
+                 "dialogs", "blocked", "warnings"),
+        (("mode", (mode,)), ("status", ("ok",)), ("decision", ("rolled_back",)), ("exit_code", (0,)),
+         ("result_truncated", (False,)), ("approval", (None,))),
+        ("error", "failures", "dialogs", "blocked", "warnings", "unclosed_documents"), "a clean %s rollback" % mode)
+    if problem:
+        raise ValueError(problem)
     run_id = record["run_id"]
     if (not RUN_ID.match(run_id) or record["mode"] != mode or record["status"] != "ok"
             or record["decision"] != "rolled_back" or record.get("approval") is not None

@@ -31,6 +31,8 @@ may be left out to keep the current pattern color.
 """
 import re
 
+import recipe_errors as errors  # noqa: E402
+
 COLUMNS = ["ElementId", "Material", "Shading", "Surface pattern"]
 CHANGED = ["Shading", "Surface pattern"]
 
@@ -171,60 +173,79 @@ def validate_request(request, materials):
     """Check a panel request against the read result.
 
     Returns (items, errors). items are the changed rows with their new
-    colors; errors is a list of plain-text problems. An item with no
-    change against the current colors is an error, not a silent skip.
+    colors; errors is a list of structured errors (see recipe_errors).
+    An item with no change against the current colors is an error, not
+    a silent skip.
     """
-    errors = []
+    errs = []
     if not isinstance(request, dict) or request.get("kind") != "material-colors":
-        return [], ["Request kind must be 'material-colors' (the panel copies it)."]
+        return [], [errors.make("E_REQUEST_KIND",
+                                "Request kind must be 'material-colors' (the panel copies it).")]
     by_id = dict((m["id"], m) for m in materials)
     raw = request.get("items")
     if not isinstance(raw, list) or not raw:
-        return [], ["The request has no changed rows. Change a color in the panel first."]
+        return [], [errors.make("E_REQUEST_EMPTY",
+                                "The request has no changed rows. Change a color in the panel first.")]
     items = []
     seen = set()
     for it in raw:
         if not isinstance(it, dict) or "id" not in it:
-            errors.append("A row has no material id.")
+            errs.append(errors.make("E_MATERIAL_NO_ID", "A row has no material id."))
             continue
         eid = it["id"]
         if eid in seen:
-            errors.append("Material %s is listed twice." % eid)
+            errs.append(errors.make("E_MATERIAL_DUPLICATE",
+                                    "Material %s is listed twice." % eid, where=eid))
             continue
         seen.add(eid)
         mat = by_id.get(eid)
         if mat is None:
-            errors.append("Material %s is not in the model (deleted, or a different model)." % eid)
+            errs.append(errors.make(
+                "E_MATERIAL_NOT_FOUND",
+                "Material %s is not in the model (deleted, or a different model)." % eid,
+                where=eid))
             continue
         shading = it.get("shading")
         pattern = it.get("surface_pattern_color")
         if shading is not None and not _is_rgb(shading):
-            errors.append("Material %s shading is not an RGB list (0-255): %r." % (eid, shading))
+            errs.append(errors.make(
+                "E_MATERIAL_BAD_RGB",
+                "Material %s shading is not an RGB list (0-255): %r." % (eid, shading),
+                where=eid))
             continue
         if pattern is not None and not _is_rgb(pattern):
-            errors.append("Material %s pattern color is not an RGB list (0-255): %r." % (eid, pattern))
+            errs.append(errors.make(
+                "E_MATERIAL_BAD_RGB",
+                "Material %s pattern color is not an RGB list (0-255): %r." % (eid, pattern),
+                where=eid))
             continue
         if shading is None and pattern is None:
-            errors.append("Material %s '%s' changes nothing." % (eid, mat.get("name") or ""))
+            errs.append(errors.make(
+                "E_MATERIAL_NO_CHANGE",
+                "Material %s '%s' changes nothing." % (eid, mat.get("name") or ""),
+                where=eid))
             continue
         if shading is not None and shading == list(mat.get("shading") or []):
             shading = None
         if pattern is not None and pattern == list(mat.get("surface_pattern_color") or []):
             pattern = None
         if shading is None and pattern is None:
-            errors.append("Material %s '%s' changes nothing (new colors equal the current ones)."
-                          % (eid, mat.get("name") or ""))
+            errs.append(errors.make(
+                "E_MATERIAL_NO_CHANGE",
+                "Material %s '%s' changes nothing (new colors equal the current ones)."
+                % (eid, mat.get("name") or ""),
+                where=eid))
             continue
         items.append({"id": eid, "shading": shading,
                       "surface_pattern_color": pattern})
-    return items, errors
+    return items, errs
 
 
 def compute_preview(request, materials, title=None):
     """Build the change-preview (shared contract) for a validated request."""
-    items, errors = validate_request(request, materials)
-    if errors:
-        raise ValueError("Request rejected: " + " ".join(errors))
+    items, errs = validate_request(request, materials)
+    if errs:
+        raise ValueError("Request rejected: " + " ".join(errors.text(e) for e in errs))
     by_id = dict((m["id"], m) for m in materials)
     before, after, steps = [], [], []
     # Categories of elements that use the changed materials redraw.
