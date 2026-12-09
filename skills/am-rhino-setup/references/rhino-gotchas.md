@@ -55,6 +55,17 @@ When more than one agent session can use Rhino at the same time, follow these ru
 
 This rule overrides the house-rules line "do independent parts in parallel with subagents" for Rhino calls. Use subagents for the reading and writing of files. Do not let two subagents call the same slot.
 
+Template for a coordinator. Give each Rhino subagent this text, with its own slot name:
+
+```text
+You work in Rhino slot "<its own slot name>". Pass slot "<its own slot name>" on every call, also get_context.
+Use only this slot. Never use another slot and never use the default slot.
+Close only your own slot, when your work is done. If close_slot refuses, tell the coordinator and stop.
+Write the slot id and the pid in your report.
+```
+
+(Pattern from `launch-rhinos.md` in `mcneel/RhinoAI`; from the RhinoAI source; not tested live.)
+
 The "Default slot rule" explains the field session: the default can be an adopted Rhino that all sessions share (from the RhinoAI source; not tested live).
 
 ### A slot that you started shows `adopted: true` (#293)
@@ -107,6 +118,8 @@ To prevent this:
 ## Python 3 output in Grasshopper (mcneel/RhinoAI#142)
 
 After a `#! python3` script starts with `_-RunPythonScript`, the `print` output of Grasshopper Python 3 components without an `out` output can go to the Rhino command line for the rest of the session. Python 2 components are not affected. McNeel did not reproduce it. The reporter posted a repro in stock Rhino. A component that keeps its `out` output is not affected. Keep Python 3: the archi-magic scripts need it.
+
+For the Grasshopper tools (`g1_*`, `g2_*`), see `grasshopper.md`.
 
 ## open_doc: units, tolerance and leftovers (#289, #290, #292)
 
