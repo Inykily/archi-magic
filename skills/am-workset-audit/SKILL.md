@@ -7,7 +7,18 @@ description: Audit the worksets of the open, workshared Revit model through the 
 
 Checks the worksets of the open Revit model and fixes them only with the user's approval. A **workset** is a named group of elements in a workshared (team) model. Users open, close and borrow worksets to share the work.
 
-Two scripts in this skill's `scripts/` folder do the work. Read the file and pass its full text as the `script` argument of the MCP tool. Pass settings in `inputs`.
+Two scripts in this skill's `scripts/` folder do the work. Do not read or retype a script file. Pass this short loader as the `script` argument of the MCP tool, and pass settings in `inputs`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name:
+```python
+p = r"<skill dir>\scripts\<script>"
+with open(p) as f:
+    src = f.read()
+exec(compile(src, p, "exec"), globals())
+```
+
+- The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+- If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
+- `workset_audit.py` returns `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, stop and tell the user.
+- Use the same loader for the dry run and for the real run of a `run_modify` script. Do not edit the file between the two runs.
 
 | Script | Tool | Changes the model? |
 |---|---|---|

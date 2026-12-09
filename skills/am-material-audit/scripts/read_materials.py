@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-material-audit: read-only material list for the pyRevit Agent Runtime.
 
 Submit with the pyrevit MCP tool run_query (or `pyrevit agent run <this file> --mode=query`).
@@ -23,6 +22,10 @@ floor, wall, roof and ceiling types first, then material parameters of family
 types. It does NOT scan the full model. `not_checked` lists what it skipped,
 so the answer to "which materials are unused" stays honest about its scope.
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import datetime
 import sys
 
@@ -264,3 +267,8 @@ else:
                   if m["id"] not in used_type and m["id"] not in used_family])
     print("am-material-audit: %d materials starting with %r, %d unused (scoped check)" % (
         len(materials), PREFIX, unused))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

@@ -65,6 +65,22 @@ Recipes (the task-specific parts):
 
 For a change with no recipe yet, follow the same 8 steps. Write the read query, the pure compute function and the apply script in the recipe style: one transaction, a stale-state guard, and a result that lists the values after the change.
 
+## Script loader
+
+Every recipe runs a script of this skill with `run_query` or `run_modify`. Do not read or retype the script file. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name from the recipe. Pass the recipe's `inputs` as before:
+```python
+p = r"<skill dir>\scripts\<script>"
+with open(p) as f:
+    src = f.read()
+exec(compile(src, p, "exec"), globals())
+```
+
+- The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+- If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
+- A script that has `SCRIPT_VERSION` returns it as `scriptVersion`. Compare it with the file. If they differ, stop and tell the user.
+- Use the same loader for the dry run and for the real run. Do not edit the file between the two runs. If you edit it, run the dry run again.
+- Scripts that import a module of this folder (for example `dry_run_content`) need `workspace` = the absolute path of this skill's `scripts` folder.
+
 ## The 8 steps (do all of them, in this order)
 
 1. **Context.** Call `get_context`, then `get_skill("revit-scripting")`. Note the Revit version, the document title, the agent policy and the engine. Write down the policy and the document title. Later steps compare the active document with this title. If the user names the model with a short project name, list the open document titles first. Ask the user to pick one, unless exactly one title contains the name. Do not guess the match. Before each real run, call `get_context` again and compare the policy with the value you wrote down. If the policy changed, tell the user before the run. Do not run until the user confirms the new policy.
@@ -76,11 +92,12 @@ For a change with no recipe yet, follow the same 8 steps. Write the read query, 
    2. Run `scripts/read_ownership.py` with `run_query`. Pass the two file paths that step 1 printed, not the ids (issue #278):
       ```
       run_query(
-        script=<full text of scripts/read_ownership.py>,
+        script=<the loader for scripts/read_ownership.py ("Script loader" below)>,
         inputs={"inputs_path": "<work>/own-inputs.json", "out_path": "<work>/own.json"},
         engine="ironpython"
       )
       ```
+      - Use the loader. Do not write your own ownership read. A substitute script can give a result that `ownership.py check` accepts, but nobody reviewed it. The result and `own.json` have `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ or the value is missing, stop and tell the user.
       - The script reads the ids from `inputs_path`. It writes the full read to `out_path` (UTF-8 JSON). It returns only a short summary: the counts, the owners and `out_path`.
       - Use absolute paths with forward slashes, for example `C:/.../own.json`. The script refuses a relative path or `%TEMP%`, because such a path resolves inside the Revit process (issue #85).
       - If the result has `status` `bad_inputs` or `write_failed`, read its `error`, correct the path and run again.

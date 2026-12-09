@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 # Place floor drains (a level-based Plumbing Fixtures family) in toilet rooms on one floor plan.
 # See "Placement rules" in SKILL.md. Run with run_modify (dry_run first).
 # Needs `inputs`:
@@ -24,6 +23,10 @@
 #   resnap       bool  optional, true = move only approved drains onto measured grids
 #   resnap_drain_ids list required with resnap, drain ids from the approved placement's "created" map
 # Python 2.7 syntax (IronPython).
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 from pyrevit.api import DB
 import math, System
 
@@ -319,3 +322,8 @@ else:
         result["moved"] = made
     else:
         result.update({"placed": len(made), "created": made, "z_above_level_should_be_0": zs or None})
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

@@ -54,7 +54,7 @@ Ask only when the request leaves something open, for example a move written in w
 
 ## Step 3: read
 
-`run_query` with the content of `scripts/read_elements.py` and `inputs: {"ids": [...]}`, or `inputs: {"request_path": "<full path to transforms.json>"}`. Save the result as `read.json`. For each id it returns the name, category, location (point, or midpoint of the location line), rotation in degrees, pinned, group, host, the elements it hosts, and the project length display unit.
+`run_query` with the loader for `scripts/read_elements.py` (\"Script loader\" in SKILL.md) and `inputs: {"ids": [...]}`, or `inputs: {"request_path": "<full path to transforms.json>"}`. Save the result as `read.json`. For each id it returns the name, category, location (point, or midpoint of the location line), rotation in degrees, pinned, group, host, the elements it hosts, and the project length display unit.
 
 ### Check each element before you compute (read-only)
 
@@ -111,7 +111,7 @@ While a blocking warning exists, `blocked` is true, the preview has no `steps`, 
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_transforms.py`, and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_transforms.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. Compare:
    `python "<skill dir>\scripts\transforms_preview.py" compare --preview preview.json --actual dryrun.json`
    It must print `MATCHES PREVIEW`. Locations must agree within 1e-6 ft, rotations within 1e-4 degrees. If it prints `DIFFERENT`, stop.

@@ -196,7 +196,7 @@ except Exception as ex:
 
 The dry run and the apply must run the same code. If the apply script differs from the dry-run script, the dry run proves nothing.
 
-- Keep the script in one file in the work folder. Read the file and pass its full text as `script` for the dry run. Read it again and pass it for the apply. Do not retype it.
+- Keep the script in one file in the work folder. Run the file through the short loader below for the dry run and for the apply. Do not read or retype it.
 - Do not edit the file between the two runs. If you edit it, run the dry run again.
 - For a long script, pass a short loader as `script` and the file path in `inputs`. The `with` block closes the file, so a later `git pull` can replace it:
   ```python
@@ -316,13 +316,13 @@ Use these exact argument names for the first query from any skill. The same name
 
 ```
 run_query(
-  script=<full text of the script file>,
+  script=<short code, or a loader that runs the script file>,
   inputs={"max_ids": 300},
   engine="ironpython"
 )
 ```
 
-- `script`: the full text of the script file. Read the file first. Do not retype it.
+- `script`: short code, or a short loader that runs a script file (see "One script for the dry run and the apply"). Do not retype a long script.
 - `inputs`: optional. Omit it when the script needs no inputs.
 - `engine`: `"ironpython"` or `"cpython"`. IronPython is the pyRevit default engine. Use `"cpython"` for long loops: the IronPython engine can hit the 900-second timeout in `json.dumps`.
 

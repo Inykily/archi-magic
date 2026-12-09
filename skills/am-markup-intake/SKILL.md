@@ -75,7 +75,17 @@ Use this section for a narrated screen recording. Run the commands in a terminal
    - The script expands the `*` itself. A pattern with no file prints a WARN and is skipped.
    - Give the annotation files (`annots-*.json`) and the record files together. The script merges an annotation and the visual record of the same mark.
 6. **Map to the model (optional).** Do this only if the `pyrevit` MCP tools respond. Call `get_context` first.
-   - Run `scripts/read_model_index.py` with `run_query` (pass the file text as `script`). Never use `run_modify`. Never change the active view or the selection. Do not use `capture_view` or `show_elements`.
+   - Run `scripts/read_model_index.py` with `run_query`. Do not read or retype it. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder:
+     ```python
+     p = r"<skill dir>\scripts\read_model_index.py"
+     with open(p) as f:
+         src = f.read()
+     exec(compile(src, p, "exec"), globals())
+     ```
+     - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+     - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
+     - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\read_model_index.py" --mode=query --revit=<year>`. Do not retype the script.
+   - Never use `run_modify`. Never change the active view or the selection. Do not use `capture_view` or `show_elements`.
    - If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait 20 to 30 seconds and try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
    - If `list_revit_instances` returns an empty list after a pipe or connection error, Revit closed. Tell the user unsaved work may be lost. Offer to run `am-revit-crash-doctor` once Revit is closed. If `get_context` fails because no Revit answers, treat it the same way.
    - Copy `%APPDATA%\pyRevit\agent\runs\<date>-<time>-<run_id>\response.json` to `<work>\model-index.json`. Do not copy the data by hand. Then run step 5 again with `--model`.

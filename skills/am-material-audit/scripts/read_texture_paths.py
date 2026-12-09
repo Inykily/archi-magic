@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-material-audit, texture-path mode: read-only texture image paths.
 
 Submit with the pyrevit MCP tool run_query (or `pyrevit agent run <this file> --mode=query`).
@@ -29,6 +28,10 @@ Autodesk library, missing, empty) happens outside Revit in
 scripts/lib/texture_paths.py, where the file system and the installed
 library can be checked. The read script never tests a path itself.
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import datetime
 import sys
 
@@ -251,3 +254,8 @@ else:
     result = jsonable(result)
     print("am-material-audit textures: %d materials, %d image slots, "
           "%d unreadable assets" % (len(materials), slot_count, unreadable_count))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

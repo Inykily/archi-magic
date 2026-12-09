@@ -31,7 +31,7 @@ Then say the scope back in one sentence, for example: "I will let you tune the s
 
 ## Step 3: read
 
-`run_query` with the content of `scripts/read_materials.py`. Save the JSON result as `read.json`. The result has every material: `id`, `name`, `shading` (RGB or null), `surface_pattern_id`, `surface_pattern_name`, `surface_pattern_color` (RGB or null), and `used_by_categories` (the categories of elements that use the material). The used-by scan stops at 20,000 elements; `used_by_truncated` is true when it stopped early.
+`run_query` with the loader for `scripts/read_materials.py` (\"Script loader\" in SKILL.md). Save the JSON result as `read.json`. The result has every material: `id`, `name`, `shading` (RGB or null), `surface_pattern_id`, `surface_pattern_name`, `surface_pattern_color` (RGB or null), and `used_by_categories` (the categories of elements that use the material). The used-by scan stops at 20,000 elements; `used_by_truncated` is true when it stopped early.
 
 ## Step 4: panel, then compute
 
@@ -57,7 +57,7 @@ The panel never writes to Revit. It only produces the request JSON. The change s
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_material_colors.py`, and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_material_colors.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. Compare:
    `python "<skill dir>\scripts\material_preview.py" compare --preview preview.json --actual dryrun.json`
    It must print `MATCHES PREVIEW`. If it prints `DIFFERENT`, stop.

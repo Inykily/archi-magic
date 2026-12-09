@@ -13,7 +13,17 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
 
 - Call `get_context` first. Then call `get_skill("revit-scripting")` before you submit any script. The pyRevit server asks for both.
 - Use only `run_query` here (read-only, rolled back). Never use `run_modify` in this skill. If the user wants a fix, hand over to the matching pyRevit skill (`modeling`, `views`, `scheduling`, ...) as a separate task, with Keep/Discard approval in Revit.
-- Do not rewrite the check script. Read `scripts/model_health.py` in this skill's folder and pass its full text as the `script` argument of `run_query`. Optional `inputs`: `{"max_ids": 300, "top_warnings": 15, "cad_outlier_ft": 1000, "cad_many_views": 25, "cad_view_budget_s": 30}`.
+- Do not read or rewrite the check script `scripts/model_health.py`. Pass this short loader as the `script` argument of `run_query`. Replace `<skill dir>` with the absolute path of this skill's folder. Optional `inputs`: `{"max_ids": 300, "top_warnings": 15, "cad_outlier_ft": 1000, "cad_many_views": 25, "cad_view_budget_s": 30}`.
+  ```python
+  p = r"<skill dir>\scripts\model_health.py"
+  with open(p) as f:
+      src = f.read()
+  exec(compile(src, p, "exec"), globals())
+  ```
+  - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+  - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
+  - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\model_health.py" --mode=query --revit=<year>`. Do not retype the script.
+  - The other scripts of this skill use the same loader with another file name.
 - The script runs on IronPython 2.7 (no f-strings). It reads ElementIds with `.Value` (Revit 2024+) and falls back to `.IntegerValue`.
 - If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait 20 to 30 seconds and try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
 - If `list_revit_instances` returns an empty list after a pipe or connection error, Revit closed. Tell the user unsaved work may be lost. Offer to run `am-revit-crash-doctor` once Revit is closed. If `get_context` fails because no Revit answers, treat it the same way.
@@ -453,7 +463,7 @@ After the rollback probe, run the original preview query again. Save the complet
 ## Model cleanup inventory (issue #140)
 
 - Open a Revit 2026 project. Call `get_context` before starting the query.
-- Pass the full text of `scripts/read_model_cleanup.py` to `run_query`. No inputs are required.
+- Run `scripts/read_model_cleanup.py` with `run_query` through the loader in "Before you start" (file name `read_model_cleanup.py`). No inputs are required. Do not read or retype the file.
 - Review the reported views, templates, filters, scope boxes, and CAD imports.
 - Check drafting views for examples of owned or graphical content. Check CAD imports for views where graphics may appear.
 - Read `graphic_coverage` before using the observations. Confirm the rendered views in Revit before drawing conclusions about use.

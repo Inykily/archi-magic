@@ -55,7 +55,7 @@ Keynote tags: tell the user one limit before the preview. Revit cannot place a m
 
 A position check finds a new cut near an existing marker. It does not find a detail of the same condition that was cut on another level. In issue #257 the sheet already had a detail for the same pair of floor finishes, cut on another level. The agent recommended a new view, the user kept it, then asked to delete it. Do this check before every new detail, also in the markup path.
 
-1. Read: `run_query` with the content of `scripts/detail_read_references.py` and `inputs: {"sheet_id": <detail sheet id>}`. For a cut from a markup, also add `"cuts": [{"name": "M1", "start": [x, y], "end": [x, y], "z_min": <ft>, "z_max": <ft>}]`. Save the result as `refs.json`. It lists each view with its sheet placement and title on sheet, and the floor types that each detail on the sheet shows. For each cut, it lists the floor types whose bounding box meets a thin box along the cut. That list is a candidate list. Confirm it with the user.
+1. Read: `run_query` with the loader for `scripts/detail_read_references.py` (\"Script loader\" in SKILL.md) and `inputs: {"sheet_id": <detail sheet id>}`. For a cut from a markup, also add `"cuts": [{"name": "M1", "start": [x, y], "end": [x, y], "z_min": <ft>, "z_max": <ft>}]`. Save the result as `refs.json`. It lists each view with its sheet placement and title on sheet, and the floor types that each detail on the sheet shows. For each cut, it lists the floor types whose bounding box meets a thin box along the cut. That list is a candidate list. Confirm it with the user.
 2. Compare:
 
    ```powershell
@@ -68,7 +68,7 @@ A position check finds a new cut near an existing marker. It does not find a det
 
 ## Step 3: read
 
-`run_query` with the content of `scripts/read_detail_views.py`. Use `inputs: {"sheet_id": <id>}` to read one sheet, or no inputs to read all sheets. Save the JSON result as `read.json`. The result has every sheet with its viewports (detail number, viewport type, label offset, label line length, box center) and every section view that can serve as a source.
+`run_query` with the loader for `scripts/read_detail_views.py` (\"Script loader\" in SKILL.md). Use `inputs: {"sheet_id": <id>}` to read one sheet, or no inputs to read all sheets. Save the JSON result as `read.json`. The result has every sheet with its viewports (detail number, viewport type, label offset, label line length, box center) and every section view that can serve as a source.
 
 ## Step 4: compute
 
@@ -93,7 +93,7 @@ How the computation works (`scripts/lib/detail_views.py`):
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_detail_views.py`, and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_detail_views.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. Compare:
    `python "<skill dir>\scripts\detail_preview.py" compare --preview preview.json --actual dryrun.json`
    It must print `MATCHES PREVIEW`. If it prints `DIFFERENT`, stop.
@@ -182,7 +182,7 @@ Use this path to point an existing plan marker (a reference section, callout or 
 
    Add a reference section with `--add-reference "<host view id>:<target view id>:hx,hy,hz:tx,ty,tz"` (head and tail in feet). The preview has one row for each marker: the view it sits in, the view it points to now, and the view it will point to, with the detail number and the sheet of each. Exit code 1 means the preview is BLOCKED. A reference section can point only to a section, detail or drafting view. A marker cannot point to the view it sits in.
 3. **Ownership.** Do step 4 of the skill. The preview lists the edited ids in `ownership_ids`.
-4. **Execute.** `run_modify` with `dry_run: true`, the content of `scripts/detail_apply_markers.py`, and `inputs: {"preview_path": "<full path to markers.preview.json>"}`. Save the whole run record as `dryrun.json`. Then:
+4. **Execute.** `run_modify` with `dry_run: true`, the loader for `scripts/detail_apply_markers.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to markers.preview.json>"}`. Save the whole run record as `dryrun.json`. Then:
    `python "<skill dir>\scripts\detail_marker_plan.py" compare --preview markers.preview.json --actual dryrun.json`
    It must print `MATCHES PREVIEW`. Then do sections 1 to 3 of [check-and-verify.md](check-and-verify.md). Then run the same script without dry run. The user clicks Keep or Discard.
    - A `retarget` step calls `ReferenceableViewUtils.ChangeReferencedView`. The script first checks that the marker still points to the view in the preview.

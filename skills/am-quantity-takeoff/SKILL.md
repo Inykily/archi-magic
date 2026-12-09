@@ -21,7 +21,15 @@ Three scripts do the work:
 
 - Call `get_context` first. Then call `get_skill("revit-scripting")` before you submit a script.
 - Use only `run_query`. Never use `run_modify` in this skill. A schedule or a table in the model is a change: make it a separate task through am-safe-change.
-- Do not rewrite the scripts. Read each script file and pass its full text as the `script` argument. Pass the settings in `inputs`.
+- Do not read or rewrite the scripts. Pass this short loader as the `script` argument. Replace `<skill dir>` with the absolute path of this skill's folder (or of the am-material-audit folder for `read_material_quantities.py`) and `<script>` with the file name. Pass the settings in `inputs`.
+  ```python
+  p = r"<skill dir>\scripts\<script>"
+  with open(p) as f:
+      src = f.read()
+  exec(compile(src, p, "exec"), globals())
+  ```
+  - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+  - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
 - The Revit scripts run on IronPython 2.7 and CPython 3. They read element IDs with `.Value` (Revit 2024 and later) and fall back to `.IntegerValue`.
 - If Revit answers `revit_busy`, read the open windows in the error. If it names a dialog, tell the user which dialog blocks Revit. Then stop. Do not try again in a loop. Do not close windows.
 - When a response is truncated, call `get_run` and save the full response. The merge refuses a truncated response.
@@ -60,7 +68,7 @@ When the user will compare the result with a Revit material takeoff schedule, us
 
 ## Step 3: Read each batch
 
-1. Read the file `read_material_quantities.py` from the `scripts` folder of the am-material-audit skill.
+1. Use the loader above with the path `<am-material-audit dir>\scripts\read_material_quantities.py`. Do not read or retype the file.
 2. For each batch, in order, run it with `run_query` and `inputs = {"element_ids": <the batch element_ids, unchanged>}`. Run one batch at a time.
 3. Save each full response as `<work folder>\batches\batch-001.json`, `batch-002.json` and so on. Put only batch files in that folder.
 4. Time the first batch. Tell the user the estimated total time.

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """MAP step for am-markup-intake. READ ONLY: run with run_query (--mode=query).
 
 Lists what markups can point at, so consolidate.py --model can match them:
@@ -16,6 +15,10 @@ result = {"kind": "markup-model-index", "document": <title>, "escaped": bool,
           "rooms": [{"number", "name", "level"}],
           "doorMarks": [...], "windowMarks": [...]}
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import sys
 
 from pyrevit.api import DB
@@ -93,3 +96,8 @@ result = {"kind": "markup-model-index", "document": txt(doc.Title), "escaped": E
           "sheets": sheets, "rooms": rooms,
           "doorMarks": marks(DB.BuiltInCategory.OST_Doors),
           "windowMarks": marks(DB.BuiltInCategory.OST_Windows)}
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

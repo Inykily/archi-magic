@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """am-workset-audit, step 1: READ-ONLY workset audit (run with run_query).
 
 Runs on the pyRevit Agent Runtime, IronPython 2.7 (no f-strings) or CPython 3.
@@ -33,6 +32,10 @@ view-specific CAD elements that the cad_links rule does not move.
 The pure functions (name_has, match_workset, split_cad) use no Revit API, so the tests in
 ../tests can import this file outside Revit.
 """
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-09"
 import re
 
 try:
@@ -291,7 +294,7 @@ def main():
 
 def ascii_safe(obj):
     r"""IronPython's json encoder in the agent runtime fails on non-ASCII text (for example
-    "Café"). Escape every non-ASCII character as a literal \uXXXX sequence. Decode
+    "Cafe" with an accent on the e). Escape every non-ASCII character as a literal \uXXXX sequence. Decode
     these sequences before you show a name to the user or write it to a CSV."""
     if isinstance(obj, dict):
         return dict((ascii_safe(k), ascii_safe(v)) for k, v in obj.items())
@@ -309,3 +312,8 @@ def ascii_safe(obj):
 if DB is not None:
     result = ascii_safe(main())
     print("am-workset-audit: %s" % result.get("status"))
+
+
+# Stamp the version on the result (a dict in every normal path).
+if isinstance(globals().get("result"), dict):
+    result["scriptVersion"] = SCRIPT_VERSION

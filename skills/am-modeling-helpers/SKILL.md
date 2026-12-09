@@ -20,7 +20,15 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
 
 - Call `get_context` first. Then call `get_skill("revit-scripting")` before you submit any script.
 - Before the first model read, tell the user what leaves the machine (room names and numbers, floor types, element ids). Ask them to confirm that the project allows AI tools. Tell them to save or sync before a heavy read.
-- Use only `run_query` in this skill. Never use `run_modify`. Read the script file from this skill's `scripts` folder and pass its full text as `script` (not `code`). Pass the inputs as `inputs`.
+- Use only `run_query` in this skill. Never use `run_modify`. Do not read or retype a script file. Pass this short loader as `script` (not `code`) and the inputs as `inputs`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name of the script:
+  ```python
+  p = r"<skill dir>\scripts\<script>"
+  with open(p) as f:
+      src = f.read()
+  exec(compile(src, p, "exec"), globals())
+  ```
+  - The loader reads the file inside Revit and runs it in the same namespace. The script still reads `inputs` and sets `result`, so the run returns the normal result.
+  - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>.py" --mode=query --revit=<year>`. Do not retype the script.
 - The read scripts run on IronPython 2.7 and CPython 3. They return `{"payload": "<JSON text>"}`. Save the decoded payload (or the whole result) to a work folder, for example `$env:TEMP\am-modeling-helpers\<yyyyMMdd-HHmmss>\`. The terminal scripts accept either form.
 - If the response says the result is truncated, call `get_run` and use its full `result`.
 - If `result.error` is `no_project_document`, ask the user to open a project model. If it is `bad_inputs`, read `message`, fix the inputs, and run again.

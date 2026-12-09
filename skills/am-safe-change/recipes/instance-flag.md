@@ -63,7 +63,7 @@ The result has `shared_parameter_file_restored`. The `compare` command stops whe
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_instance_flag.py` and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_instance_flag.py` (\"Script loader\" in SKILL.md) and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. `python scripts/instance_flag_preview.py compare --preview preview.json --actual dryrun.json`. It must print `MATCHES PREVIEW`.
 3. Read the change list: `python scripts/dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json`. Expect only the flagged categories. A new parameter also changes "Shared Parameters" or "Project Parameters" elements. Name them to the user.
 4. Run the same script without dry run. The user clicks Keep or Discard.

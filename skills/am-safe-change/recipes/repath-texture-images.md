@@ -57,7 +57,7 @@ Show the preview two ways, as usual (web page plus chat table). The chat table s
 
 ## Step 7: execute
 
-1. `run_modify` with `dry_run: true`, the content of `scripts/apply_texture_repath.py`, and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
+1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_texture_repath.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to preview.json>"}`. Save the result as `dryrun.json`.
 2. Compare the dry run against the preview:
    `python "<skill dir>\scripts\texture_repath_preview.py" compare-dryrun --preview preview.json --actual dryrun.json`
    It must print `MATCHES PREVIEW`. If it prints `DIFFERENT`, stop.
