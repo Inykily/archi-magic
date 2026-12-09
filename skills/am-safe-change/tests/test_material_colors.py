@@ -106,23 +106,25 @@ def test_low_pattern_contrast_warns():
 def test_validate_rejects():
     # Wrong kind.
     _items, errs = mc.validate_request({"kind": "other", "items": []}, BASE)
-    assert errs
+    assert [e["code"] for e in errs] == ["E_REQUEST_KIND"]
     # Unknown material.
     _items, errs = mc.validate_request(req([{"id": 99, "shading": [1, 2, 3]}]), BASE)
-    assert any("99" in e for e in errs)
+    assert errs[0]["code"] == "E_MATERIAL_NOT_FOUND"
+    assert errs[0]["where"] == 99
     # RGB out of range.
     _items, errs = mc.validate_request(req([{"id": 1, "shading": [300, 0, 0]}]), BASE)
-    assert errs
+    assert errs[0]["code"] == "E_MATERIAL_BAD_RGB"
     # No change at all.
     _items, errs = mc.validate_request(req([{"id": 1, "shading": [210, 180, 140]}]), BASE)
-    assert any("changes nothing" in e for e in errs)
+    assert errs[0]["code"] == "E_MATERIAL_NO_CHANGE"
+    assert "changes nothing" in errs[0]["message"]
     # Duplicate id.
     _items, errs = mc.validate_request(
         req([{"id": 1, "shading": [1, 2, 3]}, {"id": 1, "shading": [4, 5, 6]}]), BASE)
-    assert any("twice" in e for e in errs)
+    assert errs[0]["code"] == "E_MATERIAL_DUPLICATE"
     # Empty items.
     _items, errs = mc.validate_request(req([]), BASE)
-    assert errs
+    assert [e["code"] for e in errs] == ["E_REQUEST_EMPTY"]
 
 
 def test_compare_matches_and_differs():
