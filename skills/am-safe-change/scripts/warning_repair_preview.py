@@ -7,9 +7,14 @@ from collections import Counter, defaultdict
 import hashlib
 import io
 import json
+import os
 import re
 import sys
 from uuid import UUID
+
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from run_record import run_problem  # noqa: E402
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_PAIRS = 20
@@ -184,6 +189,13 @@ def load_record(path):
 def check_runtime_receipt(plan, record, outcome):
     expected_status = "rejected" if outcome == "discarded" else "ok"
     expected_mode = "dry_run" if outcome == "rolled_back" else "modify"
+    problem = run_problem(
+        record, ("run_id", "mode", "status", "decision", "result_truncated"),
+        (("mode", (expected_mode,)), ("status", (expected_status,)), ("decision", (outcome,)),
+         ("result_truncated", (False,))),
+        ("error", "failures", "dialogs", "blocked", "warnings", "unclosed_documents"), "a run record with the requested repair outcome")
+    if problem:
+        raise ValueError(problem)
     run_id = record.get("run_id")
     if (record.get("decision") != outcome or record.get("status") != expected_status
             or record.get("mode") != expected_mode or record.get("result_truncated") is not False
