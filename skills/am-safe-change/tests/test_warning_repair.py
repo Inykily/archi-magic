@@ -489,7 +489,7 @@ def test_outcome_requires_fresh_restored_baseline_and_full_deletion_ids(writer, 
                    {"changes": {**observed["changes"], "modified": [{"id": 9}]}}):
         with pytest.raises(ValueError, match="independent Revit query"):
             preview.verify_outcome(command, plan, record, {**observed, **fields})
-    with pytest.raises(ValueError, match="full pyRevit record"):
+    with pytest.raises(ValueError, match="'result_truncated' is true, not false"):
         preview.verify_outcome(command, plan, {**record, "result_truncated": True}, observed)
     record["changes"]["deleted"] = []
     with pytest.raises(ValueError, match="exactly the approved deletions"):
@@ -508,7 +508,7 @@ def test_new_outer_failure_or_other_document_prevents_dry_run_verification(write
     result = script["main"](doc, {"mode": "apply", "plan": plan, "preview": display})
     record = wrap_repair(result, "rolled_back")
     record["failures"] = [{"severity": "Warning"}]
-    with pytest.raises(ValueError, match="unresolved effect"):
+    with pytest.raises(ValueError, match="'failures' is not empty"):
         preview.check_runtime_receipt(plan, record, "rolled_back")
     record["failures"] = []
     record["changes"]["other_documents"] = [{"deleted_count": 1}]

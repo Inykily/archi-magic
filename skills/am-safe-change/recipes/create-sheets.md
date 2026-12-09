@@ -27,7 +27,7 @@ Use Revit 2026 with the CPython engine and a saved project. Work on a disposable
    Run `create_sheets.py` with `run_query` and the reviewed request as inputs.
 
 3. Save the full read as `read.json`. Run `python sheet_creation_preview.py read.json > plan.json` from the scripts directory. Review the table with am-schedule-view. Existing sheets and placeholders that hold a requested number remain unchanged. Correct blocked rows before continuing. A batch with zero creates needs no modify run.
-4. For Excel, run `python sheet_workbook.py index.xlsx mapping.json --check plan.json`. Stop if the workbook or mapping changed. Recheck the current document and policy. Run `create_sheets.py` with `run_modify` and `dry_run:true`. Set `mode` to `"apply"` and pass the exact reviewed JSON as `plan`. Save the full result as `dry-run.json`. Repeat the original read and save it as `fresh.json`. Run this check.
+4. For Excel, run `python sheet_workbook.py index.xlsx mapping.json --check plan.json`. Stop if the workbook or mapping changed. Recheck the current document and policy. Run `create_sheets.py` with `run_modify` and `dry_run:true`. Set `mode` to `"apply"` and pass the exact reviewed JSON as `plan`. Call `get_run` with the dry run's `run_id` and save that record, unchanged, as `dry-run.json`. The `run_modify` response is not enough. The script names each missing field. Instead of a file, give `--run-id <run_id>` (and `--fresh-run-id`, `--dry-run-id`). The script then reads the runtime's saved record. Repeat the original read and save it as `fresh.json`. Run this check.
 
    ```sh
    python sheet_creation_preview.py plan.json --run dry-run.json --fresh fresh.json --decision rolled_back
