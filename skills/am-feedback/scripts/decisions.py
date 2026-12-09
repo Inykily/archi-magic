@@ -262,8 +262,10 @@ def load_scope(project=None, directory=None):
 def match(records, query):
     """Active records that agree with the query keys, best first.
 
-    A record matches when every key it HAS equals the query (case-insensitive)
-    and it shares at least one key with the query.
+    A record matches when it shares at least one key with the query and no
+    key that both name differs (case-insensitive). A key that only the
+    record has (for example `task`) does not block a match, because the
+    caller often does not know it. More shared keys rank first.
     """
     q = {}
     for name in KEY_NAMES:
@@ -277,14 +279,18 @@ def match(records, query):
         rk = dict((k, v) for k, v in (rec.get("keys") or {}).items() if v)
         if not rk:
             continue
+        shared = 0
         ok = True
         for k, v in rk.items():
-            if q.get(k) != str(v).lower():
+            if k not in q:
+                continue
+            if q[k] != str(v).lower():
                 ok = False
                 break
-        if ok and q:
-            scored.append((len(rk), rec.get("created") or "", idx, rec))
-    # more matched keys first, then newest first
+            shared += 1
+        if ok and shared:
+            scored.append((shared, rec.get("created") or "", idx, rec))
+    # more shared keys first, then newest first
     scored.sort(key=lambda t: (-t[0], _neg(t[1]), t[2]))
     return [t[3] for t in scored]
 

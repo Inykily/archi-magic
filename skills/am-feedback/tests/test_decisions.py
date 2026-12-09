@@ -196,6 +196,19 @@ def test_match_needs_shared_key_and_skips_inactive():
     assert d.match([r1, r2], {"category": "casework"}) == [r1]
 
 
+def test_match_ignores_keys_only_the_record_has():
+    # Found in a live run: the caller knew category, family and parameter,
+    # but not the free-text task of the saved record.
+    r1 = rec(keys={"category": "Detail Items", "family": "Door",
+                   "parameter": "Door_Height", "task": "base cabinet height"})
+    r2 = rec(keys={"category": "Detail Items", "parameter": "Door_Height",
+                   "task": "dry run side effects"})
+    r3 = rec(keys={"category": "Detail Items", "family": "Window"})
+    got = d.match([r1, r2, r3], {"category": "detail items", "family": "door",
+                                 "parameter": "door_height"})
+    assert got == [r1, r2]
+
+
 def test_match_reads_office_and_project_only(store):
     seed([rec(rule="office rule"),
           rec(scope="project", project="Project A", rule="a rule"),
