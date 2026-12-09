@@ -1,0 +1,266 @@
+{
+ "kind": "schedules",
+ "schedules": [
+  {
+   "name": "Action tracker",
+   "id": "",
+   "category": "Markup tracker",
+   "columns": [
+    "#",
+    "Sheet",
+    "Location",
+    "Markup text (verbatim)",
+    "Request (interpreted)",
+    "Type",
+    "Priority",
+    "Confidence",
+    "Source",
+    "Next step",
+    "Model check",
+    "Flags"
+   ],
+   "rows": [
+    [
+     "1",
+     "A101",
+     "",
+     "Widen corridor to 6'-0\" clear.",
+     "",
+     "change",
+     "high",
+     "high",
+     "review-set.pdf p.1",
+     "Decide between reviewers first",
+     "Sheet A101 found (First Floor Plan)",
+     "CONFLICT with #2: different values for corridor (6'-0\" vs 5'-0\"); by J. Rivera"
+    ],
+    [
+     "2",
+     "A101",
+     "",
+     "Keep corridor at 5'-0\" clear per lease plan.",
+     "",
+     "change",
+     "high",
+     "high",
+     "review-set.pdf p.1",
+     "Decide between reviewers first",
+     "Sheet A101 found (First Floor Plan)",
+     "CONFLICT with #1: different values for corridor (6'-0\" vs 5'-0\"); by M. Chen"
+    ],
+    [
+     "3",
+     "A101",
+     "Room 106, see 7/A503",
+     "ADD FE CABINET\nSEE 7/A503",
+     "[interpretation] Add a fire extinguisher (FE) cabinet in Room 106. See detail 7 on sheet A503.",
+     "change",
+     "high",
+     "high",
+     "review-set.pdf p.1",
+     "Model change -> am-safe-change",
+     "Sheet A101 found (First Floor Plan); Room 106 Residential Lobby; NOT FOUND: detail 7/A503: sheet A503 not in model",
+     ""
+    ],
+    [
+     "4",
+     "A101",
+     "Door 105A",
+     "Revise door 105A swing to open out.",
+     "",
+     "change",
+     "medium",
+     "high",
+     "review-set.pdf p.1",
+     "Model change -> am-safe-change",
+     "Sheet A101 found (First Floor Plan); Door 105A",
+     "merged 1 duplicate(s); replies: M. Chen: Agreed. Check the hardware set too.; by J. Rivera"
+    ],
+    [
+     "5",
+     "A101",
+     "General notes, note 4",
+     "Delete note 4. Covered by spec.",
+     "[interpretation] Delete general note 4.",
+     "change",
+     "medium",
+     "high",
+     "review-set.pdf p.1",
+     "Drawing edit (notes, dimensions, details)",
+     "Sheet A101 found (First Floor Plan)",
+     "merged 1 duplicate(s); by M. Chen"
+    ],
+    [
+     "6",
+     "A101",
+     "",
+     "Add dimension string to grid 3.",
+     "",
+     "change",
+     "medium",
+     "high",
+     "review-set.pdf p.1",
+     "Drawing edit (notes, dimensions, details)",
+     "Sheet A101 found (First Floor Plan)",
+     "by J. Rivera"
+    ],
+    [
+     "7",
+     "A102",
+     "",
+     "Confirm room name for 202: Live/Work Unit or Studio Unit?",
+     "",
+     "question",
+     "medium",
+     "high",
+     "review-set.pdf p.2",
+     "Answer the reviewer",
+     "Sheet A102 found (Second Floor Plan)",
+     "by J. Rivera"
+    ],
+    [
+     "8",
+     "A102",
+     "Room 205, door 205A",
+     "Verify door swing at Room 205.",
+     "[interpretation] Check the swing direction of door 205A in Room 205.",
+     "question",
+     "medium",
+     "high",
+     "review-set.pdf p.2, photo-a102.png p.1",
+     "Check in model (read-only)",
+     "Sheet A102 found (Second Floor Plan); Room 205 Live/Work Unit; Door 205A",
+     "merged 1 duplicate(s); also written as: Verify door swing at Rm 205; by J. Rivera"
+    ],
+    [
+     "9",
+     "A102",
+     "",
+     "Add dimension string to grid 3.",
+     "",
+     "change",
+     "medium",
+     "high",
+     "review-set.pdf p.2",
+     "Drawing edit (notes, dimensions, details)",
+     "Sheet A102 found (Second Floor Plan)",
+     "by J. Rivera"
+    ],
+    [
+     "10",
+     "A102",
+     "Room 205",
+     "FYI - owner OK w/ carpet",
+     "[interpretation] For information: the owner accepts carpet. The room is not stated; it is written next to Room 205.",
+     "fyi",
+     "low",
+     "low",
+     "photo-a102.png p.1",
+     "No action. Keep as a note",
+     "Sheet A102 found (Second Floor Plan); Room 205 Live/Work Unit",
+     "LOW CONFIDENCE"
+    ]
+   ],
+   "rowKinds": [
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body",
+    "body"
+   ]
+  },
+  {
+   "name": "Conflicts",
+   "id": "",
+   "category": "Markup tracker",
+   "columns": [
+    "Items",
+    "Sheet",
+    "Request A",
+    "By A",
+    "Request B",
+    "By B",
+    "Why"
+   ],
+   "rows": [
+    [
+     "#1 vs #2",
+     "A101",
+     "Widen corridor to 6'-0\" clear.",
+     "J. Rivera",
+     "Keep corridor at 5'-0\" clear per lease plan.",
+     "M. Chen",
+     "different values for corridor (6'-0\" vs 5'-0\")"
+    ]
+   ],
+   "rowKinds": [
+    "body"
+   ]
+  },
+  {
+   "name": "Low confidence",
+   "id": "",
+   "category": "Markup tracker",
+   "columns": [
+    "#",
+    "Sheet",
+    "Location",
+    "Markup text (verbatim)",
+    "Request (interpreted)",
+    "Type",
+    "Priority",
+    "Confidence",
+    "Source",
+    "Next step",
+    "Model check",
+    "Flags"
+   ],
+   "rows": [
+    [
+     "10",
+     "A102",
+     "Room 205",
+     "FYI - owner OK w/ carpet",
+     "[interpretation] For information: the owner accepts carpet. The room is not stated; it is written next to Room 205.",
+     "fyi",
+     "low",
+     "low",
+     "photo-a102.png p.1",
+     "No action. Keep as a note",
+     "Sheet A102 found (Second Floor Plan); Room 205 Live/Work Unit",
+     "LOW CONFIDENCE"
+    ]
+   ],
+   "rowKinds": [
+    "body"
+   ]
+  },
+  {
+   "name": "Not found in model",
+   "id": "",
+   "category": "Markup tracker",
+   "columns": [
+    "#",
+    "Sheet",
+    "Not found"
+   ],
+   "rows": [
+    [
+     "3",
+     "A101",
+     "detail 7/A503: sheet A503 not in model"
+    ]
+   ],
+   "rowKinds": [
+    "body"
+   ]
+  }
+ ],
+ "pageTitle": "Markup action tracker",
+ "banner": "Read only. This list was built from review markups; nothing in Revit was changed."
+}
