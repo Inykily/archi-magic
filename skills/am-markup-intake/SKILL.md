@@ -152,6 +152,8 @@ A reviewer can draw new section cuts on a plan as a line with a thick bar (the h
 - Before the hand-off, check the model read-only for existing section markers near each mark. The same spot must not be cut twice. `am-safe-change` (recipe "detail views", "New section from a markup") does this check with a distance tolerance.
 - The marks are the reviewer's, not existing model markers, unless the model shows a marker there. Check before you assume.
 
+To turn a PDF point into a model point, use the "PDF point to model point" method in `am-safe-change` (recipe "detail views", "New section from a markup", step 1).
+
 ## Rules in the scripts
 
 - **Duplicates.** Two records are one item when: one names the other in `matchesAnnotation`; or they are on the same file page and their regions overlap; or they are on the same sheet with similar words and no conflicting room, door, grid or detail tag. Similar words are compared on a copy that ignores case, punctuation and short forms ("Rm" = "room"). The item keeps every source and every verbatim wording.
@@ -228,6 +230,8 @@ python scripts/bep_document_cli.py "BEP.docx" --facts "model-facts.json"
 Review reported document locations against Word. Add `--field "body/block:3=central"` when that exact paragraph is the central model field. Use `current`, `central`, or `cloud` to select the corresponding observed host path. Use `--former-host "Old Project.rvt"` for a confirmed former host alias. An unfamiliar reference stays unresolved until its role or former alias is confirmed. Quote a filename containing spaces when it appears inside prose.
 
 The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
+
+To edit a BEP or other project document (Word, Excel, questionnaire), or to search all its deliverables for a changed fact, use `am-bep-docs`. This skill only reads.
 
 ## Confirm dimensions from a local product PDF
 
