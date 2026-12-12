@@ -8,7 +8,9 @@ Use Revit 2026 with a saved host project and an independent floor plan. Assign a
 4. For opening discovery, pass the view ID and `opening_wall_ids` as a separate request. It lists supported candidates and unresolved inserts. Use `opening` with the wall ID followed by the opening ID. If native references have no resolvable plane, save the returned `opening` candidate. Supply it under `opening_evidence.opening` with two independently measured view-plane `traces` in left and right reference order. Each trace is a pair of XYZ points in internal feet.
 5. Save the decoded `snapshot_json` and run `python scripts/plan_dimension_preview.py snapshot.json > preview.json` from the skill directory. Render the preview with am-schedule-view. Check measured spans and unresolved references before requesting a native qualification trial.
 
-The reference forms and visibility checks still need qualification in a disposable Revit project. This workflow ends with a review-only preview. [Autodesk view sketch plane](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/2531634f-f0d4-3cb3-7f8a-fe809d33a61f.htm) · [Autodesk hosted insert discovery](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/58990230-38cb-3af7-fd25-96ed3215a43d.htm)
+Check the preview for a blocked row. A row that is blocked names its source ids and the reason, for example a reference that no plane resolves. This is the list of references that could not be found. One blocked row blocks the whole batch. Fix the row or remove it from the request, then read again.
+
+The reference forms and visibility checks still need qualification in a disposable Revit project. [Autodesk view sketch plane](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/2531634f-f0d4-3cb3-7f8a-fe809d33a61f.htm) · [Autodesk hosted insert discovery](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/58990230-38cb-3af7-fd25-96ed3215a43d.htm)
 
 ## Qualify dimension creation with rollback
 
@@ -18,3 +20,25 @@ The reference forms and visibility checks still need qualification in a disposab
 4. Save the full trial record. If it reports `trial_rolled_back`, repeat the original query and supply its exact `temporary_dimension_ids` as `check_absent_ids` alongside `request`. Save the complete original, trial, and fresh records as separate JSON files. Run `python scripts/verify_plan_dimension_probe.py probe-plan.json original.json trial.json fresh.json`. Stop unless it reports `plan_dimension_rollback_verified`.
 
 The probe verifies the geometry and exact added dimensions while a transaction group can still roll back. Persistent Keep/Discard remains pending live Revit qualification. [Autodesk NewDimension](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/475aab91-19d3-5884-d3eb-18dfc0d4004f.htm) · [Autodesk transaction group rollback](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/2efcf628-bb40-bf36-a2e4-eaeca4cca461.htm)
+
+## Add the dimensions
+
+The apply script is new. It is not verified live. Tell the user this before the real run.
+
+1. Run `python scripts/plan_dimension_preview.py snapshot.json --apply-plan > apply-plan.json`. Use the snapshot that the user approved. The plan has only the new strings. A string that already exists is not in it.
+2. Check the ownership of the view and ask the user to approve the exact preview rows. A yes for this preview does not cover a new preview.
+3. Make the plan view the active view. Run `scripts/apply_plan_dimensions.py` with `run_modify`, `dry_run: true` and `inputs: {"plan": <apply-plan.json>}`. Add `"allow_borrowing": true` only when the user approved borrowing a view that nobody owns.
+4. The script reads the view again and rebuilds the plan. It stops with nothing changed when the references, the view or the existing dimensions differ, or when the preview is blocked (it lists the unresolved rows). It parses each stored reference again, checks the source UniqueId, and creates each string with the reviewed dimension type. It then reads every new dimension (view, type, line, references, segment values) and rolls the whole group back when one value differs from the plan. Run `python scripts/dry_run_checks.py failures --run dryrun.json`. The added ids in the run record must be the new dimensions only.
+5. Run the same inputs without `dry_run`. Ask the user to Keep or Discard in Revit.
+6. After Keep, run the script with `run_query` and `inputs: {"mode": "verify", "plan": <apply-plan.json>}`. It must return `verified`. Run the read and the preview again. Every row must show `Already exists`. Open the view and compare two or three values to a measurement by eye. The script returns `no_changes` when all strings exist.
+
+### Live check to run (not done yet)
+
+Use a copy of the Revit template, never the template itself.
+
+1. In the copy, draw 3 grids with unequal bays, 2 parallel walls, and 1 wall with a door and a window of different widths. Add one extra grid that is hidden in the view or one wall that is not in the plan, as a row that must fail.
+2. Read the rows for `grid`, `overall` and `opening` with `read_plan_dimensions.py`. Check that the failed row is listed with its reason in the preview. Remove it and run the preview again.
+3. Run the apply script as a dry run. Check the `measurements` against a tape measure in the model. Then run it for real and Keep.
+4. Check `verify` returns `verified`. Run the preview again. It must show only `Already exists`. Run the apply script again. It must return `no_changes`.
+5. Write down which reference form each mode needed (grid line, wall face, opening left and right). This is the open point of the plan.
+6. Run a dry run, then Discard. Check no dimension was added.
