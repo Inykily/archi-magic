@@ -85,7 +85,43 @@ def dry_run_problem(run):
     return None
 
 
-def verify_dry_run(by_id, saved):
+def receipt_ids(data):
+    """The full list of deleted IDs from a receipt file.
+
+    The apply script writes the IDs that doc.Delete() returned. Accepted shapes:
+    a bare list, or an object with "deleted_ids" or "deleted" (also under "result").
+    """
+    if isinstance(data, dict) and isinstance(data.get("result"), dict):
+        data = data["result"]
+    if isinstance(data, dict):
+        for key in ("deleted_ids", "deleted"):
+            if isinstance(data.get(key), list):
+                data = data[key]
+                break
+        else:
+            raise ValueError("The receipt has no 'deleted_ids' list.")
+    if not isinstance(data, list):
+        raise ValueError("The receipt must be a list of deleted IDs.")
+    ids = [element_id(row["id"] if isinstance(row, dict) else row) for row in data]
+    if len(set(ids)) != len(ids):
+        raise ValueError("The receipt repeats a deletion ID.")
+    return set(ids)
+
+
+def check_receipt(by_id, receipt, count, listed):
+    """Compare the receipt with the preview, the record count and the listed record IDs."""
+    if len(receipt) != count:
+        raise ValueError(f"The receipt has {len(receipt)} IDs, but the run record counts {count} deleted elements.")
+    if listed - receipt:
+        raise ValueError("The run record lists IDs that the receipt lacks: "
+                         + ", ".join(sorted(listed - receipt, key=int)) + ".")
+    if receipt != by_id.keys():
+        extra = ", ".join(sorted(receipt - by_id.keys(), key=int)) or "none"
+        missing = ", ".join(sorted(by_id.keys() - receipt, key=int)) or "none"
+        raise ValueError(f"The receipt differs from the reviewed delete list. Extra IDs: {extra}. Missing IDs: {missing}.")
+
+
+def verify_dry_run(by_id, saved, receipt=None):
     run = saved.get("response", saved)
     problem = dry_run_problem(run)
     if problem:
@@ -102,6 +138,16 @@ def verify_dry_run(by_id, saved):
     changes = run["changes"]
     count = changes["deleted_count"]
     rows = changes["deleted"]
+    if isinstance(rows, list) and type(count) is int and 0 < len(rows) < count and not changes.get("other_documents"):
+        # The runtime record keeps at most 50 IDs (issue #443). A receipt carries the full list.
+        if receipt is None:
+            raise ValueError(
+                f"The run record lists {len(rows)} of {count} deleted ids. The record cannot prove the full list. "
+                "Split the deletion into batches of 50 or fewer, or pass --receipt <file> with the full id list "
+                "that the apply script wrote.")
+        listed = {element_id(row["id"] if isinstance(row, dict) else row) for row in rows}
+        check_receipt(by_id, receipt, count, listed)
+        return
     if (not isinstance(rows, list) or type(count) is not int or count != len(rows)
             or changes.get("deleted_ids") or changes.get("other_documents")):
         raise ValueError("The dry run did not return one complete list of deleted elements in the reviewed model.")
@@ -125,7 +171,9 @@ def main():
     parser.add_argument("preview")
     parser.add_argument("--dry-run")
     parser.add_argument("--run-id", help="Read the dry-run record from the runtime's run folder")
-    parser.add_argument("--run-dir", help="Run folder for --run-id (default: %%APPDATA%%\pyRevit\agent\runs)")
+    parser.add_argument("--run-dir", help=r"Run folder for --run-id (default: %%APPDATA%%\pyRevit\agent\runs)")
+    parser.add_argument("--receipt", help="JSON file with the full list of deleted IDs from the apply script "
+                        "(needed when the run record lists fewer IDs than it counts)")
     parser.add_argument("--approved-preview-sha256", help="SHA-256 printed when the user reviewed the preview")
     args = parser.parse_args()
     try:
@@ -144,7 +192,10 @@ def main():
             raise ValueError("The preview differs from the approved file. Show the new preview and ask again.")
         rows = planned_deletions(json.loads(preview.decode("utf-8-sig")))
         if dry_run_file:
-            verify_dry_run(rows, load(dry_run_file))
+            receipt = receipt_ids(load(args.receipt)) if args.receipt else None
+            verify_dry_run(rows, load(dry_run_file), receipt)
+        elif args.receipt:
+            raise ValueError("--receipt needs --dry-run or --run-id.")
         print(delete_list(rows))
         print(f"Preview SHA-256: {digest}")
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:

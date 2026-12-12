@@ -332,6 +332,37 @@ def _by_category(changes):
     return out
 
 
+def _split_named_uncategorized(changes, preview, by_cat):
+    """Take the uncategorized elements that the preview names out of the stop count.
+
+    The preview may list "expected_uncategorized": [{"name": ..., "class": ... (optional)}].
+    A change row with no category matches when its name equals an entry name
+    and, if both the row and the entry give a class, the classes are equal.
+    Returns (matched rows, by_cat without them). Rows that have no name or no
+    entry stay counted, so an unknown element is still a stop.
+    """
+    entries = preview.get("expected_uncategorized") or []
+    if not entries or not by_cat.get(NO_CATEGORY):
+        return [], by_cat
+    matched = []
+    for kind in ("added", "modified", "deleted"):
+        for raw in changes.get(kind) or []:
+            if not isinstance(raw, dict) or (raw.get("category") or NO_CATEGORY) != NO_CATEGORY:
+                continue
+            for entry in entries:
+                if raw.get("name") != entry.get("name"):
+                    continue
+                if raw.get("class") and entry.get("class") and raw.get("class") != entry.get("class"):
+                    continue
+                matched.append(raw)
+                break
+    out = dict(by_cat)
+    out[NO_CATEGORY] = max(0, out[NO_CATEGORY] - len(matched))
+    if not out[NO_CATEGORY]:
+        del out[NO_CATEGORY]
+    return matched, out
+
+
 def review_change_list(run, preview, annotations=None, content_tags=None):
     """Read the change list of a dry run (issue #256, point 2).
 
@@ -356,6 +387,7 @@ def review_change_list(run, preview, annotations=None, content_tags=None):
     expected = set(preview.get("edited_categories") or []) | set(
         preview.get("expected_dependent_categories") or [])
     by_cat = _by_category(changes)
+    allowed, by_cat = _split_named_uncategorized(changes, preview, by_cat)
     stops = []
     unexpected = sorted(c for c in by_cat if c not in expected)
     for cat in unexpected:
@@ -401,7 +433,7 @@ def review_change_list(run, preview, annotations=None, content_tags=None):
         before, after = row.get("before"), row.get("after")
         if before != after:
             text_changes.append(row)
-    return {"by_category": by_cat, "unexpected": unexpected,
+    return {"by_category": by_cat, "unexpected": unexpected, "named_uncategorized": allowed,
             "annotations": [named[k] for k in sorted(named, key=lambda k: (len(k), k))],
             "unnamed": unnamed, "text_changes": text_changes, "stops": stops,
             "errors": failure_errors(run), "blocking": bool(stops) or bool(failure_errors(run))}
@@ -453,6 +485,9 @@ def change_list_text(review):
                 mark = "  <- EMPTY AFTER"
             out.append("- %s %s: %r -> %r%s" % (row.get("category") or "", row.get("id"),
                                                  before, after, mark))
+    if review.get("named_uncategorized"):
+        out.append("Named uncategorized element(s) the preview expects: %s." % ", ".join(
+            "%s (%s)" % (r.get("name"), r.get("id")) for r in review["named_uncategorized"][:10]))
     for e in review["errors"]:
         out.append("STOP: Error in failures: %s" % e["text"])
     for s in review["stops"]:

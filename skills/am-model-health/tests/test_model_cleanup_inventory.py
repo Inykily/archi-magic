@@ -465,3 +465,56 @@ def test_verify_cleanup_probe_requires_exact_selection_and_independent_records(m
     tampered = dict(preview, steps=[{"delete": identifier}])
     with pytest.raises(ValueError, match="reviewed preview differs"):
         verify(tampered, before, dry, fresh)
+
+
+# --- issue #140: a deletion preview that only lists items that passed every protection check ---
+
+
+def test_delete_plan_lists_one_deletion_per_clear_item():
+    build = runpy.run_path(str(PREVIEW))["build_delete_preview"]
+    inventory = cleanup_preview_fixture()
+    identifier = inventory["rows"][0]["id"]
+    preview = build(inventory, [identifier])
+    assert preview["blocked"] is False
+    assert preview["deletions"] == [{"id": identifier, "category": "Filters", "name": "filter filter-uid"}]
+    assert preview["edited_categories"] == ["Filters"]
+
+
+@pytest.mark.parametrize("change", [
+    {"kind": "view", "view_type": "DraftingView", "content": {"status": "none_observed"},
+     "references": [{"kind": "viewport", "source_id": "10"}]},
+    {"kind": "cad", "linked": False, "view_specific": True, "owner_view_id": "30",
+     "owner_graphics_checked": True, "potentially_visible_in": [],
+     "references": [{"kind": "sheet_owned_import", "source_id": "10"}]},
+    {"kind": "view_template", "references": [{"kind": "attached_view", "source_id": "10"}]},
+    {"kind": "scope_box", "dependent_ids": ["40"]},
+])
+def test_an_item_that_a_sheet_or_a_view_uses_is_never_deletable(change):
+    build = runpy.run_path(str(PREVIEW))["build_delete_preview"]
+    inventory = cleanup_preview_fixture()
+    row = inventory["rows"][0]
+    row.update(change)
+    preview = build(inventory, [row["id"]])
+    assert preview["blocked"] is True and preview["deletions"] == []
+
+
+def test_one_protected_item_blocks_the_whole_delete_plan():
+    build = runpy.run_path(str(PREVIEW))["build_delete_preview"]
+    inventory = cleanup_preview_fixture()
+    clear = inventory["rows"][0]
+    used = dict(clear, id="9007199254740994", uid="other", references=[{"kind": "viewport", "source_id": "10"}])
+    inventory["rows"].append(used)
+    inventory["candidate_count"] = 2
+    preview = build(inventory, [clear["id"], used["id"]])
+    assert preview["blocked"] is True and preview["deletions"] == []
+    assert any("Blocked items stop the plan" in w["text"] for w in preview["warnings"])
+
+
+def test_cleanup_preview_cli_delete_plan_flag(tmp_path):
+    inventory = cleanup_preview_fixture()
+    saved = tmp_path / "inventory.json"
+    saved.write_text(json.dumps(inventory), encoding="utf-8")
+    done = subprocess.run([sys.executable, str(PREVIEW), str(saved), inventory["rows"][0]["id"], "--delete-plan"],
+                          capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert len(json.loads(done.stdout)["deletions"]) == 1

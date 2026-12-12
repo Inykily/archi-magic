@@ -38,7 +38,7 @@ exec(compile(src, p, "exec"), globals())
    - Before each `run_modify`, check `get_context`. If the document title differs from the step 1 title, stop and ask the user to switch windows.
    - Baseline drift guard: re-check the targets against the baseline snapshot. If any changed, were deleted or were borrowed since approval, stop and show the diff.
    - First run `run_modify` with `dry_run: true`. It must match the preview exactly. If not, stop, show the differences and do not run the real change. This dry run is mandatory for every write and every later group.
-   - A deletion needs `get_run` and `delete_approval.py --run-id ... --approved-preview-sha256 ...`. Stop if the preview bytes changed or a deletion ID is missing or extra.
+   - A deletion needs `get_run` and `delete_approval.py --run-id ... --approved-preview-sha256 ...`. Stop if the preview bytes changed or a deletion ID is missing or extra. The record lists 50 ids at most. For more, add `--receipt <file>` (full id list from the apply script) or delete in batches of 50.
    - Show the side-effect counts (`side-effects`). Ask before you apply if it warns about an unexpected category.
    - Check the dry run content and change list (`dry_run_checks.py content`, `change-list`; [recipes/check-and-verify.md](recipes/check-and-verify.md), sections 1 to 3). Show every warning and ask before you apply.
    - Then run `run_modify` for real. Policy `ask`: the user answers Keep/Discard. Policy `auto`: no prompt, the run commits at once, so show the change table again after the dry run and get a "yes" in this chat first.
