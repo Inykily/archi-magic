@@ -31,7 +31,10 @@ choices.json (every name must exist in the model; this skill never creates one):
                           must differ from clearance_line_style
   clearance_sides         optional, default ["pull", "push"]
   clearance_doors         optional, "route" (default: doors on a drawn route and the
-                          entrance doors) or "all" (every door with a PASS or FAIL box)
+                          entrance doors), "all" (every door with a PASS or FAIL box) or
+                          "rooms" (doors that the checks marked scope "in" by the room-name
+                          patterns clearance_include_room_regex and clearance_exclude_room_regex
+                          of the thresholds copy)
   entrance_doors          optional list of door ids or marks that the user confirmed as the
                           accessible entrances. [] means "confirmed: no entrance". Each door must
                           exist on the level, touch a start room and pass the width check. A door
@@ -153,8 +156,8 @@ def normalize_choices(raw):
         if s not in ("pull", "push"):
             raise DrawError("choices: clearance_sides holds pull or push, not %r" % (s,))
     c["clearance_doors"] = c.get("clearance_doors") or "route"
-    if c["clearance_doors"] not in ("route", "all"):
-        raise DrawError("choices: clearance_doors is route or all")
+    if c["clearance_doors"] not in ("route", "all", "rooms"):
+        raise DrawError("choices: clearance_doors is route, all or rooms")
     for key, default in LAYOUT_DEFAULTS.items():
         value = c.get(key, default)
         if not isinstance(value, (int, float)) or value <= 0:
@@ -399,6 +402,12 @@ def _clearance_items(doors, checks, choices, route_door_ids, skipped):
         if door_id not in doors:
             continue
         if choices["clearance_doors"] == "route" and door_id not in route_door_ids:
+            continue
+        if choices["clearance_doors"] == "rooms" and row.get("scope") != "in":
+            if row.get("scope") is None:
+                raise DrawError("clearance_doors is rooms, but the checks have no room-name scope. "
+                                "Set clearance_include_room_regex or clearance_exclude_room_regex "
+                                "in the thresholds copy and run the checks again.")
             continue
         for side in choices["clearance_sides"]:
             entry = row.get(side)
@@ -920,6 +929,155 @@ def verify_outcome(plan, dry, run, fresh, outcome="committed"):
 
 
 # ---------------------------------------------------------------------------
+# Match existing hand-drawn clearance boxes (pure part; the line read needs Revit)
+# ---------------------------------------------------------------------------
+
+def boxes_from_segments(segments, tol_ft=0.02):
+    """Group straight line segments into closed 4-sided boxes.
+
+    segments: [[[x1, y1], [x2, y2]], ...] in feet (the detail lines of one line style).
+    Returns a list of boxes, each a list of 4 corner points. Groups that do not form a
+    closed four-corner loop are ignored.
+    """
+    pts, parent = [], []
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def node(p):
+        for i, q in enumerate(pts):
+            if _dist(p, q) <= tol_ft:
+                return i
+        pts.append([float(p[0]), float(p[1])])
+        parent.append(len(pts) - 1)
+        return len(pts) - 1
+
+    edges = []
+    for a, b in segments:
+        i, j = node(a), node(b)
+        if i != j:
+            edges.append((i, j))
+            parent[find(i)] = find(j)
+    groups = {}
+    for i, j in edges:
+        groups.setdefault(find(i), []).append((i, j))
+    boxes = []
+    for edge_list in groups.values():
+        nodes = set(n for e in edge_list for n in e)
+        degree = dict((n, 0) for n in nodes)
+        for i, j in edge_list:
+            degree[i] += 1
+            degree[j] += 1
+        if len(edge_list) != 4 or len(nodes) != 4 or any(d != 2 for d in degree.values()):
+            continue
+        order = [edge_list[0][0], edge_list[0][1]]
+        rest = list(edge_list[1:])
+        while rest and len(order) < 4:
+            for e in rest:
+                if order[-1] in e:
+                    order.append(e[1] if e[0] == order[-1] else e[0])
+                    rest.remove(e)
+                    break
+            else:
+                break
+        if len(order) != 4:
+            continue
+        corners = [pts[n] for n in order]
+        right = True
+        for k in range(4):
+            a, b, c = corners[k], corners[(k + 1) % 4], corners[(k + 2) % 4]
+            dot = (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])
+            if abs(dot) > 0.02 * _dist(a, b) * _dist(b, c):
+                right = False
+        if right:
+            boxes.append(corners)
+    return boxes
+
+
+def _round_half(value):
+    return round(value * 2.0) / 2.0
+
+
+def _mode(values):
+    counts = {}
+    for v in values:
+        counts[v] = counts.get(v, 0) + 1
+    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] if counts else None
+
+
+def derive_box_sizes(boxes, doors, cfg=None, max_door_dist_ft=10.0):
+    """Derive the clearance box sizes from boxes that were drawn by hand.
+
+    boxes: corner lists from boxes_from_segments. doors: door rows of the read (location,
+    facing, hand, width_in, host_width_in). Each box goes to the nearest door within
+    max_door_dist_ft. Its depth is measured along the door facing, its width along the hand
+    direction. Latch extension = box width minus door width. The deeper box of a door is the
+    pull side. A door with only one box counts as pull when its box is 54 in deep or more
+    (the midpoint of 60 and 48), else as push. Doors whose family or type name holds a word of
+    double_door_name_words (cfg) are left out, because they have no latch extension.
+    Returns {"pull_side_depth_in", "pull_side_latch_extension_in", "push_side_depth_in",
+    "push_side_latch_extension_in", "boxes_used", "boxes_unmatched", "doors_used"}; a value is
+    None when no box gave it. Values are rounded to 0.5 in; the most common value wins.
+    """
+    words = [w.lower() for w in ((cfg or {}).get("double_door_name_words") or [])]
+    usable = []
+    for d in doors:
+        if not d.get("location") or chk._unit(d.get("facing")) is None or d.get("width_in") is None:
+            continue
+        text = chk._text(d)
+        if words and any(w in text for w in words):
+            continue
+        usable.append(d)
+    per_door, unmatched = {}, 0
+    for box in boxes:
+        cx = sum(p[0] for p in box) / 4.0
+        cy = sum(p[1] for p in box) / 4.0
+        best, best_d = None, None
+        for d in usable:
+            dist = _dist((cx, cy), d["location"])
+            if dist <= max_door_dist_ft and (best is None or dist < best_d):
+                best, best_d = d, dist
+        if best is None:
+            unmatched += 1
+            continue
+        facing = chk._unit(best["facing"])
+        hand = chk._unit(best.get("hand"))
+        if hand is None:
+            unmatched += 1
+            continue
+        dot = hand[0] * facing[0] + hand[1] * facing[1]
+        along = chk._unit((hand[0] - dot * facing[0], hand[1] - dot * facing[1]))
+        if along is None:
+            unmatched += 1
+            continue
+        loc = best["location"]
+        depth_ax = [(p[0] - loc[0]) * facing[0] + (p[1] - loc[1]) * facing[1] for p in box]
+        width_ax = [(p[0] - loc[0]) * along[0] + (p[1] - loc[1]) * along[1] for p in box]
+        depth_in = (max(depth_ax) - min(depth_ax)) * 12.0
+        width_in = (max(width_ax) - min(width_ax)) * 12.0
+        per_door.setdefault(str(best.get("id")), []).append(
+            {"depth": depth_in, "ext": width_in - float(best["width_in"]), "side": 1 if sum(depth_ax) > 0 else -1})
+    pulls, pushes, pull_ext, push_ext, used = [], [], [], [], 0
+    for entries in per_door.values():
+        entries.sort(key=lambda e: -e["depth"])
+        if len(entries) == 1:
+            kinds_ = [("pull" if entries[0]["depth"] >= 54.0 else "push")]
+        else:
+            kinds_ = ["pull"] + ["push"] * (len(entries) - 1)
+        for e, kind in zip(entries, kinds_):
+            used += 1
+            ext = max(0.0, _round_half(e["ext"]))
+            (pulls if kind == "pull" else pushes).append(_round_half(e["depth"]))
+            (pull_ext if kind == "pull" else push_ext).append(ext)
+    return {"pull_side_depth_in": _mode(pulls), "pull_side_latch_extension_in": _mode(pull_ext),
+            "push_side_depth_in": _mode(pushes), "push_side_latch_extension_in": _mode(push_ext),
+            "boxes_used": used, "boxes_unmatched": unmatched, "doors_used": len(per_door)}
+
+
+# ---------------------------------------------------------------------------
 # Command line
 # ---------------------------------------------------------------------------
 
@@ -946,9 +1104,26 @@ def main(argv=None):
     v.add_argument("--run", required=True)
     v.add_argument("--fresh", required=True)
     v.add_argument("--decision", default="committed", choices=("committed", "discarded"))
+    m = sub.add_parser("match", help="derive box sizes from existing hand-drawn boxes")
+    m.add_argument("--lines", required=True, help="JSON: list of [[x1, y1], [x2, y2]] in feet")
+    m.add_argument("--read", required=True)
+    m.add_argument("--level", default=None, help="only the doors of this level")
+    m.add_argument("--config", default=None, help="thresholds copy (double door words)")
+    m.add_argument("--out", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.cmd == "plan":
+        if args.cmd == "match":
+            read = load_json(args.read)
+            doors = [d for d in read.get("doors") or [] if args.level is None or d.get("level") == args.level]
+            segments = load_json(args.lines)
+            boxes = boxes_from_segments(segments)
+            sizes = derive_box_sizes(boxes, doors, chk.load_config(args.config) if args.config else None)
+            sizes["boxes_found"] = len(boxes)
+            _write(args.out, json.dumps(sizes, indent=1))
+            print("%d boxes found, %d matched to a door, %d with no door near. Sizes written to %s."
+                  % (len(boxes), sizes["boxes_used"], sizes["boxes_unmatched"], args.out))
+            print("Copy the four size values into your thresholds copy after you check them.")
+        elif args.cmd == "plan":
             plan = build_plan(load_json(args.read), load_json(args.checks), load_json(args.choices))
             _write(args.out, json.dumps(plan, indent=1))
             print(format_counts(plan))
