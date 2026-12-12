@@ -19,7 +19,7 @@ The user is usually an architect, not a developer.
 
 ## Live Revit tests
 
-- When a change needs a live Revit check, offer to test it with pyRevit. Ask the user first, each time. No yes, no connection. Full rule: `CONTRIBUTING.md`, "Live Revit checks with pyRevit".
+- When a change needs a live Revit check, offer to test it with pyRevit. Prefer an empty test Revit. Ask the user first, each time. No yes, no connection. Full rule: `CONTRIBUTING.md`, "Live Revit checks with pyRevit".
 
 ## Checks
 

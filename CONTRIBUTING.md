@@ -44,6 +44,10 @@ Use pyRevit to automate testing when a change needs a live Revit check. User con
 - A point can need a live Revit ("not verified in Revit"). If the pyRevit Agent Runtime is available (MCP server `pyrevit`, or the CLI `pyrevit agent run`), offer to test that point. Do not leave it under "Not verified" without the offer.
 - Ask the user first, each time, before the first pyRevit call. Name the open model, the scripts or queries, and say for each step whether it only reads or changes the model. No yes, no connection. A yes covers only the steps named.
 - Run a read-only `run_query` first. Run a step that changes the model as a dry run, or through `am-safe-change` with Keep/Discard in Revit. Prefer a detached copy or a test model. Never change a central model for a test without the user's explicit yes. Never change the agent policy (for example to `auto`) for a test. It stays `ask` or `readonly`.
+- Prefer a separate test Revit that you start for the test. Start Revit with a default template (for example `Revit.exe "<ProgramData>\Autodesk\RVT <year>\Templates\<template>.rte"`). Wait until `pyrevit agent status` lists it. Then test through the agent runtime. Build the test content inside a dry run, so it rolls back. Never save the template or the test document.
+- For a script-only batch test, `pyrevit run <script> <model> --revit=<year> --purge` starts Revit, runs the script and closes it.
+- Use the user's open model only for a read-only check that needs real content, and only with the user's yes.
+- Starting a Revit also needs the user's yes. It uses a license and the screen.
 - Do not connect while a modal dialog is open in Revit. Keep the first queries light (see the `revit_busy` row in `am-revit-api-docs`).
 - One Revit, one tester. Subagents never run pyRevit tests at the same time against the same Revit.
 - Record the result under "Verified": Revit version, pyRevit version, engine (IronPython or CPython), what ran, and the result. Then change the "not verified" text in the skill to what you verified. Never copy model names, file paths, element ids or project data from the user's model into the PR, an issue or a skill.
