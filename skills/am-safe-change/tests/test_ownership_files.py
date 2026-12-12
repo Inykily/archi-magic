@@ -43,8 +43,8 @@ class _Doc(object):
 
     def _el(self, i):
         e = self.elements[i]
-        return NS(Id=NS(Value=i), Name=e.get("name", "V"),
-                  Category=NS(Name=e.get("cat", "Views")))
+        return NS(Id=NS(Value=i), Name=e.get("name", "V"), UniqueId=e.get("uid", ""),
+                  Category=NS(Name=e["cat"]) if e.get("cat", "Views") else None)
 
 
 def _fake_db(doc):
@@ -129,7 +129,7 @@ def test_inputs_path_and_out_path_write_full_result_and_return_summary(monkeypat
     res = run_read(monkeypatch, model(), {"inputs_path": fwd(inp), "out_path": fwd(out)})
     assert "elements" not in res
     assert res["written"] is True and res["out_path"] == fwd(out)
-    assert res["counts"] == {"elements": 6, "missing": 1, "id_changed": 0,
+    assert res["counts"] == {"elements": 6, "missing": 1, "id_changed": 0, "id_reused": 0,
                              "owned_by_others": 3, "owned_by_me": 1, "not_owned": 1,
                              "updated_in_central": 1, "scan_borrowed": 1}
     assert res["owners"] == [["Zoë", 2], ["user-b", 1]]

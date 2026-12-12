@@ -6,7 +6,9 @@ Use it twice in the skill:
   dry run, to find what the current user now borrows.
 
 inputs: {"ids": [123, 456],                       (target element ids)
-         "unique_ids": {"123": "<unique_id>"},    (optional: re-find after sync renumbers ids)
+         "unique_ids": {"123": "<unique_id>"},    (optional: re-find after sync renumbers ids;
+                                                   looked up FIRST. An old id that now holds
+                                                   another element returns id_reused, issue #449)
          "guids": {"456": "<guid>"},              (optional: re-find SharedParameterElement by GUID)
          "categories": ["Views", "Text Notes"],   (optional: scan these for borrowed elements)
          "max_elements": 5000}                    (optional: scan limit, see am-revit-api-docs)
@@ -19,7 +21,7 @@ Keys given in `inputs` itself win over the keys in the file. With out_path,
 the script writes the full result as UTF-8 JSON (real text, "escaped": false)
 and returns only a short summary:
     {"document", "workshared", "user", "escaped", "out_path", "written": true,
-     "bytes", "counts": {"elements", "missing", "id_changed", "owned_by_others",
+     "bytes", "counts": {"elements", "missing", "id_changed", "id_reused", "owned_by_others",
      "owned_by_me", "not_owned", "updated_in_central", "scan_borrowed"},
      "owners": [[owner, count], ...], "scan": {"checked", "partial", "missing_categories"}}
 Both paths must be absolute (a drive letter or a UNC path). A relative path or
@@ -39,7 +41,7 @@ Runs under IronPython 2.7 and CPython 3 (no f-strings).
 
 # Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
 # old or retyped copy shows a different value than the file.
-SCRIPT_VERSION = "2026-12-09"
+SCRIPT_VERSION = "2026-12-12"
 import io
 import json
 import os
@@ -191,9 +193,56 @@ def find_fallback(i):
     return None
 
 
+def resolve_by_unique_id(requested_id, unique_id, by_id, by_uid, uid_of):
+    """Same decision as lib/ownership.py resolve_by_unique_id (tested there). Issue #449.
+
+    ("none", None) no UniqueId recorded; ("found", el) the element with that UniqueId;
+    ("reused", other) the old id now holds another element; ("missing", None) not found.
+    """
+    if not unique_id:
+        return "none", None
+    el = by_uid(unique_id)
+    if el is not None:
+        return "found", el
+    other = by_id(requested_id)
+    if other is None:
+        return "missing", None
+    if uid_of(other) == unique_id:
+        return "found", other
+    return "reused", other
+
+
+def class_name(el):
+    try:
+        return el.GetType().Name
+    except Exception:
+        return type(el).__name__
+
+
+def recorded_unique_id(i):
+    uid_map = inputs.get("unique_ids") or {}
+    return uid_map.get(str(i)) or uid_map.get(i)
+
+
+def element_by_unique_id(uid):
+    try:
+        return doc.GetElement(str(uid))
+    except Exception:
+        return None
+
+
 def describe(i):
     eid = make_id(i)
-    el = doc.GetElement(eid)
+    outcome, el = resolve_by_unique_id(
+        i, recorded_unique_id(i), lambda n: doc.GetElement(make_id(n)),
+        element_by_unique_id, lambda e: e.UniqueId)
+    if outcome == "reused":
+        return {"id": i, "exists": False, "id_reused": True,
+                "reused_by": {"category": category_name(el), "class": class_name(el)}}
+    if outcome == "found":
+        eid = el.Id
+    else:
+        el = doc.GetElement(eid)
     id_changed = False
     if el is None:
         el = find_fallback(i)
@@ -262,14 +311,15 @@ def read(merged):
 
 def summary(full, out_path, size):
     """Short inline result for file mode: counts and owners, no element rows."""
-    counts = {"elements": 0, "missing": 0, "id_changed": 0, "owned_by_others": 0,
+    counts = {"elements": 0, "missing": 0, "id_changed": 0, "id_reused": 0,
+              "owned_by_others": 0,
               "owned_by_me": 0, "not_owned": 0, "updated_in_central": 0,
               "scan_borrowed": len(full.get("scan_borrowed") or [])}
     owners = {}
     for e in full.get("elements") or []:
         counts["elements"] += 1
         if not e.get("exists", True):
-            counts["missing"] += 1
+            counts["id_reused" if e.get("id_reused") else "missing"] += 1
             continue
         if e.get("id_changed"):
             counts["id_changed"] += 1
