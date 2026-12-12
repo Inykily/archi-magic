@@ -73,6 +73,7 @@ Record the printed preview SHA-256 with the approval. Show the full **Delete** l
    python delete_approval.py preview.json --dry-run dry-run.json --approved-preview-sha256 <recorded-digest>
    ```
 
+   The runtime record lists at most 50 deleted ids. For a plan of more than 50 elements, add `"receipt_path": "<absolute path>"` to the apply inputs and pass `--receipt <file>` here (issue #443).
 3. The script stops and rolls back when Revit would delete an ID that is not in the preview. It then names the extra IDs. Read those elements. Ask a separate question for each one. Make a new preview before you run again.
 4. Run the same inputs for the real run. Follow am-safe-change step 7: Keep or Discard in Revit. Under auto policy, get the second approval.
 

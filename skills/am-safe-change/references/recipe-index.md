@@ -56,6 +56,8 @@ Recipes (the task-specific parts):
 
 - Purge unused types: [recipes/purge-unused-types.md](../recipes/purge-unused-types.md). Delete named floor, wall, roof or ceiling types and the materials they use, types first. It blocks a type with placed instances and a material that another type still uses (issue #140).
 
+- Delete tags by text: [recipes/delete-annotations.md](../recipes/delete-annotations.md). Use it to delete the tags with one text value (for example a keynote value) in views chosen by name or template. It names the dependents that Revit regenerates (sheets, title blocks, the keynote tracker) and uses a receipt for more than 50 deletions (issues #443, #444).
+
 - Plan views per level: [recipes/duplicate-views.md](../recipes/duplicate-views.md). Make one plan view for each level from a source view and a view template, with a name rule, then link to the sheet recipes (issues #143, #144, #145).
 
 - Annotate a detail view: [recipes/detail-annotation.md](../recipes/detail-annotation.md). Use it to add filled regions, detail lines and text notes with leaders in the style of the finished details, with a drawing preview over a capture of the view ("finish this empty detail like the others").
