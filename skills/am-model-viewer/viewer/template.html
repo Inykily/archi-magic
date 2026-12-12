@@ -398,6 +398,10 @@
         <button id="walkbtn" aria-pressed="false" title="First-person walk (G)">walk</button>
         <button id="petbtn" aria-pressed="false" title="Pet mode (P): click a floor to send the pet there">pet</button>
       </div>
+      <div class="seg" role="group" aria-label="Color mode" id="colormodes">
+        <button data-colormode="category" aria-pressed="true" title="Color by category (gray values)">category</button>
+        <button data-colormode="material" aria-pressed="false" title="Color by the main material of each element">material</button>
+      </div>
       <button class="btn" id="fit" title="Zoom extents">zoom extents</button>
       <button class="link" id="theme" title="Switch day / night until the next 07:00 or 19:00">paper / night</button>
     </div>
@@ -543,6 +547,8 @@ const catColor = {};
 for (const k of Object.keys(catStep)) catColor[k] = toColor(pal.steps[catStep[k]], '#9a9a96');
 const meshes = [];
 const byCat = {};
+let colorMode = 'category'; // 'category' (gray value steps) or 'material' (element "color", see materialColor)
+const materialAvailable = hasMaterialColors(elements);
 for (const el of elements) {
   const cat = el.category || 'Generic';
   const geo = buildElementGeometry(THREE, el);
@@ -561,6 +567,15 @@ for (const el of elements) {
 }
 const bounds = meshBounds(elements);
 setScene(state, bounds);
+
+// Base color of one mesh in the current color mode. Material mode falls back to the category color.
+function baseColor(mesh) {
+  const catRgb = catColor[mesh.userData.el.category || 'Generic'];
+  if (colorMode !== 'material') return catRgb;
+  const rgb = materialColor(mesh.userData.el);
+  if (!rgb) return catRgb;
+  return mesh.userData.matColor || (mesh.userData.matColor = new THREE.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, THREE.SRGBColorSpace));
+}
 
 // Ground grid: in the scene, at the base of the visible model, fading out. Hairline token color.
 const grid = createGroundGrid(THREE, bounds, '#f4f4f1');
@@ -605,6 +620,19 @@ for (const cat of Object.keys(byCat).sort()) {
   catsEl.append(b);
 }
 updateCatIndex();
+// ---------- Color mode: category (gray values) or material (the element's own color) ----------
+const colorBtns = Array.from(document.querySelectorAll('#colormodes button'));
+function setColorMode(mode) {
+  if (mode === 'material' && !materialAvailable) { toast('No material colors in this export. Export again with the current script.'); mode = 'category'; }
+  colorMode = mode === 'material' ? 'material' : 'category';
+  colorBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.colormode === colorMode)));
+  for (const m of meshes) tint(m);
+  requestRender();
+}
+colorBtns.forEach(b => {
+  b.addEventListener('click', () => setColorMode(b.dataset.colormode));
+  if (b.dataset.colormode === 'material' && !materialAvailable) b.title = 'This export has no material colors';
+});
 document.getElementById('all').addEventListener('click', () => Object.keys(byCat).forEach(c => setCategory(c, true)));
 document.getElementById('none').addEventListener('click', () => Object.keys(byCat).forEach(c => setCategory(c, false)));
 
@@ -613,7 +641,7 @@ let hovered = null, selected = null, panelRenders = 0;
 const HOVER_TO = SELECTED.clone();
 function tint(mesh) {
   if (!mesh) return;
-  const base = catColor[mesh.userData.el.category || 'Generic'];
+  const base = baseColor(mesh);
   const c = mesh.material.color;
   if (mesh === selected) c.copy(SELECTED);
   else if (mesh === hovered) c.copy(base).lerp(HOVER_TO, pal.hoverLift);
@@ -1774,6 +1802,7 @@ window.__bim = {
   gridOnly: on => { for (const m of meshes) m.visible = on ? false : chipFor[m.userData.el.category || 'Generic'].getAttribute('aria-pressed') === 'true'; grid.visible = true; render(); },
   gridDensityFade: on => { grid.material.uniforms.uDensityFade.value = on ? 1 : 0; render(); },
   renderNow: () => render(),
+  colorMode: { set: setColorMode, get: () => colorMode, available: () => materialAvailable, hexOf: id => { const m = meshes.find(x => x.userData.el.id === id); return m ? hex(m.material.color) : null; } },
   cursor: { svg: cursorSvg, names: Object.keys(CURSOR_SHAPES), current: () => vp.style.cursor },
   sceneColors: () => ({
     theme: pal.theme, selected: hex(SELECTED), outline: hex(OUTLINE), edge: hex(EDGE),

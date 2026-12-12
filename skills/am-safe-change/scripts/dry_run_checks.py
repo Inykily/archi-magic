@@ -9,6 +9,11 @@ Read the change list (name every changed annotation, stop on an
 unexpected or uncategorized category):
     python dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json
         [--annotations annotations.json] [--content dryrun.json ...]
+        [--allow-uncategorized "<name>[:<class>]" ...]
+    A known internal element with no category (for example the keynote
+    tracker that Revit updates when keynote tags are deleted) is not a stop
+    when the preview lists it in "expected_uncategorized" ([{"name", "class"}])
+    or you pass --allow-uncategorized. Any other uncategorized element stays a stop.
     --content names the notes that the run CREATES, from the text in the
     dry-run content tags (a new note has no "before" text).
 
@@ -70,6 +75,9 @@ def main(argv=None):
     r.add_argument("--preview", required=True)
     r.add_argument("--dryrun", required=True)
     r.add_argument("--annotations")
+    r.add_argument("--allow-uncategorized", action="append", default=[], metavar="NAME[:CLASS]",
+                   help="Expect one named element with no category, for example "
+                        "'Keynote Tags On Sheets Tracker:Element'. Repeat for more.")
     r.add_argument("--content", action="append", default=[])
     t = sub.add_parser("annotation-text")
     t.add_argument("--before", required=True)
@@ -92,7 +100,14 @@ def main(argv=None):
             tags = []
             for path in a.content:
                 tags.extend(extract_content(load_json(path)).get("tags") or [])
-            review = checks.review_change_list(load_json(a.dryrun), load_json(a.preview),
+            preview = load_json(a.preview)
+            allowed = list(preview.get("expected_uncategorized") or [])
+            for spec in a.allow_uncategorized:
+                name, _, cls = spec.rpartition(":") if ":" in spec else (spec, "", "")
+                allowed.append({"name": name, "class": cls} if cls else {"name": spec})
+            if allowed:
+                preview = dict(preview, expected_uncategorized=allowed)
+            review = checks.review_change_list(load_json(a.dryrun), preview,
                                                annotations, tags or None)
             print(checks.change_list_text(review))
             return 1 if review["blocking"] else 0
