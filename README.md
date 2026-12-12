@@ -176,6 +176,7 @@ API lookups: when connected to Revit, use the `pyrevit` MCP tools `lookup_revit_
 - **Never change** the pyRevit agent policy (it must stay `ask` or `readonly`), the MCP registrations or the Claude permission rules, unless the user asks for it in chat.
 - **Rhino:** Claude asks before every tool that runs code or changes a file or the model. If you use the RhinoCode fallback, show each script and ask first.
 - **Facts vs. decisions:** look facts up yourself (files, the model through read-only queries, docs). Ask the user only for decisions.
+- **Live Revit tests:** if a change has a point that only a live Revit can check, offer to test it with pyRevit instead of leaving it "not verified". Ask the user first, each time. Name the model and the steps, and say whether each step reads or changes. No yes, no connection. Read first. Change only as a dry run or through `am-safe-change`. Never change the policy for a test. The full rule is in `CONTRIBUTING.md`, "Live Revit checks with pyRevit".
 - **Failures:** say exactly what failed, with the exit code and the log path. Never report "done" when a check could not run; say "not verified".
 
 ### Troubleshooting

@@ -37,6 +37,17 @@ These are the checks CI runs (see `.github/workflows/check-skills.yml`). Run the
 
 If you cannot run one of them, do not skip it silently. Write it under "Not verified" in the pull request and let CI decide.
 
+### Live Revit checks with pyRevit
+
+Use pyRevit to automate testing when a change needs a live Revit check. User consent is required.
+
+- A point can need a live Revit ("not verified in Revit"). If the pyRevit Agent Runtime is available (MCP server `pyrevit`, or the CLI `pyrevit agent run`), offer to test that point. Do not leave it under "Not verified" without the offer.
+- Ask the user first, each time, before the first pyRevit call. Name the open model, the scripts or queries, and say for each step whether it only reads or changes the model. No yes, no connection. A yes covers only the steps named.
+- Run a read-only `run_query` first. Run a step that changes the model as a dry run, or through `am-safe-change` with Keep/Discard in Revit. Prefer a detached copy or a test model. Never change a central model for a test without the user's explicit yes. Never change the agent policy (for example to `auto`) for a test. It stays `ask` or `readonly`.
+- Do not connect while a modal dialog is open in Revit. Keep the first queries light (see the `revit_busy` row in `am-revit-api-docs`).
+- One Revit, one tester. Subagents never run pyRevit tests at the same time against the same Revit.
+- Record the result under "Verified": Revit version, pyRevit version, engine (IronPython or CPython), what ran, and the result. Then change the "not verified" text in the skill to what you verified. Never copy model names, file paths, element ids or project data from the user's model into the PR, an issue or a skill.
+
 ### Python skill tests on Windows
 
 - **Get a Python with pip.** The CPython inside the pyRevit folder (`bin\cengines`) has no pip and no pytest, so it cannot run the tests. A per-user install needs no admin (about 1 minute):
