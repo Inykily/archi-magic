@@ -905,21 +905,28 @@ def verify_outcome(plan, dry, run, fresh, outcome="committed"):
     if dict((k, len(v)) for k, v in dry_ids.items()) != dict((k, len(v)) for k, v in ids_by_key.items()):
         raise DrawError("the dry run and the real run drew different element counts")
     all_ids = [i for v in ids_by_key.values() for i in v]
+    all_dry_ids = [i for v in dry_ids.values() for i in v]
     activated = _ids(receipt.get("activated") or [])
-    for name, changes in (("dry run", dry_changes), ("real run", real_changes)):
+    # Live finding (Revit 2026): a rolled-back run uses up element ids, so the real run gets other
+    # ids than the dry run. Each run is compared with its own receipt. Revit also lists the view
+    # that owns new detail lines as "modified": the plan view and the legend view are allowed.
+    view_ids = set([str(plan["view"]["id"])] + [str(i["view_id"]) for i in plan["items"] if i.get("view_id")])
+    for name, changes, expected_ids in (("dry run", dry_changes, all_dry_ids), ("real run", real_changes, all_ids)):
         added = [str(r["id"]) if isinstance(r, dict) else str(r) for r in changes.get("added") or []]
         legacy = changes.get("added_ids")
         if legacy is not None:
             added = [str(x) for x in legacy]
-        if changes["added_count"] != len(added) or _ids(added) != _ids(all_ids):
+        if changes["added_count"] != len(added) or _ids(added) != _ids(expected_ids):
             raise DrawError("%s: the added elements differ from the receipt (%d added, %d in the receipt)"
-                            % (name, changes["added_count"], len(all_ids)))
+                            % (name, changes["added_count"], len(expected_ids)))
         modified = changes.get("modified_ids")
         if modified is None:
             modified = [str(r["id"]) if isinstance(r, dict) else str(r) for r in changes.get("modified") or []]
-        if changes["modified_count"] != len(activated) or _ids(modified) != activated:
+        modified = [str(m) for m in modified]
+        others = [m for m in modified if m not in view_ids]
+        if changes["modified_count"] != len(modified) or _ids(others) != activated:
             raise DrawError("%s: an existing element was modified (%d modified, %d expected)"
-                            % (name, changes["modified_count"], len(activated)))
+                            % (name, len(others), len(activated)))
         if changes["deleted_count"] or changes.get("deleted") or changes.get("deleted_ids"):
             raise DrawError("%s: an element was deleted" % name)
     fresh_data = read_payload(fresh, "verification_json")

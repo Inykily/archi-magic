@@ -308,10 +308,17 @@ def pack(receipt):
 
 
 def records(plan, receipt, rows, extra_added=(), modified=()):
+    """Dry run, real run and fresh read. Live (Revit 2026): a rolled-back run uses up element ids, so
+    the dry run holds other ids than the real run. Revit lists the plan view as modified in both."""
     ids = [i for c in receipt["created"] for i in c["ids"]]
-    dry = record("r1", "dry_run", "rolled_back", added=ids, result=pack(copy.deepcopy(receipt)))
+    dry_receipt = copy.deepcopy(receipt)
+    for c in dry_receipt["created"]:
+        c["ids"] = [i - 500 for i in c["ids"]]
+    dry_ids = [i for c in dry_receipt["created"] for i in c["ids"]]
+    view = [plan["view"]["id"]]
+    dry = record("r1", "dry_run", "rolled_back", added=dry_ids, result=pack(dry_receipt), modified=view)
     real = record("r2", "modify", "committed", approval="user", added=ids + list(extra_added),
-                  result=pack(receipt), modified=modified)
+                  result=pack(receipt), modified=view + list(modified))
     fresh = record("r3", "query", "rolled_back", result={
         "status": "ok", "verification_json": json.dumps({"kind": "accessibility-draw-readback", "rows": rows})})
     return dry, real, fresh

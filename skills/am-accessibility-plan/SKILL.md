@@ -19,6 +19,7 @@ It answers these questions from the model: which doors are too narrow, which roo
 - `scripts/draw_plan.py`: makes the draw plan from the read, the check result and the user's choices. It also makes the SVG preview and verifies a run against the plan. It runs on this computer, with no Revit.
 - `scripts/apply_accessibility_graphics.py`: draws the plan on the pilot plan view (run with `run_modify`, only through `am-safe-change`). It only adds new elements.
 - `scripts/read_drawn_graphics.py`: reads the drawn elements back by id (run with `run_query`).
+- `scripts/read_detail_lines.py`: reads the detail lines of one line style in one plan view into `lines.json` (run with `run_query`). Use it for boxes the user drew by hand.
 
 **Script loader.** Do not read or retype any of these scripts. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name:
 ```python

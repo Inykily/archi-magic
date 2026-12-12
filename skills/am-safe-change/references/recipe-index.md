@@ -28,9 +28,9 @@ Recipes (the task-specific parts):
 
 - Batch duplicate views: [reviewed names and templates](../../../docs/plans/2026-11-11-batch-view-duplication.md). Preview plain, detailing, or dependent copies and check exact names, template effects, and the native qualification steps.
 
-- Transfer view filters: [review filter graphics and target scope](../../../docs/plans/2026-11-12-view-filter-transfer.md#rollback-only-fixture-entry-point). Preview filter order, overrides, and visibility. Use the rollback probe to qualify the transfer in a disposable Revit project.
+- Copy view filters and overrides: [recipes/view-filter-transfer.md](../recipes/view-filter-transfer.md). Preview filter order, overrides, visibility and which targets already have the filter, apply it with the guarded script, and verify after Keep (issue #142). The [rollback probe](../../../docs/plans/2026-11-12-view-filter-transfer.md#rollback-only-fixture-entry-point) still qualifies a transfer in a disposable Revit project.
 
-- Color views by parameter: [review matching filters and a legend](../../../docs/plans/2026-11-12-color-by-parameter.md#native-rule-qualification-query). Check exact rule reuse and preview distinct colors and legend entries before running the rollback probe in a disposable Revit project.
+- Color views by parameter: [recipes/color-by-parameter.md](../recipes/color-by-parameter.md). Check exact rule reuse, preview distinct colors and legend entries, apply the filters and the legend with the guarded script, and check that a re-run reuses the filters (issue #141). The [rule query and rollback trial](../../../docs/plans/2026-11-12-color-by-parameter.md#native-rule-qualification-query) are in the plan.
 
 - [Copy, combine or set instance parameter values](../recipes/parameter-copy.md). Copy compatible typed values, join selected parameter values into text, or set one numeric value such as `0' 1/4"` or `6 mm` on chosen elements (`mode: "set"`).
 
@@ -48,7 +48,7 @@ Recipes (the task-specific parts):
 
 - Interior elevations and sections for rooms: [recipes/room-views.md](../recipes/room-views.md). Preview one elevation set for each room with crop, template and names from the room number, then apply it with a guard (not run in Revit yet, issue #160).
 
-- Plan dimensions: [recipes/plan-dimensions.md](../recipes/plan-dimensions.md). Review grid, overall wall, and opening dimensions and report unresolved references.
+- Plan dimensions: [recipes/plan-dimensions.md](../recipes/plan-dimensions.md). Review grid, overall wall, and opening dimensions, report unresolved references, and add the dimension strings with the guarded apply script (issue #146).
 
 - Sheet revisions: [recipes/sheet-revisions.md](../recipes/sheet-revisions.md). Report revision clouds and comments. Add or remove one manual revision on selected sheets.
 

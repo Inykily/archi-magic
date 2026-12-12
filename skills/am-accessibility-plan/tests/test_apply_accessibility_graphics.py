@@ -400,3 +400,15 @@ def test_legend_sizes_scale_with_the_legend_view(rig, plan):
     line, note = [rig.doc.elements[i] for i in entry["ids"]]
     assert abs(line.line.b.X - 1.0 * 48 / 12.0) < 1e-9          # 1.0 paper inch at 1:48 is 4 ft
     assert note.Text == "Accessible route"
+
+
+def test_a_second_run_stops_when_detail_lines_have_no_comments_parameter(rig, plan, monkeypatch):
+    # Live (Revit 2026): a detail line has no Comments parameter, so no key is written on it.
+    monkeypatch.setattr(DetailCurve, "get_Parameter", lambda self, key: None)
+    rig(APPLY, {"plan": plan})
+    count = len(rig.doc.elements)
+    keyless = json.loads(json.dumps(plan))
+    keyless["items"] = [i for i in keyless["items"] if i["kind"] in ("route_line", "clearance_box")]
+    with pytest.raises(ValueError, match="Already drawn"):
+        rig(APPLY, {"plan": keyless})
+    assert len(rig.doc.elements) == count
