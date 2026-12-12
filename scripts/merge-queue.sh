@@ -3,7 +3,7 @@
 # See CONTRIBUTING.md, "Merging several PRs into protected main".
 usage() {
   cat <<'EOF'
-Usage: bash scripts/merge-queue.sh [--dry-run] <pr> [<pr> ...]
+Usage: bash scripts/merge-queue.sh [--dry-run] <pr>[:<sha>] [<pr>[:<sha>] ...]
 
 Merges the pull requests one at a time, in the order given, as ONE run.
 For each pull request the script:
@@ -12,6 +12,12 @@ For each pull request the script:
   3. merges with: gh pr merge --merge --match-head-commit <head>.
 It stops at the first problem. Fix the cause, then run it again with the
 pull requests that are left.
+
+Pin a reviewed head:
+  <pr>:<sha> (full SHA or a prefix of at least 7 characters) pins the head you
+  reviewed. When the head of that pull request does not match, the script stops
+  before it changes anything on that pull request. Use the pinned form after a
+  review. A plain <pr> accepts the head that is open when the run reaches it.
 
 Rules:
   - Needs Write access (WRITE, MAINTAIN or ADMIN) on the repository.
@@ -42,13 +48,22 @@ LOCK=${MERGE_QUEUE_LOCK:-${TMPDIR:-/tmp}/merge-queue-$(printf '%s' "$REPO" | tr 
 
 dry=0
 prs=()
+pins=()
 for arg in "$@"; do
   case "$arg" in
     -h|--help) usage; exit 0 ;;
     --dry-run) dry=1 ;;
     -*) echo "unknown option: $arg"; usage; exit 2 ;;
-    *[!0-9]*) echo "not a pull request number: $arg"; exit 2 ;;
-    *) prs+=("$arg") ;;
+    *:*)
+      num=${arg%%:*}; pin=${arg#*:}
+      case "$num" in ''|*[!0-9]*) echo "not a pull request number: $arg"; exit 2 ;; esac
+      case "$pin" in
+        *[!0-9a-fA-F]*|'') echo "not a commit SHA in: $arg"; exit 2 ;;
+      esac
+      if [ "${#pin}" -lt 7 ] || [ "${#pin}" -gt 40 ]; then echo "SHA must have 7 to 40 characters: $arg"; exit 2; fi
+      prs+=("$num"); pins+=("$(printf '%s' "$pin" | tr 'A-F' 'a-f')") ;;
+    ''|*[!0-9]*) echo "not a pull request number: $arg"; exit 2 ;;
+    *) prs+=("$arg"); pins+=("") ;;
   esac
 done
 if [ "${#prs[@]}" -eq 0 ]; then usage; exit 2; fi
@@ -71,7 +86,9 @@ field() { gh pr view "$1" --repo "$REPO" --json "$2" --jq ".$2" | tr -d '\r'; }
 
 if [ "$dry" -eq 1 ]; then
   echo "dry run: repo=$REPO min_checks=$MIN_CHECKS order=${prs[*]}"
-  for n in "${prs[@]}"; do
+  for i in "${!prs[@]}"; do
+    n=${prs[$i]}
+    [ -n "${pins[$i]}" ] && echo "#$n pinned=${pins[$i]}"
     echo "#$n state=$(field "$n" state) mergeStateStatus=$(field "$n" mergeStateStatus) head=$(field "$n" headRefOid)"
   done
   echo "dry run: nothing changed"
@@ -138,10 +155,17 @@ head_changed_stop() {
   exit 1
 }
 
-for n in "${prs[@]}"; do
+for i in "${!prs[@]}"; do
+  n=${prs[$i]}; pin=${pins[$i]}
   echo "=== #$n $(date +%H:%M:%S)"
   if [ "$(field "$n" state)" != "OPEN" ]; then echo "skip: #$n is not open"; continue; fi
   reviewed=$(field "$n" headRefOid)   # the head that was open when this run reached the PR
+  if [ -n "$pin" ]; then
+    case "$reviewed" in
+      "$pin"*) reviewed=$reviewed ;;
+      *) echo "STOP: head of #$n is $reviewed, not the reviewed $pin; review again."; exit 1 ;;
+    esac
+  fi
   merged=0
   for attempt in 1 2 3 4; do
     ms=$(wait_known "$n")

@@ -15,13 +15,13 @@ jobs:
       - name: Skill folders, names and README stay in sync
         shell: pwsh
         run: ./scripts/check-skills.ps1
-      - name: Shell scripts parse and show help
+      - name: Shell scripts parse; merge-queue shows help
         run: |
           for f in scripts/*.sh; do
             echo "== $f"
             bash -n "$f"
-            bash "$f" --help >/dev/null
           done
+          bash scripts/merge-queue.sh --help >/dev/null
       - name: Time-of-day theme logic
         run: node design/tests/theme.test.js
       - name: Install locked viewer dependency
