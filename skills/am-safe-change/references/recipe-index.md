@@ -22,7 +22,7 @@ Recipes (the task-specific parts):
 
 - Clear visibility hides: [recipes/hidden-elements.md](../recipes/hidden-elements.md). Use it to diagnose hide sources and review an unhide.
 
-- Toposolid alignment and floor conversion: [review terrain changes](../../../docs/plans/2026-11-12-toposolid-workflows.md#review-artifacts-for-the-fixture-probes). Preview the selected vertices or region and qualify the changes with rollback probes in a disposable Revit project.
+- Toposolid alignment and floor conversion: [recipes/toposolid.md](../recipes/toposolid.md). Bind the reviewed preview to a digest and apply it with a guard (not run in Revit yet, issue #167). Review: [review terrain changes](../../../docs/plans/2026-11-12-toposolid-workflows.md#review-artifacts-for-the-fixture-probes). Preview the selected vertices or region and qualify the changes with rollback probes in a disposable Revit project.
 
 - [Preview MEP sizes from a reviewed rule table](../../../docs/rfcs/003-mep-support.md#review-only-sizing-table). [Preview a route between reviewed connector ends](../../../docs/rfcs/003-mep-support.md#review-only-route-preview).
 
@@ -44,7 +44,9 @@ Recipes (the task-specific parts):
 
 - Family thumbnails: [recipes/family-thumbnails.md](../recipes/family-thumbnails.md). Review and apply one preview style to staged family copies.
 
-- Match rotation, offset, or level: [recipes/level-alignment.md](../recipes/level-alignment.md). Review the selected instances and any elevation changes before qualifying a native write.
+- Match rotation, offset, or level: [recipes/level-alignment.md](../recipes/level-alignment.md). Review the selected instances and any elevation changes, then apply the reviewed plan with a guard (not run in Revit yet, issue #168).
+
+- Interior elevations and sections for rooms: [recipes/room-views.md](../recipes/room-views.md). Preview one elevation set for each room with crop, template and names from the room number, then apply it with a guard (not run in Revit yet, issue #160).
 
 - Plan dimensions: [recipes/plan-dimensions.md](../recipes/plan-dimensions.md). Review grid, overall wall, and opening dimensions, report unresolved references, and add the dimension strings with the guarded apply script (issue #146).
 
@@ -73,5 +75,5 @@ These recipes have no recipe file. Read the file for the one you need:
 - Model version compare (issue #183) and team recipe library with the proven fast path (issue #179): [other-recipes.md](other-recipes.md).
 - Join geometry by category rules (issue #130), renumber any category (issue #131), transfer standards between open models (issue #137), restore deleted areas and area tags (issue #197): [other-recipes.md](other-recipes.md).
 - Check room boundaries before planning finishes, and qualify finish placement in Revit 2026: [room-finishes.md](room-finishes.md).
-- Preview wall, column and floor splits, and the disposable split trial: [element-splits.md](element-splits.md).
+- Preview wall, column and floor splits, the disposable split trial, and the apply step for walls and columns (issue #151): [element-splits.md](element-splits.md).
 - Edit a row in a text-note table: [table-text-note-edit.md](table-text-note-edit.md).
