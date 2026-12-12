@@ -88,4 +88,16 @@ Run `scripts/read_type_usage.py` again with the same inputs. Check that no delet
 - Pipe and duct segments, and other references that are not parameters. The `am-material-audit` read checks pipe segments (verified in Revit 2026). `read_type_usage.py` does not. The dependent-elements check in step 3 is the guard.
 - Types of other categories (for example Stairs or Railings). Add them to `HOST` in `read_type_usage.py` after a qualification run.
 - Instance material parameters, view filters, and element-level overrides.
-- Purge of unused families, view templates, scope boxes or CAD links (the rest of #140).
+- Purge of unused families (the rest of #140). For views, view templates, filters, scope boxes and CAD imports, see the next section.
+
+## Unused views, view templates, filters, scope boxes and CAD imports (issue #140)
+
+Status: **not run in Revit.** The delete plan has tests on JSON fixtures. Qualify `apply_cleanup.py` on a disposable copy first, after the rollback probe in `am-model-health` ("Model cleanup inventory").
+
+1. **Read.** Run the inventory from `am-model-health` (`read_model_cleanup.py`, `selected_ids` up to 20). Save the response as `inventory.json`.
+2. **Preview.** `python am-model-health/scripts/cleanup_preview.py inventory.json <id> [...] --delete-plan > preview.json`. The plan has one `deletions` entry per item. It is blocked, with no deletions, when one item is placed on a sheet, is referenced by a view or template, has dependents, is not confirmed by Revit's Purge Unused, is pinned, or is a drafting view or CAD import with content or possible visibility. One blocked item blocks the plan. Pick a new selection.
+3. **Approve.** `python delete_approval.py preview.json`. Show the full Delete list. Follow am-safe-change step 6.
+4. **Execute.** `scripts/apply_cleanup.py` with `run_modify`, `dry_run:true`, `{"preview_path": "<abs>/preview.json", "receipt_path": "<abs>/receipt.json"}`. The script re-checks each item (exists, same `UniqueId` and `VersionGuid`, not pinned) and rolls back when Revit would delete an element that the preview lacks. Check the record with `delete_approval.py ... --receipt receipt.json`. Then the real run with Keep or Discard.
+5. **Verify.** Run the inventory again with the same IDs. Check that no deleted ID is in the rows. Then follow the Sync to Central hand-off in `SKILL.md`.
+
+Not covered: the inventory rows have no element names, so the Delete list shows kind and `UniqueId`. Read names by id before you show the list to the user. Unused families are not covered.
