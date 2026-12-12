@@ -14,6 +14,7 @@ ANGLE_TOLERANCE = 0.00001
 MAX_INPUT = 2 * 1024 * 1024
 MAX_WITNESSES = 64
 TRANSACTION_NAME = "Trial Revit plan dimensions"
+APPLY_KIND = "plan-dimension-apply-plan"
 MODES = ("grid", "overall", "opening")
 COLUMNS = ["String", "Mode", "Status", "References", "Segments ft"]
 
@@ -273,10 +274,19 @@ def probe_plan(snapshot):
     }
 
 
+def apply_plan(snapshot):
+    """The plan for scripts/apply_plan_dimensions.py. It has the same proposals as the rollback plan."""
+    plan = probe_plan(snapshot)
+    plan["kind"] = APPLY_KIND
+    return plan
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot")
-    parser.add_argument("--probe-plan", action="store_true", help="Output the separate rollback qualification plan")
+    kind = parser.add_mutually_exclusive_group()
+    kind.add_argument("--probe-plan", action="store_true", help="Output the separate rollback qualification plan")
+    kind.add_argument("--apply-plan", action="store_true", help="Output the plan for the apply script")
     args = parser.parse_args()
     try:
         with open(args.snapshot, "rb") as stream:
@@ -284,7 +294,10 @@ def main():
         if len(raw) > MAX_INPUT:
             raise ValueError("The saved dimension snapshot exceeds 2 MiB.")
         snapshot = json.loads(raw)
-        preview = probe_plan(snapshot) if args.probe_plan else compute(snapshot)[0]
+        if args.apply_plan:
+            preview = apply_plan(snapshot)
+        else:
+            preview = probe_plan(snapshot) if args.probe_plan else compute(snapshot)[0]
     except (AttributeError, KeyError, OSError, TypeError, ValueError, RecursionError) as error:
         print(str(error), file=sys.stderr)
         return 2
