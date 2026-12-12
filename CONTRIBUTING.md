@@ -103,7 +103,14 @@ These tips come from sessions where an agent did most of the work.
 - **Write files with the file-writing tool, not with shell heredocs.** A multi-line `bash` heredoc or a `sed` one-liner with an apostrophe in it can fail with `unexpected EOF while looking for matching`. Write the file, then splice it with `head` and `tail`.
 - **An agent session may not be allowed to run the repo's checks** (for example `check-skills.ps1`, `npm test`) in a cloned repo. If so, the agent checks the rules by hand (read the script), says so under "Not verified", and CI is the judge. A human can run them in a terminal.
 - **Use a fork and, for parallel work, `git worktree`.** Give each independent pull request its own worktree and branch. Do not touch the other branches.
-- **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. Auto-merge is off in this repo, so no tool can merge a PR when CI turns green. Follow these steps:
+- **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. Auto-merge is off in this repo, so no tool can merge a PR when CI turns green.
+  - The preferred way is the script: `bash scripts/merge-queue.sh <n> <n> ...`. Put all PR numbers in the planned order and start ONE run. After a review, use the pinned form `<n>:<sha>` (the head you reviewed, at least 7 characters). The script then stops if the head is a different commit. The script does the steps below for each PR and stops at the first problem.
+  - Never start a second run while one is active. Parallel runs make each other `BEHIND` again. The script refuses to start while it finds an active run.
+  - The script needs Write access on the repo. It stops if a PR head changes while it waits. Review the new commit, then run it again.
+  - If the script stops, fix the cause and run it again with the PRs that are left.
+  - `bash scripts/merge-queue.sh --dry-run <n> ...` shows the plan and changes nothing. `--help` shows all options.
+  - A maintainer with admin rights can later turn on the GitHub merge queue or auto-merge in the repo settings. The script does not need them.
+  - The manual steps are the reference for what the script does:
   1. Before the first merge, make a trial merge of the whole batch (for example `git merge-tree --write-tree`) and run the checks on the result. This shows conflicts early.
   2. Update the branch of the next PR (`gh pr update-branch`).
   3. Wait for both CI jobs on the new head SHA. Read the head SHA *after* the checks finish.

@@ -13,7 +13,7 @@
               "-ExecutionPolicy",
               "Bypass",
               "-Command",
-              "try { [Console]::Out.Write([IO.File]::ReadAllText([IO.Path]::Combine($env:CLAUDE_PLUGIN_ROOT, 'hooks', 'session-rules.md'))) } catch { }; exit 0"
+              "try { [Console]::Out.Write([IO.File]::ReadAllText([IO.Path]::Combine($env:CLAUDE_PLUGIN_ROOT, 'hooks', 'session-rules.md')).Replace('{PLUGIN_ROOT}', $env:CLAUDE_PLUGIN_ROOT)) } catch { }; exit 0"
             ],
             "timeout": 10
           }

@@ -67,7 +67,7 @@ Recipes (the task-specific parts):
 
 - Rule from the user's example edits: [recipes/rule-from-examples.md](recipes/rule-from-examples.md). Use it when the user changed a few elements by hand and asks you to do the rest the same way. Find the examples by a diff with the last verified read, write one rule, show where the examples disagree, confirm the rule, then apply it to the whole group ("I changed two of them, make the others the same").
 
-For a change with no recipe yet, follow the same 8 steps. Write the read query, the pure compute function and the apply script in the recipe style: one transaction, a stale-state guard, and a result that lists the values after the change.
+For a change with no recipe yet, follow the same 8 steps. Write the read query, the pure compute function and the apply script in the recipe style: one transaction, a stale-state guard, and a result that lists the values after the change. Return a `content` object built with `dry_run_content.collect()` ([recipes/check-and-verify.md](recipes/check-and-verify.md), section 1). For a 2D detail item in an elevation, also read [recipes/check-and-verify.md](recipes/check-and-verify.md), section 7.
 
 ## Script loader
 
@@ -152,9 +152,13 @@ exec(compile(src, p, "exec"), globals())
 
 An agent run cannot synchronize with central. Revit blocks Synchronize with Central while a script runs, so the user must do it. "Central" is the shared model file that the team saves to.
 
+Guarded runs cannot sync. Ask once at the end of a batch of Keeps, not after each Keep. Give the comment text from all Kept runs, for example "Agent: <title 1>; <title 2>". Read the borrowed elements once for the whole batch: pass each Kept run to `ownership.py inputs --run <run folder>` (step 2).
+
+If Revit was closed or killed after a Keep, do not guess from file times. Run `scripts/read_ownership.py` for each Kept run id, with the ids of that run (step 5). `NotYetInCentral` means that run is not in central. Open the model first. If the model is not open, report "cannot check, model closed".
+
 1. Check `doc.IsWorkshared` (in the read result, or with one `run_query`). If it is false, there is no central model. Tell the user to save the model, and stop here.
 2. Report what the user now borrows. A change also borrows dependent elements, for example views and tags that show a changed type. So read the targets and the categories of the dry run:
-   1. `python scripts/ownership.py inputs --preview <preview.json> --dryrun <dryrun.json> --out <work>/own-after-inputs.json`. It prints the `inputs` object for the next step: `{"inputs_path": "<work>/own-after-inputs.json", "out_path": "<work>/own-after.json"}`.
+   1. `python scripts/ownership.py inputs --preview <preview.json> --dryrun <dryrun.json> --out <work>/own-after-inputs.json`. Add `--run <run folder or response.json>` to include the ids in `changes.added` and `changes.modified` of the real run. If the record lists fewer added ids than `added_count`, the command says so. Pass the other ids with `--ids`. It prints the `inputs` object for the next step: `{"inputs_path": "<work>/own-after-inputs.json", "out_path": "<work>/own-after.json"}`.
    2. Run `scripts/read_ownership.py` with `run_query` and that `inputs` object, as in step 4.2. The script writes the full read to `<work>/own-after.json` and returns a short summary. It checks at most 5000 elements in those categories (the query budget in `am-revit-api-docs`).
    3. `python scripts/ownership.py borrowed --read <work>/own-after.json`. Show its line, for example "You now borrow 211 elements: Views 180, Text Notes 31. Synchronize with Central and tick Borrowed Elements to give them back." If the scan hit its limit, the line says the real count can be higher.
 3. Give the user these exact steps:
