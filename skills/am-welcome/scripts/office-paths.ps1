@@ -13,6 +13,10 @@
     detail_library     the office detail library.
     family_library     the office family (.rfa) library folder.
     standards_folder   the folder with the office BIM standards.
+    live_job_root      optional. The root folder where cloud document sites sync to this computer
+                       as shortcut folders. Live jobs are there (issue #473). Search it first.
+    archive_roots      optional. Roots that hold archive copies only (an archive drive, an old
+                       network share). Separate several roots with a semicolon. Search them last.
 
   A location is free text on one line: a path (\\fileserver\standards\Templates\Office.rte)
   or a place in a document platform (Docs > Standards > Office Template.rvt).
@@ -45,7 +49,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$Names = @('project_template', 'detail_library', 'family_library', 'standards_folder')
+$Names = @('project_template', 'detail_library', 'family_library', 'standards_folder', 'live_job_root', 'archive_roots')
 $MaxLength = 500
 
 function Fail([int]$Code, [string]$Message) {

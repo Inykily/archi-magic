@@ -146,7 +146,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<this skill dir>\scripts\of
 powershell -NoProfile -ExecutionPolicy Bypass -File "<this skill dir>\scripts\office-paths.ps1" -Action set -Name project_template -Value "\\fileserver\standards\Templates\Office.rte"
 ```
 
-- Names: `project_template`, `detail_library`, `family_library`, `standards_folder`.
+- Names: `project_template`, `detail_library`, `family_library`, `standards_folder`, `live_job_root`, `archive_roots`.
+- `live_job_root` is optional. It is the root folder where cloud document sites sync to this computer as shortcut folders. Live jobs are there. `archive_roots` is optional. It lists roots with archive copies only (an archive drive, an old network share). Separate several roots with a semicolon. Old record files without these names still work.
 - `-Action get` prints one `name<TAB>location<TAB>saved date` line for each saved name, or `none`. With `-Name`, it prints one line or `not-set`.
 - `-Action remove -Name <name>` deletes one location.
 - A location is one line of text. It can be a path or a place in a document platform, for example `Docs > Standards > Office Template.rvt`.
@@ -161,6 +162,7 @@ When the user asks for an office file (for example "where is our office template
 
 Rules for a file search:
 
+- To find a project by its number, check `live_job_root` first. Then check the archive roots. If `live_job_root` is not set, ask the user once where the cloud sites sync, and offer to save it.
 - Never search a whole network drive or mapped drive without asking first. Tell the user the folder, the depth limit and a time estimate. A network drive can take several minutes.
 - Search only a folder that the user names. Limit the depth, for example `Get-ChildItem -Depth 3`. Stop after about 1 minute. Then tell the user what you found and ask before you continue.
 - A file on an archive drive or in a personal folder can be an old copy. Show its date and folder. Ask the user if it is the live master.

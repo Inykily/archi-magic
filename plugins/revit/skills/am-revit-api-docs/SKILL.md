@@ -53,6 +53,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 
 | Error text you see | Cause | Fix |
 |---|---|---|
+| `ambiguous_revit: Several Revit sessions are running; pick one with a year or process id` | Two or more Revit sessions are open, and the call had no `revit` argument. | Call `list_revit_instances`. Pick the process id (pid) whose document title matches the task. If it is not clear, ask the user once. Pass `revit=<pid>` on every later call. A pid that answers `revit_busy` with "another client may be using it" is another Revit or another session. Do not retry it. |
 | `revit_busy` (31 sessions) | A dialog is open, or another agent session holds Revit | Follow the house rule: name the dialog, then stop. A window whose name ends in `Monitor` during a sync or a reload is a progress window, not a dialog. Tell the user to wait until it closes. Do not ask the user to answer it. After the user says the dialog is closed, call `get_context` first, then keep the first queries light (see "Slow scans" in references/slow-scans.md). With no dialog listed, say "another agent session probably holds Revit". Do not loop. |
 | `invalid_params` with `'script' is required` (2 sessions) | The argument was named `code` | Name it `script`. See the sample query skeleton below. |
 | `invalid_params: 'name' is required.` from `lookup_revit_api` | The argument was named `query` | Name it `name`: `lookup_revit_api(name="Wall.Create")`. |
@@ -82,6 +83,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 
 | Error text you see | Cause | Fix |
 |---|---|---|
+| `AttributeError: 'FilledRegion' object has no attribute 'GetLineStyleId'` | `FilledRegion` has `SetLineStyleId`, but no getter. The Revit 2026 `RevitAPI.xml` lists no member that reads the border line style. | Not verified: a way to read it. Use `FilledRegion.GetValidLineStyleIdsForFilledRegion(doc)` only as the list of allowed styles. It does not tell which style the region uses. |
 | `AttributeError: Name` on a type or element (about 6 sessions) | `.Name` fails on some IronPython types (filled region type, floor type, group type, view) | Read with `element_name` (see "Script patterns" in references/script-patterns.md). Write on IronPython: `DB.Element.Name.SetValue(t, name)`. |
 | `AttributeError: 'getset_descriptor' object has no attribute 'GetValue'` | IronPython: `DB.Element.Name.GetValue(t)` failed on a floor type. The same code worked on view family types in the same session. | Read `SYMBOL_NAME_PARAM` first. `element_name` does this. |
 | `AttributeError: 'PropertyObject' object has no attribute 'GetValue'` | CPython: `GetValue` works only on IronPython. The fix for non-ASCII text (`engine="cpython"`) and the `GetValue` read conflict. | Use `element_name`. It works in both engines. |
@@ -122,7 +124,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 
 | Error text you see | Cause | Fix |
 |---|---|---|
-| `NameError: name '<var>' is not defined` in a nested list comprehension with two `for` clauses | Not verified. It happened in the agent runtime. | Use explicit `for` loops. |
+| `NameError: name '<var>' is not defined` in a nested list comprehension with two `for` clauses. Or no error: the list holds wrong values, for example 68 copies of the last value of an earlier loop variable `i` | A loop variable leaks from an earlier loop in the same script (IronPython 2). The cause is not fully verified. A later error can appear far from the real cause. | Use explicit `for` loops with unique variable names. Do not reuse a name from an earlier loop. |
 | `AttributeError: 'FilteredElementCollector' object has no attribute 'Where'` (Revit 2024, 2025 and 2026) | `FilteredElementCollector` has `WherePasses` and `WhereElement...` methods only. `Where` is a .NET LINQ extension method, and IronPython does not add it to the object. | Use a list comprehension: `[e for e in col if <test>]`. Or call LINQ by hand: `import clr`, `clr.AddReference('System.Core')`, `from System.Linq import Enumerable`, then `Enumerable.Where(col, <Func>)`. The list form is simpler. The LINQ form is not verified in Revit. |
 
 The `revit` argument (the process id of the Revit instance) took a plain number (`21556`) in the sessions we read. One call sent it as a quoted string (`"\"21556\""`) in the same session where `script` was missing. That call failed on the missing `script`, so the quoted form is not proven bad or good. Send a plain number.
@@ -190,6 +192,10 @@ The two traps are in [references/mcp-output-traps.md](references/mcp-output-trap
 ## Read another model: add-ins change it on open (issue #276)
 
 The checks that make such a read valid are in [references/read-another-model.md](references/read-another-model.md).
+
+## Brief for a Revit worker subagent
+
+A worker subagent does not get the session rules. When you brief one for Revit work, give it [references/worker-brief.md](references/worker-brief.md).
 
 ## Recipes
 
