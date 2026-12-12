@@ -42,11 +42,13 @@ If you cannot run one of them, do not skip it silently. Write it under "Not veri
 Use pyRevit to automate testing when a change needs a live Revit check. User consent is required.
 
 - A point can need a live Revit ("not verified in Revit"). If the pyRevit Agent Runtime is available (MCP server `pyrevit`, or the CLI `pyrevit agent run`), offer to test that point. Do not leave it under "Not verified" without the offer.
-- Ask the user first, each time, before the first pyRevit call. Name the open model, the scripts or queries, and say for each step whether it only reads or changes the model. No yes, no connection. A yes covers only the steps named.
-- Run a read-only `run_query` first. Run a step that changes the model as a dry run, or through `am-safe-change` with Keep/Discard in Revit. Prefer a detached copy or a test model. Never change a central model for a test without the user's explicit yes. Never change the agent policy (for example to `auto`) for a test. It stays `ask` or `readonly`.
-- Prefer a separate test Revit that you start for the test. Start Revit with a default template (for example `Revit.exe "<ProgramData>\Autodesk\RVT <year>\Templates\<template>.rte"`). Wait until `pyrevit agent status` lists it. Then test through the agent runtime. Build the test content inside a dry run, so it rolls back. Never save the template or the test document.
+- Ask the user once per test session, before the first pyRevit call. Name the test Revit, the test document and the scripts. Say that the agent policy goes to `auto` for the session and goes back after. No yes, no connection. A yes covers only that session and those scripts.
+- Use a safe model ONLY: a new document from a default template, or a detached copy (open it with "Detach from Central"). Never use a central model or a local copy of one. Never save the test document over a project file. Close it without saving.
+- Prefer a separate test Revit that you start for the test. Start Revit with a default template (for example `Revit.exe "<ProgramData>\Autodesk\RVT <year>\Templates\<template>.rte"`). Wait until `pyrevit agent status` lists it.
 - For a script-only batch test, `pyrevit run <script> <model> --revit=<year> --purge` starts Revit, runs the script and closes it.
-- Use the user's open model only for a read-only check that needs real content, and only with the user's yes.
+- Automated runs use the policy `auto`. Revit then commits each run with no Keep/Discard click. The policy is one setting for the whole computer. So use `scripts/revit-auto-test.ps1`. Do not set `auto` by hand. Never leave the policy on `auto`. If a test run stopped early, run `scripts/revit-auto-test.ps1 -Restore`.
+- Run a read-only `run_query` first where it makes sense.
+- Use the user's own open model only for a read-only check that needs real content, with the policy `ask` and the user's yes.
 - Starting a Revit also needs the user's yes. It uses a license and the screen.
 - Do not connect while a modal dialog is open in Revit. Keep the first queries light (see the `revit_busy` row in `am-revit-api-docs`).
 - One Revit, one tester. Subagents never run pyRevit tests at the same time against the same Revit.
