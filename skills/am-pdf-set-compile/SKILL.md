@@ -211,6 +211,7 @@ When the user says that sheets changed (for example "T-005 was updated, recompil
 | Use the settings of the last package for a new package | Ask for the list column, source folder and output again. |
 | Say "done" without the VERIFY line | Show the VERIFY line. |
 | Search only the first folder the user named and report the rest as missing | Show where the missing sheets are, and ask to add those folders. |
+| Call a listed file "missing" or blame the sync when the path says "file does not exist" in a synced cloud folder | Check the path length first (over 260 characters). Retry with the `\\?\` long-path prefix. Use a lower-quality copy only after the prefix fails. If the agent browser cannot save a download, say so early and ask the user where the file is. |
 | Give up on sheets that exist only in a combined consultant PDF | Use many-folder mode. It takes the page from the combined PDF. |
 | Use a combined PDF's group bookmark (one title on many pages) as a sheet | The script drops it and reads the title block. Check the READ BY lines. |
 | Rename a sheet to match the drawing list, or the other way round | Keep the source name in the bookmark. Show the difference in the chart for the team to decide. |

@@ -341,3 +341,53 @@ def test_elementid_helper_works_with_both_constructors():
     assert isinstance(new.v, Int64) and new.v == 42
     old = run(False)
     assert not isinstance(old.v, Int64) and old.v == 42
+
+# --- Session rules name a file path that the Read tool can open (issue #427) ------
+
+PLUGIN_ROOT_TOKEN = "{PLUGIN_ROOT}"
+HOOKS_JSON = os.path.join(HERE, "..", "..", "..", "..", "..", "hooks", "hooks.json")
+
+
+def _rules_text():
+    with io.open(RULES_MD, encoding="ascii", newline=None) as f:
+        return f.read()
+
+
+def test_rules_name_an_existing_failures_file_path():
+    text = _rules_text()
+    m = re.search(r"\{PLUGIN_ROOT\}/(\S+?SKILL\.md)", text)
+    assert m, "rules must name the SKILL.md path after {PLUGIN_ROOT}/"
+    repo_root = os.path.join(HERE, "..", "..", "..", "..", "..")
+    path = os.path.join(repo_root, *m.group(1).split("/"))
+    assert os.path.isfile(path), "path in hooks/session-rules.md does not exist: " + m.group(1)
+    assert "am-revit-api-docs" in m.group(1)
+    with io.open(path, encoding="utf-8") as f:
+        assert "## Most frequent script failures" in f.read()
+    assert "Read tool" in text and "Do not search the folder" in text
+
+
+def test_hook_expands_the_plugin_root_token():
+    with io.open(HOOKS_JSON, encoding="utf-8") as f:
+        hooks = f.read()
+    assert "Replace('" + PLUGIN_ROOT_TOKEN + "', $env:CLAUDE_PLUGIN_ROOT)" in hooks
+
+
+def test_rules_give_the_long_path_steps_in_order():
+    text = _rules_text()
+    i260 = text.index("over 260 characters")
+    iprefix = text.index("long-path prefix")
+    ilower = text.index("lower-quality copy only after the prefix fails")
+    assert i260 < iprefix < ilower
+
+def test_rules_carry_the_file_check_lines_once_each(  # issue #453
+):
+    text = _rules_text()
+    for needle in (
+        "without -I and -s",
+        "use -P",
+        "chr(92)",
+        "list it",
+        "static snapshot",
+        "check the path length first",
+    ):
+        assert text.count(needle) == 1, needle
