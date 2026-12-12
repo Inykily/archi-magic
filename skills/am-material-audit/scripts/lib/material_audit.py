@@ -34,6 +34,7 @@ NOT_CHECKED_DEFAULT = [
     "materials in linked models",
     "materials used only inside in-place families",
     "materials used only by appearance or material assets",
+    "other references that are not parameters (only pipe and duct segments are read)",
 ]
 
 
@@ -151,12 +152,13 @@ def audit(read_result):
     "transparency", "surface_foreground" / "surface_background" (pattern and
     RGB text), "cut_foreground" / "cut_background" (same, or None when the
     material has no cut pattern), "used" ("type structure", "family", or
-    "unused (scoped check)"), "duplicate_group" (1-based group number or
+    "pipe/duct segment", or "unused (scoped check)"), "duplicate_group" (1-based group number or
     None) and "low_contrast" (bool).
     """
     materials, result = load_read_result(read_result)
     used_type = set(result.get("used_in_type_structure") or [])
     used_family = set(result.get("used_in_family") or [])
+    used_segment = set(result.get("used_in_segment") or [])
     duplicates = find_duplicates(materials)
     group_of = {}
     for i, group in enumerate(duplicates, 1):
@@ -170,6 +172,8 @@ def audit(read_result):
             used = "type structure"
         elif m["id"] in used_family:
             used = "family"
+        elif m["id"] in used_segment:
+            used = "pipe/duct segment"
         else:
             used = "unused (scoped check)"
         rows.append({

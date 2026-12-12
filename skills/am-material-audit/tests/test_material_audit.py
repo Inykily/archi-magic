@@ -121,6 +121,74 @@ def test_audit_unused_scoped():
     assert result["not_checked"] == ["linked models"]
 
 
+def test_audit_segment_use_counts_as_used():
+    """Issue #441: a material that only a pipe segment uses is not unused."""
+    a = mat(1, "Pipe Material - Copper", rgb(200, 100, 50))
+    b = mat(2, "Pipe Material - Steel", rgb(190, 90, 40))
+    rr = read_result([a, b])
+    rr["used_in_segment"] = [1]
+    result = ma.audit(rr)
+    rows = dict((r["id"], r) for r in result["rows"])
+    assert rows[1]["used"] == "pipe/duct segment"
+    assert rows[2]["used"] == "unused (scoped check)"
+    assert result["unused"] == ["Pipe Material - Steel"]
+
+
+def test_audit_type_use_wins_over_segment_use():
+    a = mat(1, "Floor Finish - Oak", rgb(200, 100, 50))
+    rr = read_result([a], used_type=[1])
+    rr["used_in_segment"] = [1]
+    assert ma.audit(rr)["rows"][0]["used"] == "type structure"
+
+
+def test_audit_old_read_result_without_segments_still_works():
+    a = mat(1, "Floor Finish - Oak", rgb(200, 100, 50))
+    assert ma.audit(read_result([a]))["unused"] == ["Floor Finish - Oak"]
+
+
+def _segment_function():
+    """Load segment_material_ids from the real read script (it cannot be imported outside Revit)."""
+    import ast
+    path = os.path.join(os.path.dirname(__file__), "..", "scripts", "read_materials.py")
+    with open(path) as f:
+        tree = ast.parse(f.read())
+    wanted = ("eid", "segment_material_ids")
+    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in wanted]
+    namespace = {}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), path, "exec"), namespace)
+    return namespace["segment_material_ids"]
+
+
+class FakeId(object):
+    def __init__(self, value):
+        self.Value = value
+
+
+class FakeSegment(object):
+    def __init__(self, material_id):
+        self._m = material_id
+
+    @property
+    def MaterialId(self):
+        if isinstance(self._m, Exception):
+            raise self._m
+        return self._m
+
+
+def test_segment_material_ids_reads_valid_ids_only():
+    read = _segment_function()
+    segments = [FakeSegment(FakeId(10)), FakeSegment(FakeId(10)), FakeSegment(FakeId(11)),
+                FakeSegment(FakeId(-1)), FakeSegment(None),
+                FakeSegment(RuntimeError("no material"))]
+    ids, count = read(segments)
+    assert ids == set([10, 11])
+    assert count == 6
+
+
+def test_segment_material_ids_empty():
+    assert _segment_function()([]) == (set(), 0)
+
+
 def test_audit_flags_duplicates_and_contrast():
     a = mat(1, "Floor Finish - A", rgb(200, 100, 50),
             ("Solid fill", rgb(250, 250, 250)), ("Solid fill", rgb(240, 240, 240)))
