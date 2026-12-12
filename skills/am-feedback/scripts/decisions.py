@@ -16,7 +16,8 @@ Files:
   project-<slug>-<hash8>.jsonl scope project, one file for each model title
 
 Commands (all print JSON on stdout; exit 0 = ok, 2 = bad input):
-  add, list, match, supersede, touch, stale, public
+  add, list, match, supersede, touch, stale, public, covered,
+  upstream-check
 
 Standard library only. No f-strings. UTF-8 without BOM.
 """
@@ -28,6 +29,7 @@ import datetime
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -116,7 +118,8 @@ def _clean(value):
 
 
 def make_record(scope, rule, trigger, evidence, confidence, keys=None,
-                project=None, clause=None, supersedes=None, created=None):
+                project=None, clause=None, supersedes=None, created=None,
+                upstream=None):
     keys = keys or {}
     clean_keys = {}
     for name in KEY_NAMES:
@@ -142,6 +145,7 @@ def make_record(scope, rule, trigger, evidence, confidence, keys=None,
         "status": "active",
         "supersedes": supersedes,
         "last_used": None,
+        "upstream": _clean(upstream),
     }
     validate(rec)
     return rec
@@ -324,6 +328,17 @@ def touch(record_id, directory=None, now=None):
     return recs[i]
 
 
+def covered(record_id, upstream, directory=None):
+    """Mark a record as already covered by a skill or a PR."""
+    upstream = _clean(upstream)
+    if not upstream:
+        raise DecisionError("--upstream is empty")
+    path, recs, i = find(record_id, directory)
+    recs[i]["upstream"] = upstream
+    rewrite(path, recs)
+    return recs[i]
+
+
 def _parse_time(text):
     return datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
 
@@ -345,10 +360,15 @@ def stale(records, days, now=None):
     return out
 
 
-def public_view(records):
-    """Active general and code records without project and evidence."""
+def public_view(records, new_only=False):
+    """Active general and code records without project and evidence.
+
+    With new_only, a record that has `upstream` set is left out.
+    """
     out = []
     for rec in records:
+        if new_only and rec.get("upstream"):
+            continue
         if rec.get("scope") not in ("general", "code"):
             continue
         if rec.get("status") != "active":
@@ -357,6 +377,77 @@ def public_view(records):
         view.pop("project", None)
         view.pop("evidence", None)
         out.append(view)
+    return out
+
+
+_STOPWORDS = frozenset((
+    "about", "after", "again", "also", "always", "another", "because",
+    "before", "being", "could", "does", "doing", "each", "every", "from",
+    "have", "into", "just", "more", "most", "must", "never", "only", "other",
+    "should", "since", "some", "such", "than", "that", "their", "them",
+    "then", "there", "these", "they", "this", "those", "through", "under",
+    "until", "use", "used", "using", "very", "what", "when", "where",
+    "which", "while", "will", "with", "without", "would", "your"))
+_WORD_RE = re.compile(r"[a-z0-9]+")
+
+
+def significant_words(text):
+    """Distinct lowercase words of 5 letters or more, without stopwords."""
+    words = set()
+    for w in _WORD_RE.findall((text or "").lower()):
+        if len(w) >= 5 and w not in _STOPWORDS:
+            words.add(w)
+    return sorted(words)
+
+
+def _md_files(folder):
+    out = []
+    for root, _dirs, names in os.walk(folder):
+        for n in names:
+            if n.lower().endswith(".md"):
+                out.append(os.path.join(root, n))
+    return sorted(out)
+
+
+def upstream_check(records, skills_dir, top=3):
+    """For each record, the skill files that share the most rule words.
+
+    Read only. The score is the sum, over the significant words of the rule
+    that the file contains as whole words, of log(files / files with the
+    word): a word that few skill files hold counts more.
+    """
+    if not os.path.isdir(skills_dir):
+        raise DecisionError("skills folder not found: " + skills_dir)
+    files = []
+    for path in _md_files(skills_dir):
+        with io.open(path, "r", encoding="utf-8", errors="replace") as fh:
+            words = set(_WORD_RE.findall(fh.read().lower()))
+        files.append((os.path.relpath(path, skills_dir).replace(os.sep, "/"),
+                      words))
+    # A rare word says more than a common one: weight each matched word by
+    # its inverse document frequency over the skill files.
+    df = {}
+    for _rel, fwords in files:
+        for w in fwords:
+            df[w] = df.get(w, 0) + 1
+    total = float(len(files) or 1)
+    out = []
+    for rec in records:
+        words = significant_words(rec.get("rule"))
+        scored = []
+        for rel, fwords in files:
+            hit = [w for w in words if w in fwords]
+            if hit:
+                score = sum(math.log(total / df[w]) for w in hit)
+                scored.append((round(score, 2), rel, hit))
+        scored.sort(key=lambda t: (-t[0], t[1]))
+        out.append({
+            "id": rec.get("id"),
+            "rule": rec.get("rule"),
+            "words": words,
+            "top": [{"file": rel, "score": n, "matched": hit}
+                    for n, rel, hit in scored[:top]],
+        })
     return out
 
 
@@ -413,7 +504,21 @@ def _build_parser():
     st = sub.add_parser("stale", help="active records not used for N days")
     st.add_argument("--days", type=int, required=True)
 
-    sub.add_parser("public", help="general and code records, no private fields")
+    pu = sub.add_parser("public",
+                        help="general and code records, no private fields")
+    pu.add_argument("--new-only", action="store_true",
+                    help="skip records marked as covered upstream")
+
+    cv = sub.add_parser("covered",
+                        help="mark a record as already covered upstream")
+    cv.add_argument("id")
+    cv.add_argument("--upstream", required=True,
+                    help="skill name or #PR that already holds the rule")
+
+    uc = sub.add_parser("upstream-check",
+                        help="find skill files that may already hold a rule")
+    uc.add_argument("--skills", required=True, help="skills folder")
+    uc.add_argument("--top", type=int, default=3)
     return p
 
 
@@ -467,7 +572,14 @@ def _run(args):
         _emit(stale(recs, args.days))
     elif args.cmd == "public":
         # Only the office file is read: project files never feed a draft.
-        _emit(public_view(load(office_file(d))))
+        _emit(public_view(load(office_file(d)), args.new_only))
+    elif args.cmd == "covered":
+        _emit(covered(args.id, args.upstream, d))
+    elif args.cmd == "upstream-check":
+        if args.top < 1:
+            raise DecisionError("--top must be 1 or more")
+        _emit(upstream_check(public_view(load(office_file(d)), True),
+                             args.skills, args.top))
     return 0
 
 
