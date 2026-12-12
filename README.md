@@ -53,6 +53,16 @@ What you can then ask, for example:
 - What Claude reads from your model (data, names, pictures of views) goes to the AI provider. Use it only on projects where AI tools are allowed. If you are not sure, ask your BIM manager.
 - Nothing here needs admin rights.
 
+### Use archi-magic with other AI tools
+
+The skills also work in AI tools other than Claude Code. `providers/README.md` explains how. Each tool has its own guide, and `scripts/install-provider.ps1` connects skills, instructions and the pyRevit server for you (use `-WhatIf` to see the plan first):
+
+- OpenAI Codex: `providers/codex/`
+- Cursor: `providers/cursor/`
+- VS Code with GitHub Copilot: `providers/vscode-copilot/`
+- OpenCode: `providers/opencode/`
+- Gemini CLI (now Antigravity CLI): `providers/gemini/`
+
 ---
 
 ## For AI agents
