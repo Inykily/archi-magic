@@ -8,7 +8,9 @@ read after doc.Regenerate()):
 Read the change list (name every changed annotation, stop on an
 unexpected or uncategorized category):
     python dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json
-        [--annotations annotations.json]
+        [--annotations annotations.json] [--content dryrun.json ...]
+    --content names the notes that the run CREATES, from the text in the
+    dry-run content tags (a new note has no "before" text).
 
 Join the annotation text before (read_values_by_id.py with the column
 "Text") and after (a second dry run that returns content for those ids):
@@ -68,6 +70,7 @@ def main(argv=None):
     r.add_argument("--preview", required=True)
     r.add_argument("--dryrun", required=True)
     r.add_argument("--annotations")
+    r.add_argument("--content", action="append", default=[])
     t = sub.add_parser("annotation-text")
     t.add_argument("--before", required=True)
     t.add_argument("--after", required=True)
@@ -86,7 +89,11 @@ def main(argv=None):
                 annotations = load_json(a.annotations)
                 if isinstance(annotations, dict):
                     annotations = annotations.get("annotations") or annotations.get("rows") or []
-            review = checks.review_change_list(load_json(a.dryrun), load_json(a.preview), annotations)
+            tags = []
+            for path in a.content:
+                tags.extend(extract_content(load_json(path)).get("tags") or [])
+            review = checks.review_change_list(load_json(a.dryrun), load_json(a.preview),
+                                               annotations, tags or None)
             print(checks.change_list_text(review))
             return 1 if review["blocking"] else 0
         if a.cmd == "annotation-text":

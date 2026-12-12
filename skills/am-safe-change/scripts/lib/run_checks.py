@@ -332,7 +332,7 @@ def _by_category(changes):
     return out
 
 
-def review_change_list(run, preview, annotations=None):
+def review_change_list(run, preview, annotations=None, content_tags=None):
     """Read the change list of a dry run (issue #256, point 2).
 
     run         : the dry-run record (with "changes").
@@ -340,6 +340,10 @@ def review_change_list(run, preview, annotations=None):
                   "edited_categories" + "expected_dependent_categories".
     annotations : [{"id", "category", "before", "after"}], the text of
                   each changed annotation before and after the change.
+    content_tags: the "tags" of the dry-run content (id, category, text).
+                  An ADDED annotation whose id has a tag with text is named
+                  from it: before None, after the text, change "added".
+                  A new note has no "before" to read.
 
     Every modified, added or deleted annotation must be named, with its
     text before and after. A category the plan did not expect is a stop,
@@ -371,6 +375,17 @@ def review_change_list(run, preview, annotations=None):
     named = {}
     for row in annotations or []:
         named[str(row.get("id"))] = row
+    tags = {}
+    for tag in content_tags or []:
+        tags[str(tag.get("id"))] = tag
+    for row in changed_annotations:
+        key = str(row["id"])
+        if key in named or row["change"] != "added" or key not in tags:
+            continue
+        text = tags[key].get("text")
+        if text is not None and str(text).strip() not in EMPTY_TEXTS:
+            named[key] = {"id": key, "category": row["category"], "before": None,
+                          "after": text, "change": "added"}
     unnamed = [r for r in changed_annotations if str(r["id"]) not in named]
     annotation_cats = sorted(set(c for c in by_cat if is_annotation(c)))
     if annotation_cats and not changed_annotations and not annotations:
@@ -430,6 +445,9 @@ def change_list_text(review):
         out.append("Changed annotations (text before -> after):")
         for row in review["annotations"]:
             before, after = row.get("before"), row.get("after")
+            if row.get("change") == "added" and before is None:
+                out.append("- %s %s (new): %s" % (row.get("category") or "", row.get("id"), after))
+                continue
             mark = "" if before == after else "  <- TEXT CHANGES"
             if after is not None and str(after).strip() in EMPTY_TEXTS:
                 mark = "  <- EMPTY AFTER"
