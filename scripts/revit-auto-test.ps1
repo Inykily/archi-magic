@@ -155,6 +155,8 @@ if ($Restore) {
 if (-not $RevitPid) { Stop-Check '-RevitPid is required (unless -Restore).' }
 if (-not $Script -or $Script.Count -eq 0) { Stop-Check '-Script is required (one or more .py files).' }
 $scriptPaths = @()
+# "powershell -File" passes "a.py,b.py" as one string: split it.
+$Script = @($Script | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
 foreach ($s in $Script) {
     if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { Stop-Check "Script not found: $s" }
     $scriptPaths += (Resolve-Path -LiteralPath $s).Path
@@ -301,6 +303,7 @@ try {
     }
 } catch {
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host $_.InvocationInfo.PositionMessage
     if ($exit -eq 0) { $exit = 2 }
 } finally {
     $restored = Restore-Policy $oldPolicy
