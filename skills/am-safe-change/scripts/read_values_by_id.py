@@ -5,7 +5,7 @@ Issue #256: verify a kept change by a fresh read, not by the script's own
 counts. Also reads the text of tags and text notes before a change, for
 the change-list review.
 
-inputs: {"ids": [123, 456], "parameters": ["Mark", "Comments"]}
+inputs: {"ids": [123, 456], "parameters": ["Mark", "Comments"], "with_unique_ids": true}
     or  {"preview_path": "C:/.../x.preview.json"}  (ids = the preview's key
          column and deletion ids; parameters = its other columns)
 
@@ -20,6 +20,10 @@ feet), or an element id as an integer. null when there is no value.
 result = {"document", "columns": ["ElementId", <parameters>...],
           "rows": [[id, value, ...], ...], "missing": [ids not found],
           "escaped": bool}
+With "with_unique_ids": true, the result also has "unique_ids": {"<id>": "<UniqueId>"}
+for the rows. Sync with Central can give new elements new ids and keeps the UniqueId, so
+save this map after a change (issue #449) and pass it to `ownership.py inputs --unique-ids`.
+Without the input the result is as before.
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
 """
 import io
@@ -128,14 +132,20 @@ def read_value(element, name):
 
 
 ids, names = load_request()
+with_unique_ids = bool(inputs.get("with_unique_ids"))  # noqa: F821
 rows = []
 missing = []
+uids_by_id = {}
 for n in ids:
     element = doc.GetElement(eid(n))  # noqa: F821
     if element is None:
         missing.append(n)
         continue
+    if with_unique_ids:
+        uids_by_id[str(n)] = txt(element.UniqueId)
     rows.append([n] + [read_value(element, name) for name in names])
 
 result = {"document": txt(doc.Title), "columns": ["ElementId"] + names,  # noqa: F821
           "rows": rows, "missing": missing, "escaped": ESCAPE}
+if with_unique_ids:
+    result["unique_ids"] = uids_by_id

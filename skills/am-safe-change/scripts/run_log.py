@@ -7,7 +7,8 @@ in Revit. It never writes into a model or a repository.
     python run_log.py append --model "<title>" --transaction "Agent: <title>" \
         --skill am-safe-change --recipe sheet-renumber \
         --created 101,102 --changed 7,8 --deleted 9 \
-        --view "Legend A" --sheet "Sheet 1" --agent-text code_text
+        --view "Legend A" --sheet "Sheet 1" --agent-text code_text \
+        --unique-ids unique-ids.json
     python run_log.py find "<transaction name, element id or text>"
 
 append writes one JSON line to <root>/<yyyy-mm>.jsonl. The default root is
@@ -16,6 +17,12 @@ find searches all month files, newest first.
 
 The log is local only. It can hold model names. Do not quote it in an issue or
 a pull request.
+
+--unique-ids stores the UniqueId of each created or changed element (a file
+from read_values_by_id.py with "with_unique_ids": true, or a plain
+{"<id>": "<UniqueId>"} map). Sync with Central can give new elements new ids;
+the UniqueId stays (issue #449). At most MAX_IDS pairs are stored; the count
+stays exact.
 
 Agent-text kinds (--agent-text, repeatable): code_text, standard_text,
 rule_text, or another short lower-case word.
@@ -80,6 +87,50 @@ def _id_entry(ids):
     return entry
 
 
+def _load_unique_ids(path):
+    """The {"<id>": "<UniqueId>"} map from a --unique-ids file (issue #449).
+
+    Accepts a plain map, or JSON with a top-level "unique_ids" map, also inside
+    a run envelope ("result", as an object or a JSON string).
+    """
+    try:
+        with io.open(path, "r", encoding="utf-8-sig") as f:
+            data = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise ValueError("cannot read --unique-ids file %s: %s" % (path, exc))
+    for _ in range(4):
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except ValueError:
+                break
+        if not isinstance(data, dict):
+            break
+        if isinstance(data.get("unique_ids"), dict):
+            data = data["unique_ids"]
+            break
+        if "result" in data:
+            data = data["result"]
+            continue
+        break
+    if not isinstance(data, dict) or not data:
+        raise ValueError("the --unique-ids file holds no {\"<id>\": \"<UniqueId>\"} map")
+    out = {}
+    for key, value in data.items():
+        if not re.match(r"^-?\d+$", str(key)) or not isinstance(value, str) or not value:
+            raise ValueError("bad --unique-ids entry: %r" % (key,))
+        out[str(int(key))] = value
+    return out
+
+
+def _unique_id_entry(mapping):
+    keys = sorted(mapping, key=lambda k: int(k))
+    entry = {"count": len(keys), "map": dict((k, mapping[k]) for k in keys[:MAX_IDS])}
+    if len(keys) > MAX_IDS:
+        entry["map_truncated"] = True
+    return entry
+
+
 def _parse_time(value):
     if not value:
         return datetime.datetime.now(datetime.timezone.utc)
@@ -115,6 +166,8 @@ def build_record(args, when):
     }
     for name in ID_LISTS:
         record[name] = _id_entry(_parse_ids(getattr(args, name)))
+    if getattr(args, "unique_ids", None):
+        record["unique_ids"] = _unique_id_entry(_load_unique_ids(args.unique_ids))
     if args.note:
         record["note"] = _clip(args.note)
     return record
@@ -295,6 +348,8 @@ def main(argv=None):
     ap.add_argument("--agent-text", action="append",
                     help="kind of text the agent wrote, for example code_text or standard_text")
     ap.add_argument("--note", help="short free note")
+    ap.add_argument("--unique-ids",
+                    help="JSON file with the UniqueIds of the created and changed elements")
     ap.set_defaults(func=cmd_append)
 
     fp = sub.add_parser("find", help="search the log, newest first")
