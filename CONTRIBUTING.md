@@ -13,6 +13,8 @@ Thank you for helping. This page is for people and for AI agents (such as Claude
 ## Before you start
 
 - Install git, gh and a real Python (README, "Prerequisites"). For the Python skill tests on Windows, see "Python skill tests on Windows" below.
+- **Write files with the file-writing tool, not with shell heredocs.** A multi-line `bash` heredoc or a `sed` one-liner with an apostrophe in it can fail with `unexpected EOF while looking for matching`. Write the file, then splice it with `head` and `tail`.
+- **`python` and `python3` can be the Microsoft Store alias on Windows** ("Python was not found", exit 49). Use `py -3`. Set `PYTHONIOENCODING=utf-8` and open text files with `encoding="utf-8"`, or a script that prints non-ASCII text fails with `UnicodeEncodeError`. Put these three habits (file tool instead of heredocs, `py -3`, UTF-8) in every brief for a worker agent.
 - Check your git identity before the first commit: `git config user.name` and `git config user.email`. On a new PC both can be empty, and the command then exits with code 1. Ask the user for the name and e-mail to use; do not invent them.
 - Read `README.md`, section "For maintainers" (how to add a skill, what the checks do).
 - Read `HOUSE-RULES.md`. Edit the rules only there. Every `SKILL.md` ends with a copy that `scripts/sync-house-rules.ps1` writes.
@@ -100,7 +102,6 @@ These steps come from sessions where a stale base, a missing write permission or
 
 These tips come from sessions where an agent did most of the work.
 
-- **Write files with the file-writing tool, not with shell heredocs.** A multi-line `bash` heredoc or a `sed` one-liner with an apostrophe in it can fail with `unexpected EOF while looking for matching`. Write the file, then splice it with `head` and `tail`.
 - **An agent session may not be allowed to run the repo's checks** (for example `check-skills.ps1`, `npm test`) in a cloned repo. If so, the agent checks the rules by hand (read the script), says so under "Not verified", and CI is the judge. A human can run them in a terminal.
 - **Use a fork and, for parallel work, `git worktree`.** Give each independent pull request its own worktree and branch. Do not touch the other branches.
 - **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. Auto-merge is off in this repo, so no tool can merge a PR when CI turns green.
