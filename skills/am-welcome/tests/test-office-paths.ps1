@@ -79,6 +79,21 @@ try {
     $r = Invoke-Tool @('-Action', 'get', '-File', $f)
     Assert-True 'get all: only known names, saved date kept' ($r.Lines.Count -eq 2 -and $r.Lines[0] -eq "project_template`tA`t2026-01-02" -and $r.Out -notmatch 'future_name') $r.Out
 
+    # 6b. Live job root and archive roots (issue #473): new names, old files still load.
+    $old = Join-Path $Root 'old-format.json'
+    [IO.File]::WriteAllText($old, '{"standards_folder":"\\\\fileserver\\standards"}')
+    $r = Invoke-Tool @('-Action', 'get', '-File', $old)
+    Assert-True 'old file without the new names: still loads' ($r.Code -eq 0 -and $r.Lines.Count -eq 1 -and $r.Lines[0].StartsWith("standards_folder`t")) $r.Out
+    $r = Invoke-Tool @('-Action', 'get', '-Name', 'live_job_root', '-File', $old)
+    Assert-True 'old file: live_job_root is not-set' ($r.Code -eq 0 -and $r.Out -eq 'not-set') $r.Out
+    $r = Invoke-Tool @('-Action', 'set', '-Name', 'archive_roots', '-Value', 'Z:\Archive;\\oldserver\projects', '-File', $old, '-NowUtc', $Now)
+    $r = Invoke-Tool @('-Action', 'set', '-Name', 'live_job_root', '-Value', 'D:\CloudSync', '-File', $old, '-NowUtc', $Now)
+    $r = Invoke-Tool @('-Action', 'get', '-File', $old)
+    Assert-True 'live root and archive roots: saved, listed in fixed order' ($r.Lines.Count -eq 3 -and $r.Lines[0].StartsWith("standards_folder`t") -and $r.Lines[1] -eq "live_job_root`tD:\CloudSync`t2026-01-02" -and $r.Lines[2] -eq "archive_roots`tZ:\Archive;\\oldserver\projects`t2026-01-02") $r.Out
+    $r = Invoke-Tool @('-Action', 'remove', '-Name', 'live_job_root', '-File', $old)
+    $r2 = Invoke-Tool @('-Action', 'get', '-Name', 'live_job_root', '-File', $old)
+    Assert-True 'live_job_root: remove works' ($r.Code -eq 0 -and $r2.Out -eq 'not-set') ($r.Out + "`n" + $r2.Out)
+
     # 7. Remove.
     $r = Invoke-Tool @('-Action', 'remove', '-Name', 'family_library', '-File', $f)
     $r2 = Invoke-Tool @('-Action', 'get', '-Name', 'family_library', '-File', $f)
