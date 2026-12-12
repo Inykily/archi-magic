@@ -23,7 +23,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 COLUMNS = ["title", "link", "published", "source_type", "access", "last_checked", "summary"]
 SOURCE_TYPES = ("official", "community")
-ACCESS_VALUES = ("free", "paid", "unknown")
+ACCESS_VALUES = ("free", "paid", "unknown", "not opened")
 ALIASES = {
     "published_date": "published",
     "date": "published",
@@ -145,7 +145,7 @@ def find_problems(rows, check_duplicates=True):
         if r["source_type"] not in SOURCE_TYPES:
             problems.append((i, "source_type must be official or community (got %r)" % r["source_type"]))
         if r["access"] not in ACCESS_VALUES:
-            problems.append((i, "access must be free, paid or unknown (got %r)" % r["access"]))
+            problems.append((i, "access must be free, paid, unknown or not opened (got %r)" % r["access"]))
         if not r["summary"]:
             problems.append((i, "summary is empty"))
     return problems
