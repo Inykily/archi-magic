@@ -12,20 +12,24 @@ The script changes nothing and writes no files. It sets `result` to a JSON-safe 
                 cut_foreground: {pattern, pattern_id, color} or None,
                 cut_background: {pattern, pattern_id, color} or None}],
    used_in_type_structure: [int, ...], used_in_family: [int, ...],
+   used_in_segment: [int, ...],
    type_structure_checked: {floor_types, wall_types, roof_types, ceiling_types,
                             family_symbols},
+   segments_checked: {"<Class name>": count, ...},
    not_checked: [str, ...]}
 
 Optional inputs (dict): {"prefix": "Floor Finish"} (required, case-insensitive).
 The unused check is scoped on purpose: it checks compound-structure layers of
 floor, wall, roof and ceiling types first, then material parameters of family
-types. It does NOT scan the full model. `not_checked` lists what it skipped,
-so the answer to "which materials are unused" stays honest about its scope.
+types, then the material of pipe segments (and duct segments, when this Revit
+build has the class). A segment holds its material in `Segment.MaterialId`,
+not in a parameter. Not verified in Revit. It does NOT scan the full model.
+`not_checked` lists what it skipped, so the answer to "which materials are unused" stays honest about its scope.
 """
 
 # Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
 # old or retyped copy shows a different value than the file.
-SCRIPT_VERSION = "2026-12-09"
+SCRIPT_VERSION = "2026-12-11"
 import datetime
 import sys
 
@@ -49,7 +53,15 @@ NOT_CHECKED = [
     "materials in linked models",
     "materials used only inside in-place families",
     "materials used only by appearance or material assets",
+    "other references that are not parameters (only pipe and duct segments are read)",
 ]
+
+# (namespace under Autodesk.Revit.DB, class name). Each class is an element type that
+# holds its material in MaterialId. A build without a class skips it.
+SEGMENT_CLASSES = (
+    ("Plumbing", "PipeSegment"),
+    ("Mechanical", "DuctSegment"),
+)
 
 
 def eid(element_id):
@@ -238,6 +250,63 @@ def family_material_ids():
     return ids, n
 
 
+def segment_material_ids(segments):
+    """Material ids that pipe or duct segment types use (Segment.MaterialId).
+
+    Returns (ids, count). A segment that cannot be read adds nothing.
+    """
+    ids = set()
+    n = 0
+    for seg in segments:
+        n += 1
+        try:
+            mid = seg.MaterialId
+        except Exception:
+            continue
+        if mid is not None and eid(mid) > 0:
+            ids.add(eid(mid))
+    return ids, n
+
+
+def segment_class_list():
+    """[(label, class)] for the segment classes this Revit build has."""
+    found = []
+    for ns, name in SEGMENT_CLASSES:
+        try:
+            cls = getattr(getattr(DB, ns), name)
+        except Exception:
+            continue
+        found.append((name, cls))
+    return found
+
+
+def read_segment_materials():
+    """Material ids of all segment types, and a count per class that was read.
+
+    A class that the build lacks, or that the collector refuses, is left out of
+    the counts and named in the second return value.
+    """
+    ids = set()
+    counts = {}
+    skipped = []
+    labels = [name for ns, name in SEGMENT_CLASSES]
+    found = dict(segment_class_list())
+    for name in labels:
+        cls = found.get(name)
+        if cls is None:
+            skipped.append(name)
+            continue
+        try:
+            items = list(DB.FilteredElementCollector(doc).OfClass(cls))  # noqa: F821
+        except Exception:
+            skipped.append(name)
+            continue
+        got, n = segment_material_ids(items)
+        ids |= got
+        counts[name] = n
+    return ids, counts, skipped
+
+
 if doc is None or doc.IsFamilyDocument:  # noqa: F821
     result = {"error": "no_project_document",
               "message": "Open a Revit project (.rvt), not a family, then run again."}
@@ -249,6 +318,10 @@ else:
     used_type, checked = structure_material_ids()
     used_family, symbol_count = family_material_ids()
     checked["family_symbols"] = symbol_count
+    used_segment, segment_counts, segment_skipped = read_segment_materials()
+    not_checked = list(NOT_CHECKED)
+    for name in segment_skipped:
+        not_checked.append("segment class %s is not in this Revit build (not read)" % name)
     result = {
         "prefix": PREFIX,
         "model": doc.Title,  # noqa: F821
@@ -259,12 +332,15 @@ else:
         "materials": materials,
         "used_in_type_structure": sorted(used_type),
         "used_in_family": sorted(used_family),
+        "used_in_segment": sorted(used_segment),
         "type_structure_checked": checked,
-        "not_checked": NOT_CHECKED,
+        "segments_checked": segment_counts,
+        "not_checked": not_checked,
     }
     result = jsonable(result)
     unused = len([m for m in materials
-                  if m["id"] not in used_type and m["id"] not in used_family])
+                  if m["id"] not in used_type and m["id"] not in used_family
+                  and m["id"] not in used_segment])
     print("am-material-audit: %d materials starting with %r, %d unused (scoped check)" % (
         len(materials), PREFIX, unused))
 
