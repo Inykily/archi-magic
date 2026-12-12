@@ -174,6 +174,8 @@ The exporter writes `am-model-viewer/1`. Files with the old name `am-bim-viewer/
 }
 ```
 
+An element can also have `"color": [r, g, b]` (whole numbers 0 to 255). It is the diffuse colour of the main material of the element, the material with the largest face area. The file holds the colour only, never a material name. The viewer "material" colour button shows it. An element with no colour keeps its category value.
+
 `vertices` is a flat list of x, y, z in feet. `indices` holds three vertex indices for each triangle. A parameter with a unit is `{ "v": number, "u": "ft" | "sq ft" | "cu ft" }`. The panel shows it in feet and metres.
 
 ## Tests

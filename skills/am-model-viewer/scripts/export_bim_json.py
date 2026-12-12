@@ -122,6 +122,15 @@ class MeshBuilder(object):
         self.vertices = []
         self.indices = []
         self.lookup = {}
+        self.material_areas = {}  # material element id value -> face area (sq ft)
+        self.material_ids = {}  # material element id value -> ElementId
+
+    def add_material_area(self, material_id, area):
+        if material_id is None or id_value(material_id) <= 0:
+            return
+        key = id_value(material_id)
+        self.material_ids[key] = material_id
+        self.material_areas[key] = self.material_areas.get(key, 0.0) + float(area)
 
     def vertex(self, xyz):
         key = (round(xyz.X, 5), round(xyz.Y, 5), round(xyz.Z, 5))
@@ -150,11 +159,58 @@ def walk(geometry, builder):
                 mesh = face.Triangulate()
                 if mesh is not None:
                     builder.add_mesh(mesh)
+                    builder.add_material_area(face.MaterialElementId, face.Area)
         elif isinstance(obj, Mesh):
             builder.add_mesh(obj)
+            try:
+                builder.add_material_area(obj.MaterialElementId, 1.0)
+            except Exception:
+                pass
         elif isinstance(obj, GeometryInstance):
             # GetInstanceGeometry is already in the model coordinate system.
             walk(obj.GetInstanceGeometry(), builder)
+
+
+def main_material_id(material_areas):
+    """The material id with the largest face area; the lowest id wins a tie. None when empty."""
+    best = None
+    for key in sorted(material_areas):
+        if best is None or material_areas[key] > material_areas[best]:
+            best = key
+    return best
+
+
+def color_list(color):
+    """A Revit Color as [r, g, b] (whole numbers 0..255), or None when it is not set.
+
+    Colour only: no material name is read or written (material names can be internal).
+    """
+    if color is None:
+        return None
+    try:
+        if not color.IsValid:
+            return None
+        return [int(color.Red), int(color.Green), int(color.Blue)]
+    except Exception:
+        return None
+
+
+def material_color(doc, builder, category, cache):
+    """[r, g, b] of the element's main material, else of its category material, else None."""
+    material_id = main_material_id(builder.material_areas)
+    if material_id is not None:
+        if material_id not in cache:
+            material = doc.GetElement(builder.material_ids[material_id])
+            cache[material_id] = color_list(getattr(material, "Color", None)) if material is not None else None
+        if cache[material_id] is not None:
+            return cache[material_id]
+    try:
+        cat_material = category.Material
+    except Exception:
+        cat_material = None
+    if cat_material is not None:
+        return color_list(getattr(cat_material, "Color", None))
+    return None
 
 
 def type_names(doc, element):
@@ -218,6 +274,7 @@ def export():
     skipped = {"no_category": 0, "not_model": 0, "filtered": 0, "no_geometry": 0,
                 "errors": 0, "over_element_cap": 0, "over_triangle_cap": 0}
     triangles = 0
+    color_cache = {}
 
     for element in collector:
         category = element.Category
@@ -250,7 +307,8 @@ def export():
                 skipped["over_triangle_cap"] += 1
                 continue
             family, type_name = type_names(doc, element)
-            elements.append({
+            rgb = material_color(doc, builder, category, color_cache)
+            entry = {
                 "id": id_value(element.Id),
                 "category": category.Name,
                 "name": element.Name or "",
@@ -259,7 +317,10 @@ def export():
                 "level": level_name(doc, element),
                 "params": element_params(element),
                 "mesh": {"vertices": builder.vertices, "indices": builder.indices},
-            })
+            }
+            if rgb is not None:
+                entry["color"] = rgb  # colour only, no material name (viewer "Material" mode)
+            elements.append(entry)
             triangles += builder.triangle_count()
         except Exception:
             skipped["errors"] += 1
@@ -288,4 +349,5 @@ def export():
     print(json.dumps({"path": path, "source": source_name, "elements": len(elements), "triangles": triangles, "sectionBox": section_box, "skipped": skipped}))
 
 
-export()
+if os.environ.get("AM_EXPORT_SKIP_RUN") != "1":  # the unit tests import this file with fakes
+    export()
