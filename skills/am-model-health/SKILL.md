@@ -475,6 +475,7 @@ After the rollback probe, run the original preview query again. Save the complet
 - Report all incomplete groups and their reasons. Use the inventory for review only. It cannot approve or perform any deletion.
 - For a shorter report, pass `selected_ids` with up to 20 exact IDs. Revit still checks model-wide protection references.
 - Save the query response. Run `python scripts/cleanup_preview.py inventory.json <element-id> [...] > preview.json` from this skill folder.
+- To delete the selected items, run `python scripts/cleanup_preview.py inventory.json <element-id> [...] --delete-plan > preview.json`. Then follow the "Unused views, view templates, filters, scope boxes and CAD imports" section of `am-safe-change/recipes/purge-unused-types.md`.
 - Render `preview.json` with am-schedule-view. Review the protected items and the selected identities before any native verification.
 - For qualification, open a saved, writable, non-workshared disposable project in Revit 2026. Keep the runtime in ask policy.
 - Confirm the exact selection. Call `get_context` again. Run `scripts/probe_model_cleanup_in_revit.py` with `run_modify`, `dry_run: true`, and the scripts folder as workspace.

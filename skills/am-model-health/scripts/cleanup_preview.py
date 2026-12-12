@@ -130,10 +130,48 @@ def build_preview(inventory, selection):
             "cleanup_selection": cleanup_selection}
 
 
+def build_delete_preview(inventory, selection):
+    """Make a deletion preview for am-safe-change from a review preview (issue #140).
+
+    The result has one `deletions` entry per selected item for delete_approval.py and
+    apply_cleanup.py. It is blocked unless every selected item passed all protection
+    checks of build_preview (no sheet use, no references, no dependents, confirmed by
+    Revit's Purge Unused, view or import has no content). One blocked item blocks the
+    plan, so the user picks a new selection. Review the preview in a disposable
+    project first (the rollback probe); this function does not read that evidence.
+    """
+    review = build_preview(inventory, selection)
+    selected = review["cleanup_selection"]
+    safe = set(selected["probe_candidate_ids"])
+    deletions, extra = [], []
+    for element in selected["elements"]:
+        if element["id"] in safe:
+            deletions.append({"id": element["id"], "category": DELETE_LABELS.get(element["kind"], element["kind"]),
+                              "name": "{} {}".format(element["kind"], element["uid"])})
+    blocked_ids = [i for i in selected["selected_ids"] if i not in safe]
+    if blocked_ids:
+        extra.append({"row": None, "blocking": True,
+                      "text": "Blocked items stop the plan: {}. Pick a new selection.".format(", ".join(blocked_ids))})
+    preview = dict(review)
+    preview.update({"title": "Delete {} unused item(s)".format(len(deletions)),
+                    "recipe": "model-cleanup-delete", "review_only": False,
+                    "blocked": bool(blocked_ids), "warnings": review["warnings"] + extra,
+                    "deletions": [] if blocked_ids else deletions,
+                    "edited_categories": sorted(set(d["category"] for d in deletions)),
+                    "expected_dependent_categories": []})
+    return preview
+
+
+DELETE_LABELS = {"view": "Views", "view_template": "View Templates", "filter": "Filters",
+                 "scope_box": "Scope Boxes", "cad": "Imports in Families"}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path, help="Saved Revit cleanup query response")
     parser.add_argument("ids", nargs="+", help="One to 20 exact element IDs from the inventory")
+    parser.add_argument("--delete-plan", action="store_true",
+                        help="Print a deletion preview (with a deletions list) instead of the review preview")
     args = parser.parse_args()
     try:
         with args.inventory.open("rb") as stream:
@@ -144,7 +182,8 @@ def main():
         record = record.get("response", record)
         if "result" in record and record.get("status") != "ok":
             raise ValueError("The Revit query did not complete successfully.")
-        preview = build_preview(record.get("result", record), args.ids)
+        build = build_delete_preview if args.delete_plan else build_preview
+        preview = build(record.get("result", record), args.ids)
     except (AttributeError, KeyError, OSError, TypeError, ValueError) as error:
         parser.exit(2, "Cleanup preview stopped: {}\n".format(error))
     json.dump(preview, sys.stdout, ensure_ascii=True, indent=2)

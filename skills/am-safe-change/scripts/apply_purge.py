@@ -15,7 +15,11 @@ It deletes in one transaction, types first, then materials. If Revit would delet
 an element that is not in the preview, it stops and rolls back, and the message
 lists the extra IDs. Keep/Discard in Revit stays all-or-nothing.
 
-result = {"deleted": [{"order", "kind", "id", "name"}], "count": n, "escaped": bool}
+result = {"deleted": [{"order", "kind", "id", "name"}], "deleted_ids": [id, ...], "count": n,
+          "escaped": bool, "receipt_path": path or None}
+Optional input "receipt_path" (absolute path): the script writes {"kind": "delete-receipt",
+"deleted_ids": [...]} there. The run record lists at most 50 deleted IDs, so pass this file to
+delete_approval.py --receipt when the plan deletes more than 50 elements (issue #443).
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
 """
 import io
@@ -104,7 +108,13 @@ def run(document, preview):
         if t.HasStarted() and not t.HasEnded():
             t.RollBack()
         raise
-    return {"deleted": deleted, "count": len(deleted), "escaped": usage.ESCAPE}
+    ids = [d["id"] for d in deleted]
+    receipt_path = inputs.get("receipt_path") if "inputs" in globals() else None  # noqa: F821
+    if receipt_path:
+        with io.open(receipt_path, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"kind": "delete-receipt", "deleted_ids": ids}, indent=1, ensure_ascii=True) + "\n")
+    return {"deleted": deleted, "deleted_ids": ids, "count": len(deleted), "escaped": usage.ESCAPE,
+            "receipt_path": receipt_path or None}
 
 
 if "inputs" in globals():

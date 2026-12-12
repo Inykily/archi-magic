@@ -469,3 +469,78 @@ def test_cli_change_list_with_content_files(capsys):
                     "--content", c1, "--content", c2]) == 0
     out = capsys.readouterr().out
     assert "7 (new): A" in out and "8 (new): B" in out
+
+
+# --- issue #444: delete tags in sheet views, one named uncategorized element ---
+
+
+def tag_delete_run(views=2, per_view=3, tracker_name="Keynote Tags On Sheets Tracker"):
+    deleted = [{"id": 1000 + i, "category": "Keynote Tags", "name": "Keynote Tag"}
+               for i in range(views * per_view)]
+    modified = ([{"id": 10 + i, "category": "Sheets", "name": "Sheet %d" % i} for i in range(views)]
+                + [{"id": 20 + i, "category": "Title Blocks", "name": "Title Block"} for i in range(views)]
+                + [{"id": 30 + i, "category": "Views", "name": "View %d" % i} for i in range(views)]
+                + [{"id": 40, "name": tracker_name, "class": "Element"}])
+    return {"response": {"mode": "dry_run", "status": "ok", "decision": "rolled_back", "failures": [],
+                         "changes": {"deleted": deleted, "deleted_count": len(deleted),
+                                     "modified": modified, "modified_count": len(modified),
+                                     "by_category": {"Keynote Tags": len(deleted), "Sheets": views,
+                                                     "Title Blocks": views, "Views": views,
+                                                     "(no category)": 1}}}}
+
+
+def deleted_tag_notes(run):
+    """What the read gave: the text of each tag before. After deletion there is none."""
+    rows = run["response"]["changes"]["deleted"]
+    return [{"id": r["id"], "category": r["category"], "before": "K-01", "after": None} for r in rows]
+
+
+TAG_PREVIEW = {"edited_categories": ["Keynote Tags"],
+               "expected_dependent_categories": ["Views", "Sheets", "Title Blocks"]}
+
+
+def test_named_uncategorized_element_is_not_a_stop():
+    preview = dict(TAG_PREVIEW, expected_uncategorized=[{"name": "Keynote Tags On Sheets Tracker",
+                                                         "class": "Element"}])
+    run = tag_delete_run()
+    review = checks.review_change_list(run, preview, deleted_tag_notes(run))
+    assert not review["blocking"], review["stops"]
+    assert [r["id"] for r in review["named_uncategorized"]] == [40]
+    assert "Keynote Tags On Sheets Tracker (40)" in checks.change_list_text(review)
+
+
+def test_unnamed_uncategorized_element_is_still_a_stop():
+    run = tag_delete_run()
+    notes = deleted_tag_notes(run)
+    review = checks.review_change_list(run, TAG_PREVIEW, notes)
+    assert any("1 uncategorized" in s for s in review["stops"])
+    # A different name or class does not match the entry.
+    other = dict(TAG_PREVIEW, expected_uncategorized=[{"name": "Another Element"}])
+    assert checks.review_change_list(run, other, notes)["blocking"]
+    wrong_class = dict(TAG_PREVIEW, expected_uncategorized=[
+        {"name": "Keynote Tags On Sheets Tracker", "class": "Wall"}])
+    assert checks.review_change_list(run, wrong_class, notes)["blocking"]
+
+
+def test_a_second_uncategorized_element_stays_a_stop():
+    run = tag_delete_run()
+    run["response"]["changes"]["modified"].append({"id": 41, "name": "Other internal element"})
+    run["response"]["changes"]["by_category"]["(no category)"] = 2
+    preview = dict(TAG_PREVIEW, expected_uncategorized=[{"name": "Keynote Tags On Sheets Tracker"}])
+    review = checks.review_change_list(run, preview, deleted_tag_notes(run))
+    assert any("1 uncategorized" in s for s in review["stops"])
+
+
+def test_cli_allow_uncategorized_flag(capsys):
+    tmp = tempfile.mkdtemp()
+    preview = write(tmp, "p.json", TAG_PREVIEW)
+    record = tag_delete_run(views=2)
+    run = write(tmp, "r.json", record)
+    notes = write(tmp, "n.json", {"annotations": deleted_tag_notes(record)})
+    assert run_cli(["change-list", "--preview", preview, "--dryrun", run, "--annotations", notes]) == 1
+    capsys.readouterr()
+    code = run_cli(["change-list", "--preview", preview, "--dryrun", run, "--annotations", notes,
+                    "--allow-uncategorized", "Keynote Tags On Sheets Tracker:Element"])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    assert "Named uncategorized element" in out
