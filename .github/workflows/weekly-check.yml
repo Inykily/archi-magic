@@ -1,7 +1,12 @@
 name: weekly-check
 
-# Weekly reminder: drift checks + upstream pin staleness, posted as ONE GitHub issue
-# that is created once and then updated (comment) each week.
+# Weekly check: drift checks + upstream pin staleness. Issue #252.
+# The report always goes to the job summary. It goes to the rolling GitHub issue
+# ("Weekly archi-magic check") only when something needs attention, or when the pinned-plugin
+# table or the pyRevit release changed since the last report. A clean week with no change closes
+# the open issue with one short comment. A later week that needs attention opens a new issue
+# (or comments on the open one). The decision is Get-WeeklyReportAction in
+# scripts/lib/weekly-report.ps1 (tested in scripts/tests/test-checks.ps1).
 on:
   schedule:
     - cron: '0 13 * * 1'   # Mondays 13:00 UTC
@@ -20,17 +25,39 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./scripts/check-upstream.ps1 | Out-File -Encoding utf8 report.md
-      - name: Open or update the weekly issue
+        run: ./scripts/check-upstream.ps1 -AttentionFile attention.txt | Out-File -Encoding utf8 report.md
+      - name: Report to the job summary, and open, update or close the weekly issue
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          . ./scripts/lib/weekly-report.ps1
           $title = 'Weekly archi-magic check'
-          $existing = gh issue list --repo $env:GITHUB_REPOSITORY --state open --search "in:title $title" --json number,title |
-            ConvertFrom-Json | Where-Object { $_.title -eq $title } | Select-Object -First 1
-          if ($existing) {
-            gh issue comment $existing.number --repo $env:GITHUB_REPOSITORY --body-file report.md
-          } else {
-            gh issue create --repo $env:GITHUB_REPOSITORY --title $title --body-file report.md
+          $repo = $env:GITHUB_REPOSITORY
+          $newReport = Get-Content report.md -Raw
+          $attention = [int](Get-Content attention.txt -Raw).Trim()
+
+          # The report is always in the job summary.
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $newReport
+
+          $all = @(gh issue list --repo $repo --state all --limit 30 --search "in:title $title" --json number,title,state |
+            ConvertFrom-Json | Where-Object { $_.title -eq $title } | Sort-Object number -Descending)
+          $open = $all | Where-Object { $_.state -eq 'OPEN' } | Select-Object -First 1
+          # Baseline: the last report of the open issue, else of the newest issue with this title.
+          $baseIssue = if ($open) { $open } else { $all | Select-Object -First 1 }
+          $lastReport = ''
+          if ($baseIssue) {
+            $view = gh issue view $baseIssue.number --repo $repo --json body,comments | ConvertFrom-Json
+            $reports = @($view.comments | Where-Object { $_.body -like '# Weekly archi-magic check*' })
+            $lastReport = if ($reports.Count -gt 0) { $reports[-1].body } else { [string]$view.body }
+          }
+
+          $action = Get-WeeklyReportAction -Attention $attention -NewReport $newReport -LastReport $lastReport
+          Write-Host "attention=$attention action=$action open=$($open.number)"
+          if ($action -eq 'comment') {
+            if ($open) { gh issue comment $open.number --repo $repo --body-file report.md }
+            else { gh issue create --repo $repo --title $title --body-file report.md }
+          }
+          elseif ($open) {
+            gh issue close $open.number --repo $repo --comment 'Nothing needs attention and nothing changed since the last report. Closing this issue. The weekly report is in the job summary of the workflow run. A new issue opens when a week needs attention or a pinned plugin or the pyRevit release changes.'
           }
