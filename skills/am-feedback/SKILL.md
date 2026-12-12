@@ -25,7 +25,7 @@ Write every issue, comment and draft in English, also when the user's language s
      - "No, this session only": review only this session.
    - **After posting** (what to do next):
      - "Post and keep working (Recommended)": post, give the links, and continue the earlier task.
-     - "Post, then fix the issues here, open a PR, merge it after approval, then archive this session": post, fix each issue in an isolated worktree, and merge only after the user approves the PR.
+     - "Post, then fix the issues here, open a PR, merge it after approval, clean up, then archive this session": post, fix each issue in an isolated worktree, merge only after the user approves the PR, then remove that worktree and its merged branches.
      - "Post, then archive this session": post, then archive this session after the app confirms it.
      - "Post only, then stop": post, give the links, and stop.
 
@@ -138,7 +138,7 @@ Write every issue, comment and draft in English, also when the user's language s
    - After an auto-post, say first: "I posted this without asking, because auto-post is on." Give each link. Then say: "To make me ask again, say 'ask before posting'."
 11. **Do the follow-up.** Do the follow-up that the user chose in step 1. Do it only after step 10 posted. If the user chose "Do not post" in step 9, do not post, fix, merge or archive. Report where the draft is, and continue the earlier task.
    - **Post and keep working:** give the links. Then continue the earlier task.
-   - **Post, then fix, PR, merge and archive:**
+   - **Post, then fix, PR, merge, clean up and archive:**
      - Make an isolated git worktree for the fix (`git worktree add <path> -b <branch> origin/main`). Never work in the main checkout.
      - Run `git rev-parse --show-toplevel` and `git branch --show-current` in the worktree. If the setup failed, stop and tell the user.
      - Fix each posted issue in the worktree.
@@ -150,11 +150,18 @@ Write every issue, comment and draft in English, also when the user's language s
      - If CI fails, fix the failure, push, and wait again. Do not ask for approval or merge while CI is red.
      - Ask the user to approve the PR by its number. Only an approval in this session that names the PR number counts.
      - Merge only after that approval. Use a merge commit: `gh pr merge <number> --merge --match-head-commit <sha>`. `<sha>` is the head commit that CI tested.
+     - **Clean up after the merge.** Remove only the worktree and the branch that this session made for the fix. Never touch the main checkout, the default branch, a branch with an open PR, or a worktree of another session. Do the checks in this order. Stop at the first check that fails, keep what is left, and tell the user why. If an item is already gone (another session can clean up first), report "already gone" and go on. Do not make it again.
+       1. Confirm the merge. `gh pr view <number> --json state,headRefOid` must show `MERGED`. Fetch the remote that holds the PR (`git fetch origin`, or `git fetch upstream` for a PR from a fork). If the local branch still exists, `git merge-base --is-ancestor <branch> origin/main` (or `upstream/main`) must exit 0. Exit 1 means that the branch has commits that are not in main.
+       2. Check for unsaved work. `git -C <worktree> status --porcelain` must print nothing. If it prints a changed or untracked file, keep the worktree and show the list.
+       3. Remove the worktree. Run `git worktree remove <worktree>` from the main checkout. Do not add `--force`.
+       4. Delete the local branch: `git branch -d <branch>`. If git refuses, delete it with `git branch -D <branch>` only when check 1 passed for that branch.
+       5. Delete the remote branch only when nobody pushed to it after the merge. `git ls-remote <remote> refs/heads/<branch>` must print the `headRefOid` from check 1. `<remote>` is the remote you pushed the branch to. No output means that the branch is already gone. Then run `git push <remote> --delete <branch>`. If the commits differ, keep the branch.
+       6. Report each item (the worktree, the local branch, the remote branch) as "deleted", "already gone" or "kept", with the reason. Keep the drafts in the scratchpad folder: they are the copy of what you posted.
      - Ask the user for a yes. Then archive this session.
    - **Post, then archive:** give the links. Then archive this session. The app asks the user to confirm.
    - **Post only:** give the links. Then stop.
 
-   The follow-up choice from step 1 is not approval to post, push, merge or archive. It allows only the actions of the chosen option. Each gate in that option still applies.
+   The follow-up choice from step 1 is not approval to post, push, merge or archive. It allows only the actions of the chosen option. Each gate in that option still applies. The cleanup deletes only what its checks allow, and only after the merge.
 
 ## Auto-post mode
 
