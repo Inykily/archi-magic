@@ -45,12 +45,16 @@ Never guess a unit. If a unit is `None` or a custom unit, ask the user.
 
 ## DWG route
 
-1. **Export (Revit, read-only).** Run `scripts/export_view_dwg.py` with `run_query`:
+1. **Export (Revit, read-only).** Run `scripts/export_view_dwg.py` with `run_query`. Do not read or retype the script. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder:
+   ```python
+   p = r"<skill dir>\scripts\export_view_dwg.py"
+   with open(p) as f:
+       src = f.read()
+   exec(compile(src, p, "exec"), globals())
    ```
-   run_query(script=<full text of scripts/export_view_dwg.py>,
-             inputs={"folder": "<work folder>", "name": "view-export", "unit": "<target unit>"},
-             engine="ironpython")
-   ```
+   Pass `inputs={"folder": "<work folder>", "name": "view-export", "unit": "<target unit>"}` and `engine="ironpython"`.
+   - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
+   - If the loader fails, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\export_view_dwg.py" --mode=query --revit=<year>`. Do not retype the script.
    - It exports only the active 3D view. Solids are ACIS solids. Coordinates come from the internal origin. The DWG unit is the target unit, so the scale happens once, here.
    - It deletes the `.pcp` files that this export made next to the DWG (Revit's plot style files). It never deletes other files.
    - `not_3d_view`: ask the user to open the 3D view. `bad_inputs`: correct the folder or the unit.
