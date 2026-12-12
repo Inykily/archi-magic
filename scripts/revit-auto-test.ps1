@@ -1,29 +1,50 @@
 <#
 .SYNOPSIS
-  Runs pyRevit test scripts in a test Revit with the agent policy set to auto,
-  then sets the policy back.
+  Starts a test Revit on a throwaway copy of a default template, runs pyRevit
+  test scripts in it with the agent policy set to auto, sets the policy back,
+  and stops the test Revit.
 
 .DESCRIPTION
   The pyRevit agent policy is ONE setting for the whole computer. With policy
   "auto", Revit commits each modify run without a Keep/Discard click. This
-  script is the only approved way to set "auto" for a test. It:
+  script is the only approved way to set "auto" for a test. It has four modes.
 
+  -Start -RevitYear <yyyy> [-Template <path>]
+    Copies a default template (.rte) into -TestDir and starts Revit with the
+    COPY. Never open the template in ProgramData directly: that is the real
+    template file. Waits until the agent host lists the new Revit and answers
+    a context query. Prints RevitPid=<pid> and TestModel=<path>. It never
+    closes a window. If a dialog blocks, it prints the dialog name once and
+    keeps waiting: ask the user to close it.
+
+  (default) -RevitPid <pid> -Script <file.py>[,<file.py>...]
     1. finds pyrevit.exe (pyRevit 7) and checks that exactly one Revit runs
        and that its process id is -RevitPid;
     2. before EACH script, runs a read-only preflight query. The active
-       document must be new and unsaved (empty PathName) or detached
-       (IsDetached). A workshared document that is not detached stops the run;
+       document must be new and unsaved (empty PathName), detached
+       (IsDetached), or a file inside -TestDir. A workshared document that is
+       not detached stops the run;
     3. writes a marker file with the old policy, sets "auto", runs each script
        with --mode=modify, and in "finally" sets the old policy back, reads it
        again to verify, and deletes the marker only when the policy is back.
 
+  -Stop -RevitPid <pid>
+    Runs the preflight. Stops the Revit only when its active document is a file
+    inside -TestDir, or is new and unsaved. Then it ends the process (the test
+    model is throwaway) and deletes test-*.rte copies created more than 1 day ago in
+    -TestDir. It deletes no other file.
+
+  -Restore
+    Sets the policy back from the marker file after a test stopped early.
+    With no marker file, prints the current policy and does nothing.
+
   Use it only with the user's yes for this test session, and only on a safe
-  model: a new document from a default template, or a detached copy.
-  Never use it on a central model or on a local copy of one.
+  model: a copy in -TestDir, a new document from a default template, or a
+  detached copy. Never use it on a central model or on a local copy of one.
 
 .PARAMETER RevitPid
   Process id of the test Revit (see "pyrevit agent status --json"). Required
-  unless -Restore is used.
+  for the default mode and for -Stop.
 
 .PARAMETER Script
   One or more .py files. They run in the given order.
@@ -35,27 +56,52 @@
   Folder for the preflight script, the run records and summary.json.
   Default: a new folder under $env:TEMP.
 
+.PARAMETER TestDir
+  Folder for the throwaway template copies. Default:
+  %TEMP%\archi-magic-revit-test. A document whose file is inside this folder
+  counts as safe.
+
+.PARAMETER Start
+  Starts a test Revit on a copy of a template (needs -RevitYear).
+
+.PARAMETER RevitYear
+  Revit year for -Start, for example 2026.
+
+.PARAMETER Template
+  Optional template file for -Start. Default: Default_I_ENU.rte in
+  C:\ProgramData\Autodesk\RVT <year>\Templates, else the first Default_*.rte
+  there.
+
+.PARAMETER Stop
+  Stops the test Revit with the given -RevitPid (see above).
+
 .PARAMETER Restore
-  Sets the policy back from the marker file after a test stopped early.
-  With no marker file, prints the current policy and does nothing.
+  Sets the policy back from the marker file.
 
 .PARAMETER DryRun
-  Alias: -WhatIf. Runs check 1 (read only), prints the plan, changes nothing,
-  and starts no run.
+  Alias: -WhatIf. Runs the read-only checks, prints the plan, changes nothing,
+  and starts no run, no Revit and no stop.
 
 .PARAMETER PyRevit
   Optional path of pyrevit.exe. Default: %APPDATA%\pyRevit-Master\bin\pyrevit.exe,
   then pyrevit on PATH. The file must support "agent status --json" (pyRevit 7).
 
 .EXAMPLE
+  .\scripts\revit-auto-test.ps1 -Start -RevitYear 2026
+
+.EXAMPLE
   .\scripts\revit-auto-test.ps1 -RevitPid 12345 -Script .\test1.py,.\test2.py
+
+.EXAMPLE
+  .\scripts\revit-auto-test.ps1 -Stop -RevitPid 12345
 
 .EXAMPLE
   .\scripts\revit-auto-test.ps1 -Restore
 
 .NOTES
-  Exit codes: 0 all runs ok. 1 a check failed (nothing changed). 2 a test run
-  failed (policy restored). 3 the policy could not be restored.
+  Exit codes: 0 all runs ok (or Start/Stop done). 1 a check failed or Start
+  timed out (nothing changed). 2 a test run failed (policy restored). 3 the
+  policy could not be restored.
 #>
 [CmdletBinding()]
 param(
@@ -64,6 +110,12 @@ param(
     [ValidateSet('ironpython', 'cpython')]
     [string]$Engine,
     [string]$OutDir,
+    [string]$TestDir,
+    [switch]$Start,
+    [ValidatePattern('^\d{4}$')]
+    [string]$RevitYear,
+    [string]$Template,
+    [switch]$Stop,
     [switch]$Restore,
     [Alias('WhatIf')]
     [switch]$DryRun,
@@ -76,6 +128,8 @@ $ErrorActionPreference = 'Stop'
 $MarkerDir = Join-Path $env:LOCALAPPDATA 'archi-magic'
 $MarkerFile = Join-Path $MarkerDir 'auto-test-policy.json'
 $RunsDir = Join-Path $env:APPDATA 'pyRevit\agent\runs'
+if (-not $TestDir) { $TestDir = Join-Path $env:TEMP 'archi-magic-revit-test' }
+$TestDir = [System.IO.Path]::GetFullPath($TestDir)
 
 function Stop-Check([string]$Message) {
     Write-Host "CHECK FAILED: $Message" -ForegroundColor Red
@@ -127,6 +181,34 @@ function Write-RestoreFailure([string]$Wanted) {
     Write-Host '################################################################' -ForegroundColor Red
 }
 
+# Reads "agent status --json". In Windows PowerShell 5.1 a JSON array can come
+# back as ONE element that is itself the array, so flatten it by hand.
+# Returns an array (possibly empty). Throws when the command fails.
+function Get-AgentSessions {
+    $text = (& $script:Exe agent status --json) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "exit code $LASTEXITCODE" }
+    $list = @()
+    if ($text.Trim()) {
+        foreach ($s in ($text | ConvertFrom-Json)) {
+            if ($s -is [array]) {
+                foreach ($t in $s) { $list += $t }
+            } else {
+                $list += $s
+            }
+        }
+    }
+    return ,$list
+}
+
+# True when $Path is a file path inside $Dir (full path, case-insensitive,
+# trailing separator, so a sibling folder with the same prefix does not match).
+function Test-InsideDir([string]$Path, [string]$Dir) {
+    if (-not $Path) { return $false }
+    try { $full = [System.IO.Path]::GetFullPath($Path) } catch { return $false }
+    $root = [System.IO.Path]::GetFullPath($Dir).TrimEnd('\', '/') + '\'
+    return $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
 $script:Exe = Find-PyRevit
 
 # ---- Restore mode ---------------------------------------------------------
@@ -151,52 +233,171 @@ if ($Restore) {
     exit 3
 }
 
-# ---- Argument checks ------------------------------------------------------
-if (-not $RevitPid) { Stop-Check '-RevitPid is required (unless -Restore).' }
-if (-not $Script -or $Script.Count -eq 0) { Stop-Check '-Script is required (one or more .py files).' }
+# ---- Start mode -----------------------------------------------------------
+if ($Start) {
+    if ($Stop) { Stop-Check '-Start and -Stop cannot be used together.' }
+    if (-not $RevitYear) { Stop-Check '-RevitYear <yyyy> is required with -Start.' }
+    try {
+        $running = Get-AgentSessions
+    } catch {
+        Stop-Check "'agent status --json' failed ($($_.Exception.Message)). This needs pyRevit 7 with the agent host. Exe: $script:Exe"
+    }
+    if ($running.Count -gt 0) {
+        Stop-Check "A Revit with the agent host already runs (found $($running.Count)). Close it first: the policy is one setting for the whole computer."
+    }
+
+    if ($Template) {
+        if (-not (Test-Path -LiteralPath $Template -PathType Leaf)) { Stop-Check "-Template file not found: $Template" }
+        $tplFile = (Resolve-Path -LiteralPath $Template).Path
+    } else {
+        $tplDir = "C:\ProgramData\Autodesk\RVT $RevitYear\Templates"
+        $tplFile = Join-Path $tplDir 'Default_I_ENU.rte'
+        if (-not (Test-Path -LiteralPath $tplFile -PathType Leaf)) {
+            $alt = $null
+            if (Test-Path -LiteralPath $tplDir) {
+                $alt = Get-ChildItem -LiteralPath $tplDir -Filter 'Default_*.rte' -File | Sort-Object Name | Select-Object -First 1
+            }
+            if (-not $alt) { Stop-Check "No Default_*.rte template in $tplDir. Give one with -Template." }
+            $tplFile = $alt.FullName
+        }
+    }
+
+    $revitExe = "C:\Program Files\Autodesk\Revit $RevitYear\Revit.exe"
+    if (-not (Test-Path -LiteralPath $revitExe -PathType Leaf)) {
+        $revitExe = $null
+        try {
+            $txt = (& $script:Exe revits --installed) -join "`n"
+            foreach ($m in [regex]::Matches($txt, '[A-Za-z]:\\[^\r\n"<>|]*?Revit\.exe')) {
+                if ($m.Value -match $RevitYear) { $revitExe = $m.Value; break }
+            }
+        } catch { }
+        if (-not $revitExe -or -not (Test-Path -LiteralPath $revitExe -PathType Leaf)) {
+            Stop-Check "Revit.exe for $RevitYear not found."
+        }
+    }
+
+    $copy = Join-Path $TestDir ('test-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.rte')
+    if ($DryRun) {
+        Write-Host 'WhatIf plan (nothing is changed, no Revit starts):'
+        Write-Host "  Template : $tplFile"
+        Write-Host "  Copy to  : $copy"
+        Write-Host "  Revit    : $revitExe"
+        exit 0
+    }
+    New-Item -ItemType Directory -Force -Path $TestDir | Out-Null
+    Copy-Item -LiteralPath $tplFile -Destination $copy
+    Write-Host "Starting Revit $RevitYear with the copy: $copy"
+    $null = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -PassThru
+
+    # Wait for the agent host to list the new Revit (max 5 minutes).
+    $newPid = $null
+    $deadline = (Get-Date).AddMinutes(5)
+    while ((Get-Date) -lt $deadline -and -not $newPid) {
+        Start-Sleep -Seconds 5
+        try {
+            $now = Get-AgentSessions
+            if ($now.Count -gt 0) { $newPid = [int]$now[0].pid }
+        } catch { }
+    }
+    if (-not $newPid) {
+        Write-Host 'TIMEOUT: the agent host did not list the new Revit within 5 minutes. The Revit may still start; nothing was closed.' -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "Agent host lists the new Revit: pid $newPid. Waiting until it answers."
+
+    # Wait until "agent context" answers without revit_busy (max 10 minutes).
+    $deadline = (Get-Date).AddMinutes(10)
+    $ready = $false
+    $told = @{}
+    while ((Get-Date) -lt $deadline -and -not $ready) {
+        # The first pid the host lists can be a start-up process that is replaced
+        # by the real Revit pid. Read the list again each time.
+        try {
+            $cur = Get-AgentSessions
+            if ($cur.Count -eq 1 -and [int]$cur[0].pid -ne $newPid) {
+                $newPid = [int]$cur[0].pid
+                Write-Host "The agent host now lists pid $newPid."
+            }
+        } catch { }
+        $ctx = ''
+        $code = 1
+        try {
+            $ctx = (& $script:Exe agent context "--revit=$newPid" 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            $code = $LASTEXITCODE
+        } catch {
+            $ctx = $_.Exception.Message
+        }
+        if ($code -eq 0 -and $ctx -notmatch 'revit_busy') {
+            $ready = $true
+            break
+        }
+        if ($ctx -match 'revit_busy') {
+            # Window names are in quotes. A name that ends in "Monitor" is a progress window: ignore it.
+            $names = @()
+            foreach ($m in [regex]::Matches($ctx, '"([^"]+)"|''([^'']+)''')) {
+                $n = $m.Groups[1].Value
+                if (-not $n) { $n = $m.Groups[2].Value }
+                if ($n -and $n -notmatch 'Monitor\s*$' -and $n -ne 'revit_busy') { $names += $n }
+            }
+            foreach ($n in $names) {
+                if (-not $told.ContainsKey($n)) {
+                    $told[$n] = $true
+                    Write-Host "A dialog may block Revit: '$n'. Ask the user to close it. Still waiting (nothing is closed by this script)." -ForegroundColor Yellow
+                }
+            }
+        }
+        Start-Sleep -Seconds 15
+    }
+    if (-not $ready) {
+        Write-Host 'TIMEOUT: Revit did not answer within 10 minutes. Last answer:' -ForegroundColor Red
+        Write-Host $ctx
+        exit 1
+    }
+    Write-Host "RevitPid=$newPid"
+    Write-Host "TestModel=$copy"
+    exit 0
+}
+
+# ---- Argument checks (default mode and -Stop) -----------------------------
+if (-not $RevitPid) { Stop-Check '-RevitPid is required (unless -Restore or -Start).' }
 $scriptPaths = @()
-# "powershell -File" passes "a.py,b.py" as one string: split it.
-$Script = @($Script | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
-foreach ($s in $Script) {
-    if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { Stop-Check "Script not found: $s" }
-    $scriptPaths += (Resolve-Path -LiteralPath $s).Path
+if (-not $Stop) {
+    if (-not $Script -or $Script.Count -eq 0) { Stop-Check '-Script is required (one or more .py files).' }
+    # "powershell -File" passes "a.py,b.py" as one string: split it.
+    $Script = @($Script | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+    foreach ($s in $Script) {
+        if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { Stop-Check "Script not found: $s" }
+        $scriptPaths += (Resolve-Path -LiteralPath $s).Path
+    }
 }
 
 # ---- Check 1: exactly one Revit, and it is -RevitPid ----------------------
 try {
-    $statusText = (& $script:Exe agent status --json) -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw "exit code $LASTEXITCODE" }
-    $sessions = @($statusText | ConvertFrom-Json)
+    $sessions = Get-AgentSessions
 } catch {
     Stop-Check "'agent status --json' failed ($($_.Exception.Message)). This needs pyRevit 7 with the agent host. Exe: $script:Exe"
 }
-if ($sessions.Count -ne 1) {
-    Stop-Check "Expected exactly one Revit with the agent host, found $($sessions.Count). Close the other Revit sessions: the policy is one setting for the whole computer."
-}
-if ([int]$sessions[0].pid -ne $RevitPid) {
-    Stop-Check "The running Revit has pid $($sessions[0].pid), not $RevitPid."
+if ($Stop) {
+    $found = $null
+    foreach ($s in $sessions) { if ([int]$s.pid -eq $RevitPid) { $found = $s } }
+    if (-not $found) { Stop-Check "No Revit with the agent host has pid $RevitPid." }
+    $sessions = @($found)
+} else {
+    if ($sessions.Count -ne 1) {
+        Stop-Check "Expected exactly one Revit with the agent host, found $($sessions.Count). Close the other Revit sessions: the policy is one setting for the whole computer."
+    }
+    if ([int]$sessions[0].pid -ne $RevitPid) {
+        Stop-Check "The running Revit has pid $($sessions[0].pid), not $RevitPid."
+    }
 }
 
 if (-not $OutDir) { $OutDir = Join-Path $env:TEMP ('revit-auto-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 
-if (Test-Path -LiteralPath $MarkerFile) {
+if (-not $Stop -and (Test-Path -LiteralPath $MarkerFile)) {
     Stop-Check "A marker file exists: $MarkerFile. An earlier test did not restore the policy. Run: scripts\revit-auto-test.ps1 -Restore"
 }
 
 $oldPolicy = Get-Policy
-
-if ($DryRun) {
-    Write-Host 'WhatIf plan (nothing is changed, no run starts):'
-    Write-Host "  pyrevit.exe : $script:Exe"
-    Write-Host "  Revit       : pid $RevitPid, version $($sessions[0].revit_version)"
-    Write-Host "  Policy now  : $oldPolicy (would go to auto, then back to $oldPolicy)"
-    Write-Host "  Out folder  : $OutDir"
-    Write-Host '  Steps       : marker file; set auto; for each script: preflight query, then modify run; finally restore + verify + delete marker'
-    foreach ($p in $scriptPaths) { Write-Host "  Script      : $p" }
-    exit 0
-}
-
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
 # ---- Preflight query script (IronPython 2.7 and CPython 3 safe) -----------
 $preflightPath = Join-Path $OutDir 'preflight.py'
@@ -215,7 +416,6 @@ result = {
     "is_family": _get("IsFamilyDocument"),
 }
 '@
-Set-Content -LiteralPath $preflightPath -Value $preflightCode -Encoding ASCII
 
 function Get-RunIds {
     if (-not (Test-Path -LiteralPath $RunsDir)) { return @() }
@@ -239,27 +439,73 @@ function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
     return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Response = $resp }
 }
 
-# Check 2: the active document must be new and unsaved, or detached.
-function Test-SafeDocument {
-    # The policy is one setting for the whole computer: check again that the
-    # test Revit is still the only Revit with the agent host.
-    try {
-        $now = @(((& $script:Exe agent status --json) -join "`n") | ConvertFrom-Json)
-    } catch {
-        return "'agent status --json' failed: $($_.Exception.Message)"
-    }
-    if ($now.Count -ne 1 -or [int]$now[0].pid -ne $RevitPid) {
-        return "another Revit with the agent host is running now (found $($now.Count) session(s))"
+# Check 2: the active document must be new and unsaved, detached, or a file
+# inside TestDir. With -Strict (used by -Stop) a detached document outside
+# TestDir does not pass, and the one-Revit check is skipped (no policy change).
+function Test-SafeDocument([switch]$Strict) {
+    if (-not $Strict) {
+        # The policy is one setting for the whole computer: check again that the
+        # test Revit is still the only Revit with the agent host.
+        try {
+            $now = Get-AgentSessions
+        } catch {
+            return "'agent status --json' failed: $($_.Exception.Message)"
+        }
+        if ($now.Count -ne 1 -or [int]$now[0].pid -ne $RevitPid) {
+            return "another Revit with the agent host is running now (found $($now.Count) session(s))"
+        }
     }
     $r = Invoke-AgentRun $preflightPath 'query' 'auto-test: preflight'
     if (-not $r.Response -or $r.Response.status -ne 'ok') { return "preflight query failed (exit $($r.ExitCode))" }
     $d = $r.Response.result
     $path = [string]$d.path_name
     $detached = ($d.is_detached -eq $true)
+    $inside = Test-InsideDir $path $TestDir
     if ($d.is_workshared -eq $true -and -not $detached) { return 'the document is workshared and not detached' }
-    if ($path -eq '' -or $detached) { return $null }
-    return 'the document has a file path and is not detached (open it with "Detach from Central", or use a new document from a default template)'
+    if ($path -eq '' -or $inside) { return $null }
+    if ($detached -and -not $Strict) { return $null }
+    return "the document has a file path outside the test folder and is not a safe copy. Use scripts\revit-auto-test.ps1 -Start to open a throwaway copy of the template, and never open the template in ProgramData directly. Test folder: $TestDir"
 }
+
+# ---- Stop mode ------------------------------------------------------------
+if ($Stop) {
+    if ($DryRun) {
+        Write-Host 'WhatIf plan (nothing is changed):'
+        Write-Host "  Revit       : pid $RevitPid"
+        Write-Host "  Test folder : $TestDir"
+        Write-Host '  Steps       : preflight query; stop the process only if the document is in the test folder or new and unsaved; delete test-*.rte older than 1 day in the test folder'
+        exit 0
+    }
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    Set-Content -LiteralPath $preflightPath -Value $preflightCode -Encoding ASCII
+    $why = Test-SafeDocument -Strict
+    if ($why) { Stop-Check "Revit $RevitPid is not stopped: $why" }
+    Stop-Process -Id $RevitPid -Force
+    Write-Host "Stopped Revit pid $RevitPid."
+    if (Test-Path -LiteralPath $TestDir) {
+        $limit = (Get-Date).AddDays(-1)
+        foreach ($f in @(Get-ChildItem -LiteralPath $TestDir -Filter 'test-*.rte' -File | Where-Object { $_.CreationTime -lt $limit })) {
+            Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue
+            Write-Host "Deleted old copy: $($f.Name)"
+        }
+    }
+    exit 0
+}
+
+if ($DryRun) {
+    Write-Host 'WhatIf plan (nothing is changed, no run starts):'
+    Write-Host "  pyrevit.exe : $script:Exe"
+    Write-Host "  Revit       : pid $RevitPid, version $($sessions[0].revit_version)"
+    Write-Host "  Policy now  : $oldPolicy (would go to auto, then back to $oldPolicy)"
+    Write-Host "  Out folder  : $OutDir"
+    Write-Host "  Test folder : $TestDir"
+    Write-Host '  Steps       : marker file; set auto; for each script: preflight query, then modify run; finally restore + verify + delete marker'
+    foreach ($p in $scriptPaths) { Write-Host "  Script      : $p" }
+    exit 0
+}
+
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+Set-Content -LiteralPath $preflightPath -Value $preflightCode -Encoding ASCII
 
 # ---- Main: marker, auto, runs, finally restore ----------------------------
 New-Item -ItemType Directory -Force -Path $MarkerDir | Out-Null
