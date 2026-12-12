@@ -152,11 +152,34 @@ try {
     Check ($bad.Code -ne 0) 'project scope without -Workspace fails'
 }
 finally {
-    # Remove junctions first so a recursive delete never follows them into the repo.
-    Get-ChildItem $Base -Recurse -Force -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint } |
-        ForEach-Object { try { [IO.Directory]::Delete($_.FullName) } catch {} }
-    Remove-Item $Base -Recurse -Force -ErrorAction SilentlyContinue
+    # Never let a recursive delete reach a junction: in Windows PowerShell 5.1 Remove-Item -Recurse
+    # follows a junction and deletes the files of its target (here: the skill folders of this repo).
+    # This walk lists reparse points and never enters them.
+    function Find-ReparsePoints([string]$root) {
+        $found = New-Object System.Collections.Generic.List[string]
+        $stack = New-Object System.Collections.Generic.Stack[string]
+        $stack.Push($root)
+        while ($stack.Count -gt 0) {
+            $d = $stack.Pop()
+            foreach ($sub in [IO.Directory]::GetDirectories($d)) {
+                $attr = [IO.File]::GetAttributes($sub)
+                if ($attr -band [IO.FileAttributes]::ReparsePoint) { $found.Add($sub) } else { $stack.Push($sub) }
+            }
+        }
+        return $found
+    }
+    if (Test-Path -LiteralPath $Base) {
+        foreach ($j in (Find-ReparsePoints $Base)) { try { [IO.Directory]::Delete($j) } catch {} }
+        $left = @(Find-ReparsePoints $Base)
+        if ($left.Count -gt 0) {
+            Write-Host 'FAIL: junctions are left; the temp folder was NOT deleted.'
+            foreach ($j in $left) { Write-Host "  $j" }
+            Write-Host "Remove these junctions by hand (rmdir <path>), then delete $Base"
+            $script:Fail++
+        } else {
+            Remove-Item -LiteralPath $Base -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
 }
 Write-Host "$($script:Checks) checks, $($script:Fail) failed"
 if ($script:Fail -gt 0) { exit 1 }
