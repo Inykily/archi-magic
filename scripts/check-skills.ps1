@@ -17,6 +17,7 @@
     - a plugins/*/.claude-plugin/plugin.json "name" differs from its marketplace.json entry name
     - a skill folder exists in both skills/ and plugins/*/skills/ (a skill must live in one place only)
     - a moved skill (plugins/*/skills/) has a SKILL.md longer than 300 lines without the house rules
+    - any SKILL.md is over 70000 bytes (target 40000; the largest files are still over it, see the limit comment)
     - a shared-file copy (scripts/lib/shared-files.ps1) differs from its source
     - a Rhino skill script does not print its result as one RESULT_PREFIX ("AM_RESULT ") line
     - a skill script calls open() outside a "with" statement
@@ -86,12 +87,21 @@ foreach ($d in $dirs) {
     }
 }
 $triggerOwners = @{}
+$maxSkillBytes = 70000
 
 foreach ($d in $dirs) {
     $n = $d.Name
     if (-not $n.StartsWith('am-')) { $problems.Add("$n : folder name must start with 'am-'") }
     $md = Join-Path $d.FullName 'SKILL.md'
     if (-not (Test-Path $md)) { $problems.Add("$n : SKILL.md is missing"); continue }
+
+    # Size limit (issue #471): a SKILL.md reloads in full after every context compaction, so a huge
+    # one costs tokens and can be cut in the middle. $maxSkillBytes is just above the largest file
+    # today; lower it as the big skills are split.
+    $skillBytes = (Get-Item -LiteralPath $md).Length
+    if ($skillBytes -gt $maxSkillBytes) {
+        $problems.Add("$n : $md is $skillBytes bytes, over the $maxSkillBytes-byte SKILL.md limit; move detail to references/")
+    }
 
     $text = [IO.File]::ReadAllText($md)
     $fm = [regex]::Match($text, '\A---\r?\n(.*?)\r?\n---', 'Singleline')

@@ -218,6 +218,12 @@ try {
     Add-LinesBeforeHouseRules $md 1
     Expect 'break: moved skill at 301 lines -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'lines without house rules; max is 300'
 
+    # b3a. Break: a flat SKILL.md over the 70000-byte limit (issue #471). Filler lines are 36 bytes each,
+    # so 2200 lines make about 79 KB. Then legitimate: a file just under the limit stays green.
+    $t = New-Tree 'mb3a'
+    Add-LinesBeforeHouseRules (Join-Path $t 'skills\am-grilling\SKILL.md') 2200
+    Expect 'break: huge SKILL.md -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'byte SKILL.md limit; move detail to references/'
+
     # b4. Legitimate: the control tree stays green even though 4 flat skills are over 300 lines.
     $t = New-Tree 'mb4'
     Expect 'legitimate: flat skills over 300 lines -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'PASS'
