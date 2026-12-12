@@ -201,9 +201,7 @@ A worker subagent does not get the session rules. When you brief one for Revit w
 
 ## Recipes
 
-- Natural-language element selection (issue #129): [references/recipes.md](references/recipes.md).
-- Auto-tag untagged elements in views (issue #133): [references/recipes.md](references/recipes.md).
-- Align and distribute annotation elements (issue #134): [references/recipes.md](references/recipes.md).
+In [references/recipes.md](references/recipes.md): natural-language element selection (issue #129), auto-tag untagged elements in views (issue #133), align and distribute annotation elements (issue #134).
 
 ## Query budget
 
