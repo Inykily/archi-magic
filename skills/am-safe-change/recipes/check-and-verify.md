@@ -98,3 +98,13 @@ A probe is a test run that finds out what the API does, for example "can I make 
 ## 6. Do not guess the cause of drift
 
 When the model differs from the baseline, do not say "a teammate changed it" without evidence. Read the last-changed-by user of the element first (`WorksharingUtils.GetWorksharingTooltipInfo(doc, id).LastChangedBy`). Show it with the difference.
+
+## 7. 2D detail items in elevations (issue #428)
+
+A detail item, a filled region and a text note belong to one view. A parameter read-back does not prove that the drawing changed. In a field report, `Total_Height` read back correctly after the edit, but the drawn top did not move. The drawn top followed `Door_Height`.
+
+1. Before the compute, test which parameter drives the drawn edge. Change it on one element in a dry run. Compare `get_BoundingBox(view)` before and after. Pass the view object, not `None`. Test the next parameter if the box did not move. Not verified: whether `get_BoundingBox(None)` (used by `scripts/dry_run_content.py`) returns a box for a view-specific element. Use the view form for these elements.
+2. In the dry run, return the drawn extent (the box top and bottom in the view) for each edited item, before and after. Compare the boxes in the preview, not only the parameter values.
+3. Height above the finish floor: use `Level.ProjectElevation`, not `Level.Elevation` (see the failures table in `am-revit-api-docs`).
+4. Read the delete list. A dry run of this kind of edit can list deleted elements that the script did not delete. Read each deleted id (read only): is it a `FamilySymbol` of the edited family, with 0 users, not in `Family.GetFamilySymbolIds()`? Pass the facts to `side_effects.label_deletes()`. It labels these ids "hidden family type variant, no users". It labels elements hosted on an edited element "hosted on an edited element". Show these two groups as expected, each with its one-line reason. Show every other deleted id as an unexplained delete, and ask the user before you apply.
+5. Live behaviour: mark it "not verified" in the report until a read of the drawn boxes after the Keep matches the preview. Why Revit drops the type variant is not verified.
