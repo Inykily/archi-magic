@@ -10,7 +10,11 @@
 .EXAMPLE
   pwsh -File scripts/check-upstream.ps1 > report.md
 #>
-param([string]$Root = (Split-Path -Parent $PSScriptRoot))
+param(
+    [string]$Root = (Split-Path -Parent $PSScriptRoot),
+    # Optional: write the attention count (one integer) to this file, for the weekly workflow.
+    [string]$AttentionFile = ''
+)
 $ErrorActionPreference = 'Continue'
 Set-Location $Root
 $lines = New-Object System.Collections.Generic.List[string]
@@ -60,5 +64,6 @@ $rel = if ($r) { "$($r.tag_name) ($($r.published_at))" } else { $null }
 if ($rel) { $lines.Add("- Latest release: $rel. ``am-pyrevit7-setup`` installs the latest release with a signer check; test a new major version before users meet it.") }
 else { $attention++; $lines.Add('- UNVERIFIED: could not read the latest pyRevit release.') }
 
+if ($AttentionFile) { Set-Content -LiteralPath $AttentionFile -Value ([string]$attention) -Encoding ascii }
 $header = if ($attention -gt 0) { "**$attention item(s) need attention.**" } else { 'Nothing needs attention this week.' }
 Write-Output ("# Weekly archi-magic check`n`n" + $header + "`n`n" + ($lines -join "`n"))
