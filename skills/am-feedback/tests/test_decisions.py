@@ -353,3 +353,79 @@ def test_cli_subprocess_utf8(store, tmp_path):
     p = subprocess.run([sys.executable, "-I", SCRIPT, "add", "--scope", "bad"],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     assert p.returncode == 2
+
+
+# ---------------------------------------------------------------- upstream (bulk distill)
+
+def add_general(rule, **over):
+    r = rec(scope="general", rule=rule, **over)
+    d.append(d.office_file(), r)
+    return r
+
+
+def test_upstream_defaults_to_none_and_old_records_still_work(capsys):
+    r = rec(scope="general")
+    assert r["upstream"] is None
+    old = dict(r)
+    del old["upstream"]
+    d.validate(old)
+    d.append(d.office_file(), old)
+    code, out = run_main(capsys, "covered", old["id"], "--upstream", "am-safe-change")
+    assert code == 0 and out["upstream"] == "am-safe-change"
+    code, out = run_main(capsys, "public")
+    assert out[0]["upstream"] == "am-safe-change"
+
+
+def test_make_record_takes_upstream():
+    assert rec(scope="general", upstream="#12")["upstream"] == "#12"
+
+
+def test_covered_unknown_id_is_an_error(capsys):
+    code, out = run_main(capsys, "covered", "nope", "--upstream", "x")
+    assert code == 2 and "no record" in out["error"]
+
+
+def test_covered_rewrites_only_that_record(capsys):
+    a = add_general("Rule one is here.")
+    b = add_general("Rule two is here.")
+    run_main(capsys, "covered", a["id"], "--upstream", "am-markup-intake")
+    recs = d.load(d.office_file())
+    assert [r["upstream"] for r in recs] == ["am-markup-intake", None]
+
+
+def test_public_new_only_skips_covered(capsys):
+    a = add_general("Rule one is here.")
+    add_general("Rule two is here.")
+    run_main(capsys, "covered", a["id"], "--upstream", "#5")
+    code, out = run_main(capsys, "public")
+    assert len(out) == 2
+    code, out = run_main(capsys, "public", "--new-only")
+    assert [r["rule"] for r in out] == ["Rule two is here."]
+
+
+def test_upstream_check_scores_skill_files(tmp_path, capsys):
+    skills = tmp_path / "skills"
+    (skills / "am-one").mkdir(parents=True)
+    (skills / "am-two" / "recipes").mkdir(parents=True)
+    (skills / "am-one" / "SKILL.md").write_text(
+        "Number the sheets. Check every sheet number before renumbering.", encoding="utf-8")
+    (skills / "am-two" / "recipes" / "x.md").write_text("Only sheets here.", encoding="utf-8")
+    (skills / "am-two" / "notes.txt").write_text("sheets renumbering number", encoding="utf-8")
+    a = add_general("Always check sheet number before renumbering sheets.")
+    b = add_general("Covered rule about renumbering.")
+    run_main(capsys, "covered", b["id"], "--upstream", "am-one")
+    code, out = run_main(capsys, "upstream-check", "--skills", str(skills))
+    assert code == 0 and len(out) == 1 and out[0]["id"] == a["id"]
+    top = out[0]["top"]
+    assert top[0]["file"] == "am-one/SKILL.md"
+    # "sheets" is in both .md files (weight 0); the 4 other words only in am-one (weight ln 2 each).
+    assert top[0]["score"] == round(4 * 0.693147, 2)
+    assert top[0]["matched"] == ["check", "number", "renumbering", "sheet", "sheets"]
+    assert top[1]["file"] == "am-two/recipes/x.md" and top[1]["score"] == 0
+    code, out = run_main(capsys, "upstream-check", "--skills", str(skills), "--top", "1")
+    assert len(out[0]["top"]) == 1
+
+
+def test_upstream_check_bad_folder(tmp_path, capsys):
+    code, out = run_main(capsys, "upstream-check", "--skills", str(tmp_path / "none"))
+    assert code == 2 and "not found" in out["error"]
