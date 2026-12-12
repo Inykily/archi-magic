@@ -20,7 +20,8 @@ Checks before any change (it stops with no change when one fails):
   text type exist, and the symbol name is not used twice;
 - the legend view exists and is a legend or a drafting view;
 - the views are not borrowed by another user;
-- none of the keys was drawn before (each new element carries "am-access:<key>" in its Comments);
+- none of the keys was drawn before (a symbol or a note carries "am-access:<key>" in its Comments; a detail line has no
+  Comments parameter in Revit 2026, so a line of the same style with the same end points counts as drawn);
 - every line is longer than 0.02 ft.
 
 Then ONE transaction: detail curves (doc.Create.NewDetailCurve), symbols (doc.Create.NewFamilyInstance
@@ -33,7 +34,8 @@ result = {"status": "ok", "receipt_json": "<ASCII JSON text>", "keys": n, "eleme
 receipt = {"kind": "accessibility-draw-receipt", "plan_sha256", "document", "created": [{"key", "kind",
            "view_id", "ids": [...]}], "activated": [ids], "legend_scale": n}
 A dry run returns the same result and Revit rolls everything back.
-Runs under IronPython 2.7 and CPython 3 (no f-strings). Not verified live: tested with a fake Revit only.
+Runs under IronPython 2.7 and CPython 3 (no f-strings). Verified live (Revit 2026, pyRevit 7.0.0): route lines and
+clearance boxes, dry run and committed run. Not verified live: symbols, legend entries.
 """
 import io
 import json
@@ -166,8 +168,42 @@ def drawn_keys(view):
     return found
 
 
+def segment_key(style_name, a, b):
+    """Style and the two end points (x, y rounded to 0.01 ft), in any order."""
+    ends = sorted([(round(a[0], 2), round(a[1], 2)), (round(b[0], 2), round(b[1], 2))])
+    return (style_name, tuple(ends))
+
+
+def drawn_segments(view):
+    """Detail lines of the view as segment keys. In Revit 2026 a detail line has no Comments
+    parameter (verified), so drawn_keys() cannot find an earlier drawing of lines."""
+    found = set()
+    for el in DB.FilteredElementCollector(doc, view.Id).WhereElementIsNotElementType():  # noqa: F821
+        if not isinstance(el, DB.DetailCurve) or el.LineStyle is None:
+            continue
+        curve = el.GeometryCurve
+        a, b = curve.GetEndPoint(0), curve.GetEndPoint(1)
+        found.add(segment_key(el.LineStyle.Name, (a.X, a.Y), (b.X, b.Y)))
+    return found
+
+
+def planned_segments(items):
+    """{key: [segment key]} for the route and clearance lines drawn in the plan view."""
+    out = {}
+    for item in items:
+        if item["kind"] == "route_line":
+            pts = item["points"]
+        elif item["kind"] == "clearance_box":
+            pts = list(item["loop"]) + [item["loop"][0]]
+        else:
+            continue
+        out[item["key"]] = [segment_key(item["style"], pts[i], pts[i + 1]) for i in range(len(pts) - 1)]
+    return out
+
+
 def tag(element, key):
-    """Write the key to Comments (best effort). It lets a second run find the earlier drawing."""
+    """Write the key to Comments (best effort). It lets a second run find the earlier drawing.
+    A detail line has no Comments parameter in Revit 2026: drawn_segments() covers lines."""
     param = element.get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
     if param is not None and not param.IsReadOnly:
         param.Set(PREFIX + key)
@@ -296,7 +332,12 @@ def main():
     before = drawn_keys(view)
     if legend_view is not None:
         before |= drawn_keys(legend_view)
-    again = sorted(set(i["key"] for i in items) & before)
+    again = set(i["key"] for i in items) & before
+    existing = drawn_segments(view)
+    for key, segments in planned_segments(items).items():
+        if any(seg in existing for seg in segments):
+            again.add(key)
+    again = sorted(again)
     if again:
         raise ValueError("Already drawn in the view (no change made): %s" % ", ".join(again[:5]))
     ctx = {"view": view, "z": view.Origin.Z, "styles": styles, "symbol": symbol, "text_type": text_type,
