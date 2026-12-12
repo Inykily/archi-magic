@@ -44,7 +44,7 @@ class _Doc(object):
     def _el(self, i):
         e = self.elements[i]
         return NS(Id=NS(Value=i), Name=e.get("name", "V"), UniqueId=e.get("uid", ""),
-                  Category=NS(Name=e["cat"]) if e.get("cat", "Views") else None)
+                  Category=NS(Name=e.get("cat", "Views")) if e.get("cat", "Views") else None)
 
 
 def _fake_db(doc):
