@@ -389,5 +389,7 @@ def test_rules_carry_the_file_check_lines_once_each(  # issue #453
         "list it",
         "static snapshot",
         "check the path length first",
+        "add a shortcut of the folder",
+        "copy the file to a shorter path first",
     ):
         assert text.count(needle) == 1, needle
