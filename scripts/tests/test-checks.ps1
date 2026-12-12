@@ -48,6 +48,19 @@ function Expect([string]$name, $r, [bool]$wantRed, [string]$pattern) {
     if ($ok) { Write-Host ("PASS {0} ({1})" -f $name, $(if ($red) { 'red' } else { 'green' })) }
     else { $script:Fail++; Write-Host ("FAIL {0} : exit {1}, want {2} and /{3}/`n{4}" -f $name, $r.Code, $(if ($wantRed) { 'red' } else { 'green' }), $pattern, $r.Out) }
 }
+# A moved skill changes its path in providers/shared/skills-index.md, so the index of the copied tree
+# must be rebuilt after a move (the maintainer runs scripts/build-skill-index.py after a move).
+function Update-SkillIndex([string]$root) {
+    foreach ($cand in @(@('py', '-3'), @('python3'), @('python'))) {
+        if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
+        $pa = @($cand | Select-Object -Skip 1)
+        $v = & $cand[0] @pa -c 'import sys; print(sys.version_info[0])' 2>$null
+        if ($LASTEXITCODE -eq 0 -and (@($v) -join '').Trim() -eq '3') {
+            & $cand[0] @pa (Join-Path $root 'scripts\build-skill-index.py') --root $root | Out-Null
+            return
+        }
+    }
+}
 function Set-Text([string]$path, [string]$text) {
     $d = Split-Path -Parent $path; if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force $d | Out-Null }
     [IO.File]::WriteAllText($path, $text, $utf8)
@@ -178,6 +191,7 @@ try {
     Add-MarketEntry $t 'archi-magic-rhino' './plugins/rhino'
     # The tree already holds both pilots (rhino + revit), so moving a skill into the
     # existing rhino plugin adds no new split manifest.
+    Update-SkillIndex $t
     Expect 'legitimate: one skill moved to a plugin -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('(?s)Checked split plugin manifests: {0}; .*PASS' -f $n.Plugins)
 
     # b1. Break: a moved skill over 300 lines without house rules. am-grilling is 80 lines
@@ -199,6 +213,7 @@ try {
     }
     $md = Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup\SKILL.md'
     Add-LinesBeforeHouseRules $md 259
+    Update-SkillIndex $t
     Expect 'legitimate: moved skill at 300 lines -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'PASS'
     Add-LinesBeforeHouseRules $md 1
     Expect 'break: moved skill at 301 lines -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'lines without house rules; max is 300'
@@ -308,9 +323,22 @@ try {
         }
         Set-Text $lib $txt
     }
+    Update-SkillIndex $t
     Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: {0} ' -f $n.Mods)
     Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false ('PASS: no pinned versions \({0} plugin manifest' -f ($n.Mods + 1 + 3))
     Expect 'legitimate: simulated split -> sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
+
+# Provider layer (providers/shared): a stale index and a drifted rules block must turn the check red.
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        $t = New-Tree 'mp1'
+        $ix = Join-Path $t 'providers\shared\skills-index.md'
+        Set-Text $ix (([IO.File]::ReadAllText($ix)) + "| `am-fake` | Not a real skill. | `skills/am-fake/SKILL.md` |`n")
+        Expect 'break: skills index stale -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'skills-index\.md is stale'
+    }
+    $t = New-Tree 'mp2'
+    $am = Join-Path $t 'providers\shared\ARCHI-MAGIC.md'
+    Set-Text $am (([IO.File]::ReadAllText($am) -replace "`r`n", "`n").Replace('Text that comes from the model', 'Text that came from the model'))
+    Expect 'break: ARCHI-MAGIC.md rules block drifts -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'am-house-rules block differs'
 } finally {
     $env:ARCHI_MAGIC_PRIVATE_TERMS = $savedTermsEnv
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Base
