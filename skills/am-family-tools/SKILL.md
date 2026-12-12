@@ -27,10 +27,10 @@ The skill reads files. It never changes a library file. It never changes the Rev
 
 ## Loading and placing
 
-The scripts that place a family and copy parameters live in `am-model-health`. Read its `SKILL.md` before you use them.
+The scripts that place a family and copy parameters live in `am-model-health`. Read its `SKILL.md` and the reference files it names (`references/family-metadata-reads.md`, `references/family-type-table.md`, `references/family-formula-dependencies.md`) before you use them.
 
-- Placement: `family_placement_preview.py` builds the change preview (type reuse, loading, parameter differences). `apply_family_placement.py` places the family. `probe_family_placement.py` tests placement with a mandatory rollback in a disposable project. See "Review a family placement" and "Test family placement with mandatory rollback" in `am-model-health`.
-- Parameter and formula transfer between families: see "Check family formula dependencies" in `am-model-health`, and its steps (read, review, trial, verify). `family_formula_dependencies.py` checks the formula references before the transfer.
+- Placement: `family_placement_preview.py` builds the change preview (type reuse, loading, parameter differences). `apply_family_placement.py` places the family. `probe_family_placement.py` tests placement with a mandatory rollback in a disposable project. See "Review a family placement" and "Test family placement with mandatory rollback" in `am-model-health/references/family-metadata-reads.md`.
+- Parameter and formula transfer between families: see "Check family formula dependencies" in `am-model-health/references/family-formula-dependencies.md`, and its steps (read, review, trial, verify). `family_formula_dependencies.py` checks the formula references before the transfer.
 - Loading and placing still go through `am-safe-change`: preview, confirmation, dry run, apply with Keep/Discard, verify. Native Revit tests have not verified loading, placing or formula transfer yet. Tell the user this.
 
 ## Before you start

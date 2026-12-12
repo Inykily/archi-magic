@@ -87,7 +87,7 @@ Field notes for that apply script. They are not verified in this repository. Che
 | Match rotation or offset, or the nearest level (#168) | `am-safe-change`, recipe element-transforms, for moves and rotations. Look in the recipe list for a level recipe. |
 | Topography: align points, floors from a region (#167) | Look in the `am-safe-change` recipe list for a toposolid recipe. |
 | Split walls, columns and floors by level or grid (#151) | Look in the `am-safe-change` recipe list for a split recipe. |
-| Walls, doors and rooms from DWG layers (#166) | `am-model-health`, section "Preview a CAD layout" (`cad_layout_preview.py`). |
+| Walls, doors and rooms from DWG layers (#166) | `am-model-health`, `references/cad-layout-preview.md`, section "Preview a CAD layout" (`cad_layout_preview.py`). |
 | Openings and sleeves where MEP crosses walls and floors (#152) | Look in the `am-safe-change` and `am-issue-board` recipe lists for an MEP opening recipe. |
 
 If no recipe exists, follow the `am-safe-change` 8 steps for a change with no recipe yet.
