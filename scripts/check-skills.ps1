@@ -303,11 +303,53 @@ foreach ($d in $dirs) {
     }
 }
 
+# Provider-neutral layer (providers/shared/): ARCHI-MAGIC.md carries copies of HOUSE-RULES.md and
+# hooks/session-rules.md between marker lines (scripts/sync-house-rules.ps1 writes them), and
+# skills-index.md is built from the SKILL.md frontmatter (scripts/build-skill-index.py).
+$providerMd = Join-Path $Root 'providers/shared/ARCHI-MAGIC.md'
+$providerChecked = 0
+if (-not (Test-Path -LiteralPath $providerMd)) {
+    $problems.Add('providers/shared/ARCHI-MAGIC.md is missing')
+} else {
+    $ptext = [IO.File]::ReadAllText($providerMd) -replace "`r`n", "`n"
+    $rulesSrc = $rulesMd
+    $pairs = @(, @('am-house-rules', $houseRules))
+    if (Test-Path -LiteralPath $rulesSrc) { $pairs += , @('am-session-rules', ([IO.File]::ReadAllText($rulesSrc) -replace "`r`n", "`n").Trim()) }
+    foreach ($p in $pairs) {
+        $m = [regex]::Match($ptext, '(?s)<!-- ' + $p[0] + ':start -->\n(.*?)\n<!-- ' + $p[0] + ':end -->')
+        if (-not $m.Success) { $problems.Add("providers/shared/ARCHI-MAGIC.md : no $($p[0]) block between markers") }
+        elseif ($m.Groups[1].Value.Trim() -ne $p[1]) { $problems.Add("providers/shared/ARCHI-MAGIC.md : $($p[0]) block differs from its source (run scripts/sync-house-rules.ps1)") }
+        else { $providerChecked++ }
+    }
+}
+$indexScript = Join-Path $Root 'scripts/build-skill-index.py'
+$indexNote = 'skipped (no Python 3 found)'
+if (-not (Test-Path -LiteralPath $indexScript)) {
+    $problems.Add('scripts/build-skill-index.py is missing')
+} else {
+    $pyCmd = $null
+    foreach ($cand in @(@('py', '-3'), @('python3'), @('python'))) {
+        if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
+        $pa = @($cand | Select-Object -Skip 1)
+        try {
+            $v = & $cand[0] @pa -c 'import sys; print(sys.version_info[0])' 2>$null
+            if ($LASTEXITCODE -eq 0 -and (@($v) -join '').Trim() -eq '3') { $pyCmd = $cand; break }
+        } catch { }
+    }
+    if ($pyCmd) {
+        $pa = @($pyCmd | Select-Object -Skip 1)
+        $idxOut = & $pyCmd[0] @pa $indexScript --check --root $Root 2>&1
+        if ($LASTEXITCODE -ne 0) { $problems.Add("providers/shared/skills-index.md is stale: $((@($idxOut) -join ' ').Trim())") }
+        $indexNote = 'current'
+    }
+}
+
 Write-Host ("Checked {0} skill folder(s): {1}" -f $dirs.Count, (($dirs | ForEach-Object Name) -join ', '))
 Write-Host ("Checked trigger phrases: {0} unique, {1} shared by two or more skills" -f $triggerOwners.Count, $dupTriggers)
 Write-Host ("Checked design tokens: {0} page template(s) in sync" -f $designOk)
 Write-Host ("Checked skill Python scripts: {0}" -f $pyChecked)
 Write-Host ("Checked private terms: {0}" -f $(if (-not $denyFound) { 'no local deny list' } else { "$($denyTerms.Count) pattern(s) from the local deny list in $denyScanned skill file(s)" }))
+Write-Host ("Checked provider layer: {0} ARCHI-MAGIC.md block(s) in sync; skills index {1}" -f $providerChecked, $indexNote)
 Write-Host ("Checked shared files: {0} of {1} copies in sync" -f $sharedOk, @($AmSharedFiles).Count)
 Write-Host ("Checked split plugin manifests: {0}; rules hook in {1} hooks.json" -f $splitManifests.Count, $rulesOwners.Count)
 Write-Host ("Checked mod manifests: {0} (name equals the marketplace entry name); game mods with nothing that runs on its own: {1}" -f $modManifests.Count, $gameMods)
