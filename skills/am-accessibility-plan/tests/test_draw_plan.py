@@ -414,3 +414,95 @@ def test_scripts_have_no_f_strings_no_bare_open_and_only_ascii():
         for line in source.splitlines():
             if re.search(r"(^|[^\w.])((io|codecs)\.)?open\(", line) and not line.strip().startswith(("#", "with")):
                 raise AssertionError("%s: open() without with: %s" % (name, line))
+
+
+def test_clearance_doors_rooms_uses_the_scope_of_the_checks(read):
+    cfg = chk.load_config()
+    cfg["clearance_include_room_regex"] = None
+    cfg["clearance_exclude_room_regex"] = "office"
+    scoped = chk.run_checks(read, cfg, "Level 1", ["101"])
+    rooms_by_id = dict((str(r["id"]), r) for r in read["rooms"])
+    out = set(str(r["id"]) for r in scoped["door_clearances"] if r["scope"] == "out")
+    assert out  # some door touches an office
+    for d in read["doors"]:
+        touches_office = any("office" in (rooms_by_id[str(d[k])]["name"] or "").lower()
+                             for k in ("from_room", "to_room") if d.get(k) is not None)
+        if d.get("level") == "Level 1":
+            row = [r for r in scoped["door_clearances"] if str(r["id"]) == str(d["id"])][0]
+            assert (row["scope"] == "out") == touches_office
+    plan = dp.build_plan(read, scoped, choices(parts=["clearance"], clearance_doors="rooms"))
+    every = dp.build_plan(read, scoped, choices(parts=["clearance"], clearance_doors="all"))
+    drawn = set(i["door_id"] for i in plan["items"])
+    assert drawn and not (drawn & out)
+    assert len(plan["items"]) < len(every["items"])
+
+
+def test_clearance_doors_rooms_without_patterns_is_an_error(read, checks):
+    cfg = chk.load_config()
+    cfg["clearance_include_room_regex"] = cfg["clearance_exclude_room_regex"] = None
+    unscoped = chk.run_checks(read, cfg, "Level 1", ["101"])
+    with pytest.raises(dp.DrawError):
+        dp.build_plan(read, unscoped, choices(parts=["clearance"], clearance_doors="rooms"))
+
+
+def _rect_segments(x0, y0, x1, y1):
+    pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    return [[pts[i], pts[(i + 1) % 4]] for i in range(4)]
+
+
+def _hand_drawn_boxes(door_xy, pull_depth, push_depth, width, pull_ext, push_ext, half=4.0):
+    """Boxes of a door that faces +y with the hand toward +x. All sizes in inches."""
+    x, y = door_xy
+    f = 1.0 / 12.0
+    pull = _rect_segments(x - width / 2.0 * f, y + half * f, x + (width / 2.0 + pull_ext) * f,
+                          y + (half + pull_depth) * f)
+    push = _rect_segments(x - width / 2.0 * f, y - (half + push_depth) * f,
+                          x + (width / 2.0 + push_ext) * f, y - half * f)
+    return pull + push
+
+
+def _door(i, x, y, family="Swing_Single"):
+    return {"id": i, "mark": "D%d" % i, "level": "Level 1", "family": family, "type": "36 x 84",
+            "width_in": 36.0, "location": [x, y], "facing": [0.0, 1.0], "hand": [1.0, 0.0],
+            "host_width_in": 8.0}
+
+
+def test_boxes_from_segments_finds_closed_rectangles_only():
+    segs = _rect_segments(0, 0, 3, 5) + _rect_segments(10, 0, 12, 4)
+    segs.append([[20.0, 0.0], [25.0, 0.0]])      # a loose line
+    boxes = dp.boxes_from_segments(segs)
+    assert len(boxes) == 2
+    open_loop = _rect_segments(0, 0, 3, 5)[:3]
+    assert dp.boxes_from_segments(open_loop) == []
+
+
+def test_derive_box_sizes_from_hand_drawn_boxes():
+    doors = [_door(1, 0.0, 0.0), _door(2, 30.0, 0.0), _door(3, 60.0, 0.0), _door(4, 90.0, 0.0, "Swing_Double")]
+    segs = []
+    for d in doors[:3]:
+        segs += _hand_drawn_boxes(d["location"], 60, 48, 36, 18, 12)
+    segs += _hand_drawn_boxes((90.0, 0.0), 60, 60, 72, 0, 0)       # a double door: left out
+    sizes = dp.derive_box_sizes(dp.boxes_from_segments(segs), doors, {"double_door_name_words": ["double"]})
+    assert sizes["pull_side_depth_in"] == 60.0 and sizes["push_side_depth_in"] == 48.0
+    assert sizes["pull_side_latch_extension_in"] == 18.0 and sizes["push_side_latch_extension_in"] == 12.0
+    assert sizes["boxes_used"] == 6 and sizes["doors_used"] == 3 and sizes["boxes_unmatched"] == 2  # the double door boxes
+
+
+def test_derive_box_sizes_counts_boxes_with_no_door_near():
+    segs = _hand_drawn_boxes((500.0, 500.0), 60, 48, 36, 18, 12)
+    sizes = dp.derive_box_sizes(dp.boxes_from_segments(segs), [_door(1, 0.0, 0.0)])
+    assert sizes["boxes_unmatched"] == 2 and sizes["boxes_used"] == 0
+    assert sizes["pull_side_depth_in"] is None
+
+
+def test_match_command_writes_the_sizes(tmp_path):
+    doors = [_door(1, 0.0, 0.0)]
+    lines = tmp_path / "lines.json"
+    lines.write_text(json.dumps(_hand_drawn_boxes((0.0, 0.0), 60, 48, 36, 18, 12)), encoding="utf-8")
+    read = tmp_path / "read.json"
+    read.write_text(json.dumps({"doors": doors}), encoding="utf-8")
+    out = tmp_path / "sizes.json"
+    assert dp.main(["match", "--lines", str(lines), "--read", str(read), "--level", "Level 1",
+                    "--out", str(out)]) == 0
+    sizes = json.loads(out.read_text(encoding="utf-8"))
+    assert sizes["pull_side_depth_in"] == 60.0 and sizes["push_side_latch_extension_in"] == 12.0
