@@ -167,6 +167,8 @@ am-revit2rhino and am-rhino2revit follow these rules.
 - For a larger or a repeatable picture, capture to a PNG file inside `run_python` (code below). Then open the PNG with the Read tool. This avoids the size limit.
 - A capture right after a layer visibility change can come back almost blank. Call `doc.Views.Redraw()` before the capture. If the image is still almost empty, capture again once.
 - `ViewCapture` after `SetCameraLocations(target, camera)` gave mirrored pictures (text read backwards) with "up" in the wrong direction. Set the camera in steps instead, and set `CameraUp` yourself.
+- "Could not capture image" from `get_viewport_image`, or `None` from `Rhino.Display.ViewCapture.CaptureToBitmap(view)` or `view.CaptureToBitmap(size)`, was seen in Rendered mode (large block-heavy file, right after a layer render material change). The same call in Shaded mode gave a bitmap. Call `view.Redraw()` and `Rhino.RhinoApp.Wait()` before the capture. If the result is `None`, repeat this up to 3 times. This worked every time for the reporter. Not verified live. The cause is not known (material change, file size or GPU).
+- A Rendered capture showed the layer display colors, not the render materials (seen once). Do not use a capture as a material preview. To check a material, ask the user to look in Rhino. Not verified live.
 - Every picture goes to the AI provider. Use it only where the project allows it.
 - `get_viewport_image` has its own options (from the RhinoAI source; not tested live): `width` (up to 1280) and `height` (up to 720), `view` (top, bottom, left, right, front, back, perspective), `displayMode`, `cameraLocation`, `target`, `boxMin` and `boxMax` (frame a box), and `zoom`. It returns a JPG and a JSON block with the camera, the display mode and the count of objects on screen. A count of 0 means that the view is not on the model. It changes the user's camera and display mode and does not restore them. Use the PNG recipe below for a larger picture or to keep the view.
 
@@ -294,6 +296,27 @@ For `-_Open` (it keeps the units but can hang on this file) and for the scale st
 | `open_doc` geometry is 304.8 times too large | The document kept its own units (the template's). | See "open_doc: units, tolerance and leftovers". |
 
 Candidate pattern, seen to work once (#306): `Material.ToPhysicallyBased()`, then set `PhysicallyBased.Opacity`, `OpacityIOR`, `Metallic` and `Roughness`, then `RenderMaterial.CreateBasicMaterial(m, doc)`. Assign it through `ObjectAttributes.RenderMaterial` with `MaterialSource = MaterialFromObject`.
+
+## Space morph and blocks (#422)
+
+From one user script (a toolbar button that flows objects from a reference curve to a target curve with `FlowSpaceMorph`, and unwraps nested blocks in memory). The agent wrote RhinoCommon from memory. Each row is "not checked in live Rhino 8" unless it says otherwise.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `'InstanceDefinition' object has no attribute 'IsDisposed'` | The class has `IsDeleted`, not `IsDisposed`. Not checked in live Rhino 8. | Test `idef.IsDeleted`. |
+| The script gives 0 objects and does not say why | It returned early, before it printed its skip counters. Not checked in live Rhino 8. | Print the counters before every early return: not morphable, morph failed, add failed, bad block, cyclic block, no geometry. |
+| `Extrusion` objects are skipped, or `Morph` fails on them | `Extrusion` is not always morphable. Not checked in live Rhino 8. | If `IsMorphable` is false or `Morph` fails, use `ToBrep(False)`. Convert a fresh copy of the source, not the copy that the failed `Morph` may have changed (from a code read, not from a run). |
+| Rhino closes with no Python traceback during a morph | A native crash. The cause is not confirmed. Suspects: `FlowSpaceMorph` on sharp or extreme curves, a `doc.Views.RedrawEnabled` toggle, and a manual `morph.Dispose()`. Not checked in live Rhino 8. | In a toolbar script, do not toggle `RedrawEnabled` and do not call `Dispose()` on morph objects. Call `doc.Views.Redraw()` once at the end. To find the object that crashes Rhino, write one log line per object to a file before `Morph`, and call `Rhino.RhinoApp.Wait()` so the line is on disk before the crash. |
+| An error about `ObjectLayerSource` when the script copies attributes from a block to its child | The user did not keep the exact message. Cause not known. Not checked in live Rhino 8. | No tested fix. Start from `ObjectAttributes.Duplicate()` of the child, set the layer and its source yourself, and print the full error if it fails again. |
+| A flowed block child has the wrong color or layer | The child takes its color from the parent block. Not checked in live Rhino 8. | Resolve `ColorFromParent` and `LayerFromParent` before the object leaves the block. |
+
+Block unwrap recipe (not checked in live Rhino 8):
+
+1. For each `InstanceObject`, read `idef = obj.InstanceDefinition` and skip it if `idef.IsDeleted`.
+2. Keep a set of the definition ids that are open now. If `idef.Id` is in the set, count a "cyclic block" and skip it. Add the id before you go in, and remove it when you come out.
+3. Compose the transform: `xform = parent_xform * obj.InstanceXform`.
+4. For each object of `idef.GetObjects()`, duplicate the geometry, call `Transform(xform)`, then morph it. For a nested block, repeat from step 1 with `xform`.
+5. Add all results under one `doc.BeginUndoRecord` and put them in one new group.
 
 ## One change, one Undo
 
