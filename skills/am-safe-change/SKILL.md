@@ -39,6 +39,8 @@ Recipes (the task-specific parts):
 
 - [Copy, combine or set instance parameter values](recipes/parameter-copy.md). Copy compatible typed values, join selected parameter values into text, or set one numeric value such as `0' 1/4"` or `6 mm` on chosen elements (`mode: "set"`).
 
+- Symbol to family: [recipes/symbol-to-family.md](recipes/symbol-to-family.md). Use it to turn a symbol drawn with filled regions and detail lines in many views into one detail item family with size types, and to replace the drawn copies in one run ("make this drawn symbol a detail component family"). It covers the blocked `.rfa` save, the family name clash, masking solid fills and the `Close` error.
+
 - Rename many sheets or views from a table: [recipes/names-bulk.md](recipes/names-bulk.md). Use it to translate sheet names or to rename views to a pattern such as `<fixed text> @ <place>`. The preview blocks empty names, forbidden characters and duplicate view names, and swaps two names through a temporary name. Sheet numbers stay with the sheet-renumber recipe.
 
 - Door sill values: [recipes/door-sill.md](recipes/door-sill.md). Use it to write the transition detail reference to empty door sills after the am-modeling-helpers door threshold plan ("fill the door sill from the transition details").

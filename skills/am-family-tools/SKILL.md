@@ -21,6 +21,7 @@ The skill reads files. It never changes a library file. It never changes the Rev
 - Read and confirm dimensions from a product PDF: use `am-markup-intake`.
 - Find empty or missing parameter values: use `am-param-qa`.
 - Change the model in any way (place an element, set a value, rename a type): use `am-safe-change`.
+- Turn a drawn 2D symbol (filled regions and detail lines) into a detail item family and replace the drawn copies: use `am-safe-change`, recipe `symbol-to-family` (`skills/am-safe-change/recipes/symbol-to-family.md`).
 - Load families in a batch, create types from a table, copy parameters between families, set a standard thumbnail view, or build a family from a PDF: archi-magic has no released recipe for these yet. Tell the user. Do not write your own model change. Any model change goes through `am-safe-change`.
 
 ## Before you start
