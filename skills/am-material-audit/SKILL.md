@@ -45,7 +45,7 @@ The script does NOT scan the full model. It checks three places only, in this or
 
 1. Compound-structure layers of floor, wall, roof and ceiling types. `type_structure_checked` counts the types it looked at.
 2. Material parameters of family types (FamilySymbol parameters of type Material).
-3. Pipe segments (and duct segments, when the Revit build has that class). A segment keeps its material in `Segment.MaterialId`, not in a parameter, so the parameter check in place 2 cannot see it. `segments_checked` counts the segments it read. This read is not verified in Revit yet. If the build lacks a segment class, `not_checked` says so.
+3. Pipe segments (and duct segments, when the Revit build has that class). A segment keeps its material in `Segment.MaterialId`, not in a parameter, so the parameter check in place 2 cannot see it. `segments_checked` counts the segments it read. This read is not verified in Revit yet. If a segment class cannot be loaded in the Revit session, `not_checked` says so.
 
 A material is "unused" when it is in none of these places. The result lists what the check did NOT cover in `not_checked`: materials on model elements directly, painted faces, linked models, in-place families, appearance or material assets, and any other reference that is not a parameter (only segments are read). Say this list when you report unused materials, so the user knows the answer is scoped, not complete.
 

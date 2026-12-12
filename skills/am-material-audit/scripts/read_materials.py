@@ -273,6 +273,8 @@ def segment_class_list():
     found = []
     for ns, name in SEGMENT_CLASSES:
         try:
+            # pythonnet (CPython 3) needs the sub-namespace imported before getattr.
+            __import__("Autodesk.Revit.DB." + ns)
             cls = getattr(getattr(DB, ns), name)
         except Exception:
             continue
@@ -321,7 +323,7 @@ else:
     used_segment, segment_counts, segment_skipped = read_segment_materials()
     not_checked = list(NOT_CHECKED)
     for name in segment_skipped:
-        not_checked.append("segment class %s is not in this Revit build (not read)" % name)
+        not_checked.append("segment class %s could not be loaded in this Revit session (not read)" % name)
     result = {
         "prefix": PREFIX,
         "model": doc.Title,  # noqa: F821
