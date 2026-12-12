@@ -316,6 +316,33 @@ try {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Base
 }
 
+# Weekly report decision (issue #252): pure function, no network, no temp tree.
+. (Join-Path $Repo 'scripts\lib\weekly-report.ps1')
+$tbl = "| Plugin | Pinned | Upstream now | Status |`n|---|---|---|---|`n| alpha | 1111111 | 1111111 | up to date |`n| beta | 2222222 | 2222222 | up to date |"
+function New-WeeklyReport([string]$table, [string]$tag, [string]$date, [int]$att = 0) {
+    $h = if ($att -gt 0) { "**$att item(s) need attention.**" } else { 'Nothing needs attention this week.' }
+    return "# Weekly archi-magic check`n`n$h`n`n## Drift checks`n- PASS: in sync.`n`n## Pinned dependencies`n$table`n`n## pyRevit`n- Latest release: $tag ($date). Setup installs the latest release.`n"
+}
+function Expect-Action([string]$name, [string]$want, [int]$att, [string]$new, [string]$last) {
+    $script:Cases++
+    $got = Get-WeeklyReportAction -Attention $att -NewReport $new -LastReport $last
+    if ($got -eq $want) { Write-Host ("PASS weekly decide: {0} ({1})" -f $name, $got) }
+    else { $script:Fail++; Write-Host ("FAIL weekly decide: {0} : got {1}, want {2}" -f $name, $got, $want) }
+}
+$base = New-WeeklyReport $tbl 'v7.1.0' '11/15/2026 20:09:37'
+Expect-Action 'clean, same table and release' 'summary' 0 $base $base
+Expect-Action 'clean, only the date changed' 'summary' 0 (New-WeeklyReport $tbl 'v7.1.0' '12/01/2026 08:00:00') $base
+Expect-Action 'clean, CRLF line ends only' 'summary' 0 ($base -replace "`n", "`r`n") $base
+Expect-Action 'attention, same table and release' 'comment' 2 (New-WeeklyReport $tbl 'v7.1.0' '11/15/2026 20:09:37' 2) $base
+Expect-Action 'attention, no last report' 'comment' 1 $base ''
+Expect-Action 'clean, pinned table changed' 'comment' 0 (New-WeeklyReport ($tbl -replace '2222222 \| 2222222', '2222222 | 3333333') 'v7.1.0' '11/15/2026 20:09:37') $base
+Expect-Action 'clean, new pyRevit release' 'comment' 0 (New-WeeklyReport $tbl 'v7.2.0' '12/20/2026 08:00:00') $base
+Expect-Action 'clean, pyRevit read failed' 'comment' 0 ($base -replace '- Latest release:[^\r\n]*', '- UNVERIFIED: could not read the latest pyRevit release.') $base
+Expect-Action 'clean, no last report (no baseline)' 'summary' 0 $base ''
+Expect-Action 'clean, last report is null' 'summary' 0 $base $null
+$script:Cases++
+if ((Get-WeeklyReportKey $base) -notmatch '11/15') { Write-Host 'PASS weekly key: no date in the compare key' }
+else { $script:Fail++; Write-Host 'FAIL weekly key: the date is part of the compare key' }
 Write-Host ("{0} case(s), {1} failed" -f $script:Cases, $script:Fail)
 if ($script:Cases -eq 0) { Write-Host 'FAIL: no cases ran'; exit 1 }
 if ($script:Fail -gt 0) { exit 1 }

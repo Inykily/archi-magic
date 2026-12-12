@@ -110,6 +110,19 @@ leader.End = end_point   # straight below the note; set only End
 
 Revit puts the anchor and the elbow at the bottom center of the note, so the leader is vertical.
 
+## Notes with side leaders on a plan
+
+Use this for text notes with one or two leaders on a plan view, for example notes that point to doors and ramps. It comes from issue #451. One session found it: Revit 2026, a 3/32 in Arial Narrow text type, a plan at 1/16 in = 1 ft. Treat the numbers as one fit, not a rule.
+
+1. **Do not size the note from a character count.** Revit wraps the text by the note width. A character count gave 1 or 2 lines where Revit drew 2 to 4. The leader start points then moved.
+2. **Measure the text with the font file.** The text size of the type is the cap height. Measure each string at an em size where the cap height equals that text size. For the one type and scale above, the em was about 2.1 ft and the line pitch about 2.46 ft. Set the note width from the measured string width. This was fitted on one text type only. Check it again for another font or scale.
+3. **Read the real box in the dry run.** After `TextNote.Create`, call `doc.Regenerate()`. Read the bounding box of the note in the view BEFORE you add leaders. The box then holds only the text. Return the box in the result.
+4. **Check the leader attachment.** A right leader with `LeaderRightAttachment = BottomLine` starts at the bottom centre of the box when its end is below the text box. It does not start at the right end. Put the end beside the box, or use a left `TopLine` leader.
+5. **Check placement with an overlay.** A guarded run blocks `ImageExport` (`"blocked": "file_export"` in the run record). The dry run cannot export a picture. A `capture_view` after the dry run cannot show the notes, because the dry run rolled them back. So take a `capture_view` image before the run. Then draw the dry-run read-back on it: the text boxes, the leader start points and the leader end points. Show that image to the user as the preview. Apply only after the user approves the same overlay.
+6. **Name the new notes in the change list.** Pass the dry-run content files to the change-list check:
+   `python scripts/dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json --content dryrun-content.json`
+   Each new note shows as `<id> (new): <text>`. See [check-and-verify.md](check-and-verify.md).
+
 ## Not verified
 
 - The scripts are tested with stand-ins, not in Revit. The field session used its own scripts with the same API calls.

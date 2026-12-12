@@ -29,7 +29,10 @@ The JSON has: kind, document, phase, levels, rooms, doors, notes.
         usable boundary, or has separate regions.
   door: id, mark, level, family, type, width_in (nominal, from the door width
         parameter), from_room, to_room (room ids, null = no room, for example outside),
-        location [x, y] in feet, facing [x, y], hand [x, y] (FacingOrientation and
+        location [x, y] in feet (a door with no LocationPoint, for example in a curtain
+        panel, uses the instance transform origin, then the bounding box centre),
+        location_source ("location_point", "transform_origin", "bounding_box" or null),
+        facing [x, y], hand [x, y] (FacingOrientation and
         HandOrientation, which already include the flips), facing_flipped, hand_flipped,
         host_width_in (thickness of the host wall),
         hardware {parameter name: value} for hardware-like parameters, comments.
@@ -260,6 +263,40 @@ def host_width_in(door):
         return None
 
 
+def door_point(door):
+    """(point, source) of a door in its own document coordinates.
+
+    A door in a wall has a LocationPoint. A door in a curtain panel has no location
+    (door.Location is None). Then use the origin of the instance transform, which is the
+    centre of the opening. If that fails, use the centre of the bounding box. source is
+    "location_point", "transform_origin", "bounding_box" or None (no point found).
+    """
+    loc = getattr(door, "Location", None)
+    point = getattr(loc, "Point", None) if loc is not None else None
+    if point is not None:
+        return point, "location_point"
+    try:
+        origin = door.GetTransform().Origin
+        if origin is not None:
+            return origin, "transform_origin"
+    except Exception:
+        pass
+    try:
+        box = door.get_BoundingBox(None)
+        if box is not None:
+            lo, hi = box.Min, box.Max
+            return _Pt((lo.X + hi.X) / 2.0, (lo.Y + hi.Y) / 2.0, (lo.Z + hi.Z) / 2.0), "bounding_box"
+    except Exception:
+        pass
+    return None, None
+
+
+class _Pt(object):
+    """A plain point that holds X, Y and Z (bounding-box centre of a door)."""
+    def __init__(self, x, y, z):
+        self.X, self.Y, self.Z = x, y, z
+
+
 def door_row(door, level_name, phase, link_tag, transform):
     symbol = getattr(door, "Symbol", None)
     family = None
@@ -269,8 +306,7 @@ def door_row(door, level_name, phase, link_tag, transform):
         type_name = DB.Element.Name.GetValue(symbol)
     mark = door.get_Parameter(DB.BuiltInParameter.ALL_MODEL_MARK)
     comments = door.get_Parameter(DB.BuiltInParameter.ALL_MODEL_INSTANCE_COMMENTS)
-    loc = door.Location
-    point = loc.Point if loc is not None and hasattr(loc, "Point") else None
+    point, source = door_point(door)
     if point is not None and transform is not None:
         point = transform.OfPoint(point)
     key = id_int(door.Id)
@@ -280,6 +316,7 @@ def door_row(door, level_name, phase, link_tag, transform):
             "from_room": room_key(door.get_FromRoom(phase), link_tag),
             "to_room": room_key(door.get_ToRoom(phase), link_tag),
             "location": [round(point.X, 2), round(point.Y, 2)] if point is not None else None,
+            "location_source": source,
             "facing": vec2(getattr(door, "FacingOrientation", None)),
             "hand": vec2(getattr(door, "HandOrientation", None)),
             "host_width_in": host_width_in(door),
@@ -445,8 +482,7 @@ def collect(document, host_levels, scope_ids, phase, link_tag, transform, rooms,
         rooms.append(room_row(room, lvl.Name, link_tag, boundary))
     for door in DB.FilteredElementCollector(document).OfCategory(
             DB.BuiltInCategory.OST_Doors).WhereElementIsNotElementType():
-        loc = door.Location
-        point = loc.Point if loc is not None and hasattr(loc, "Point") else None
+        point = door_point(door)[0]
         if link_tag is None:
             lvl = scoped_level(door, 0.0)
         else:

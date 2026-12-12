@@ -44,7 +44,7 @@ Two scripts in this skill do the work. Run them; do not rewrite them.
    - Add `-Json2 <later.json>` to compare two snapshots. The page labels the sets [A] and [B].
 7. **Show the page.** Open it in the app's Browser pane (`preview_start` with the file URL, or `navigate`). Tell the user the file path, so they can open it in their own browser.
    - A static snapshot (a local file outside the project folder) runs no page scripts. The page then shows its plain view: the same rows as plain tables, with no sort, filter or export. It is not empty. For the full page, copy the file into the project folder, or serve the folder on `127.0.0.1` and open that URL.
-   - Page tools cannot read a local-file tab. To check the page yourself, take a screenshot with headless Edge, then read the PNG: `msedge --headless=old --disable-gpu --user-data-dir=<new temp folder> --window-size=1400,1000 --screenshot=<file.png> file:///<page.html>`. A new `--user-data-dir` for each run keeps Edge from reusing an open window, which writes no file.
+   - Page tools cannot read a local-file tab. To check the page yourself, take a screenshot with the shared script, then read the PNG: `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\scripts\screenshot-html.ps1" -Page <page.html> -Out <file.png>`. It also works for an SVG page. It uses a new Edge profile folder for each run, stops only its own Edge processes, and gives up after `-TimeoutSec` (default 30). Exit 0 prints the PNG path. Exit 1 means timeout or no PNG. Exit 2 means a bad argument. Add `-Width` and `-Height` (default 1400 and 1000) to change the size.
 8. **Explain the result** in ASD-STE100: the schedule name, the row count, the group and total rows, and any cap note.
 
 ## What the page does

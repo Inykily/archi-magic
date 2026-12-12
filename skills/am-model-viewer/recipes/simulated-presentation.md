@@ -71,6 +71,16 @@ Each check must be able to fail. Show it failing once on a known-bad input befor
 - **Hide people near an eye-level camera.** Do not draw people within about 3 ft of the camera.
 - **Pick small things by distance to the ray.** People are a few pixels wide. Pick the nearest one within about 18 px, not by mesh raycast.
 
+### Elevators and lobbies (issue #325)
+
+Real elevator behaviour made the lobby read right. A random wait time did not. Do not use a random wait as a stand-in for the elevators.
+
+- **Model the cars.** Give each car a capacity, a position and a state (idle, moving, doors open, doors closed). Put the values in the config (section 2). Mark any example value as an example. Take real values from the project's elevator design or a cited source.
+- **Model the doors.** Give each car a door open time and a door close time. A car that arrives does not take people at once. A car that leaves does not wait for a late person.
+- **Let people arrive in groups.** People reach a lobby in groups, for example after a shift change or a lift trip from another floor. Do not send them one by one at a steady rate. Take the group size and the gap between groups from the source of the plan.
+- **Check against a design wait time.** The elevator design has a wait time or an interval to meet. Put that value in the config with its source. Measure the wait of each simulated person. Compare the mean and the 90th percentile with the design value (ladder step 3).
+- **Check the lobby crowd.** A random wait gives the wrong crowd. Compare how many people stand in the lobby at the busiest time with the source.
+
 ### Tooling and release
 
 - **`node --check` is not an ES module check.** `node --check file.js` does not parse a browser ES module as a module. Use `node --input-type=module --check < file.js`. For a script inside an HTML page, copy the script body to a `.mjs` file and check that.

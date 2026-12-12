@@ -8,7 +8,9 @@ read after doc.Regenerate()):
 Read the change list (name every changed annotation, stop on an
 unexpected or uncategorized category):
     python dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json
-        [--annotations annotations.json]
+        [--annotations annotations.json] [--content dryrun.json ...]
+    --content names the notes that the run CREATES, from the text in the
+    dry-run content tags (a new note has no "before" text).
 
 Join the annotation text before (read_values_by_id.py with the column
 "Text") and after (a second dry run that returns content for those ids):
@@ -47,10 +49,15 @@ def extract_content(data):
         data = data["result"]
     if isinstance(data.get("content"), dict):
         return data["content"]
-    if any(k in data for k in ("elements", "tags", "values", "view")):
+    # A bare result counts as content only in the content shape. A summary
+    # such as {"view": "<name>", "boxes": 3} is not content (issue #429).
+    if any(k in data for k in ("elements", "tags", "values", "view")) \
+            and (data.get("view") is None or isinstance(data["view"], dict)) \
+            and all(isinstance(data[k], list) for k in ("elements", "tags", "values")
+                    if k in data):
         return data
     raise ValueError("No dry-run content found. The apply script must return a "
-                     "'content' object (see recipes/check-and-verify.md).")
+                     "'content' object built with dry_run_content.collect() (see recipes/check-and-verify.md).")
 
 
 def main(argv=None):
@@ -63,6 +70,7 @@ def main(argv=None):
     r.add_argument("--preview", required=True)
     r.add_argument("--dryrun", required=True)
     r.add_argument("--annotations")
+    r.add_argument("--content", action="append", default=[])
     t = sub.add_parser("annotation-text")
     t.add_argument("--before", required=True)
     t.add_argument("--after", required=True)
@@ -81,7 +89,11 @@ def main(argv=None):
                 annotations = load_json(a.annotations)
                 if isinstance(annotations, dict):
                     annotations = annotations.get("annotations") or annotations.get("rows") or []
-            review = checks.review_change_list(load_json(a.dryrun), load_json(a.preview), annotations)
+            tags = []
+            for path in a.content:
+                tags.extend(extract_content(load_json(path)).get("tags") or [])
+            review = checks.review_change_list(load_json(a.dryrun), load_json(a.preview),
+                                               annotations, tags or None)
             print(checks.change_list_text(review))
             return 1 if review["blocking"] else 0
         if a.cmd == "annotation-text":

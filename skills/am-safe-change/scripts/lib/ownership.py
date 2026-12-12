@@ -69,26 +69,71 @@ def target_ids(preview, extra=None):
     return out
 
 
+def resolve_by_unique_id(requested_id, unique_id, by_id, by_uid, uid_of):
+    """Decide which element the recorded id stands for (issue #449).
+
+    Sync with Central can give an element created since the last sync a new
+    ElementId. Its UniqueId stays. The old id can then belong to another
+    element. by_id(id) and by_uid(uid) return an element or None. uid_of(el)
+    returns the element's UniqueId. Returns (outcome, element):
+      ("none", None)     no UniqueId recorded: use the old id lookup;
+      ("found", el)      the element with that UniqueId (the id may differ);
+      ("reused", other)  the UniqueId is gone and the old id holds another element;
+      ("missing", None)  neither lookup finds the element.
+    """
+    if not unique_id:
+        return "none", None
+    el = by_uid(unique_id)
+    if el is not None:
+        return "found", el
+    other = by_id(requested_id)
+    if other is None:
+        return "missing", None
+    if uid_of(other) == unique_id:
+        return "found", other
+    return "reused", other
+
+
+def id_change_line(changes, limit=10):
+    """One sentence for the elements that Sync gave new ids, or "" for none."""
+    if not changes:
+        return ""
+    pairs = ", ".join("%s -> %s" % (c["from"], c["to"]) for c in changes[:limit])
+    more = " and %d more" % (len(changes) - limit) if len(changes) > limit else ""
+    return "Sync gave %d element(s) new ids: %s%s." % (len(changes), pairs, more)
+
+
+def id_reused_line(reused):
+    """One sentence for old ids that now belong to other elements, or "" for none."""
+    if not reused:
+        return ""
+    return ("%d old id(s) now belong to another element, not ours: %s."
+            % (len(reused), ", ".join(str(i) for i in reused)))
+
+
 def check(read):
     """Pre-check summary of the target elements.
 
     Returns a dict with keys: workshared, total, others ([{id, owner,
     category, name}]), mine, not_owned, missing ([id]), updated
     ([id], UpdatedInCentral), id_changed ([{from, to, category, name}]),
-    blocked, line (one sentence).
+    id_reused ([id], the old id holds another element), blocked, line (one sentence).
     """
     read = unwrap(read)
     if not read.get("workshared"):
         return {"workshared": False, "total": 0, "others": [], "mine": 0,
                 "not_owned": 0, "missing": [], "updated": [], "id_changed": [],
-                "blocked": False,
+                "id_reused": [], "blocked": False,
                 "line": "The model is not workshared. No ownership check is needed."}
     els = read.get("elements") or []
-    others, missing, updated, id_changed = [], [], [], []
+    others, missing, updated, id_changed, id_reused = [], [], [], [], []
     mine = not_owned = 0
     for e in els:
         if not e.get("exists", True):
-            missing.append(e["id"])
+            if e.get("id_reused"):
+                id_reused.append(e["id"])  # the old id now holds another element
+            else:
+                missing.append(e["id"])
             continue
         if e.get("id_changed"):
             id_changed.append({"from": e.get("requested_id", e["id"]),
@@ -105,14 +150,14 @@ def check(read):
             not_owned += 1
         if e.get("updates") == "UpdatedInCentral":
             updated.append(e["id"])
-    total = len(els) - len(missing)
+    total = len(els) - len(missing) - len(id_reused)
     line = "%d of %d elements owned by others." % (len(others), total)
     if others:
         line = "%d of %d elements owned by others. Owners: %s." % (
             len(others), total, _owner_counts(others))
     return {"workshared": True, "total": total, "others": others, "mine": mine,
             "not_owned": not_owned, "missing": missing, "updated": updated,
-            "id_changed": id_changed,
+            "id_changed": id_changed, "id_reused": id_reused,
             "blocked": bool(others or updated), "line": line}
 
 
@@ -168,6 +213,7 @@ def borrowed(read):
     read = unwrap(read)
     if not read.get("workshared"):
         return {"workshared": False, "count": 0, "by_category": [], "partial": False,
+                "notes": [],
                 "line": "The model is not workshared. Save the model."}
     seen = {}
     for e in read.get("elements") or []:
@@ -189,8 +235,11 @@ def borrowed(read):
     if partial:
         line += (" The scan stopped at its element limit, so the real count "
                  "can be higher.")
+    changes = check(read)
+    notes = [n for n in (id_change_line(changes["id_changed"]),
+                         id_reused_line(changes["id_reused"])) if n]
     return {"workshared": True, "count": len(seen), "by_category": rows,
-            "partial": partial, "line": line}
+            "partial": partial, "line": line, "notes": notes}
 
 
 def text_table(summary, limit=20):
@@ -206,8 +255,9 @@ def text_table(summary, limit=20):
         out.append("Updated in central (Reload Latest first): %s."
                    % ", ".join(str(i) for i in summary["updated"]))
     if summary.get("id_changed"):
-        out.append("Ids changed since the run (likely Sync with Central): %s."
-                   % ", ".join("%s -> %s" % (c["from"], c["to"]) for c in summary["id_changed"]))
+        out.append(id_change_line(summary["id_changed"]))
+    if summary.get("id_reused"):
+        out.append(id_reused_line(summary["id_reused"]))
     if summary["missing"]:
         out.append("Not in the model: %s." % ", ".join(str(i) for i in summary["missing"]))
     if summary["workshared"]:
