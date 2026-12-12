@@ -239,6 +239,16 @@ function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
 
 # Check 2: the active document must be new and unsaved, or detached.
 function Test-SafeDocument {
+    # The policy is one setting for the whole computer: check again that the
+    # test Revit is still the only Revit with the agent host.
+    try {
+        $now = @(((& $script:Exe agent status --json) -join "`n") | ConvertFrom-Json)
+    } catch {
+        return "'agent status --json' failed: $($_.Exception.Message)"
+    }
+    if ($now.Count -ne 1 -or [int]$now[0].pid -ne $RevitPid) {
+        return "another Revit with the agent host is running now (found $($now.Count) session(s))"
+    }
     $r = Invoke-AgentRun $preflightPath 'query' 'auto-test: preflight'
     if (-not $r.Response -or $r.Response.status -ne 'ok') { return "preflight query failed (exit $($r.ExitCode))" }
     $d = $r.Response.result
