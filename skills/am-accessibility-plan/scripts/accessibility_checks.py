@@ -77,6 +77,17 @@ def load_config(path=None):
             re.compile(cfg[key])
         except re.error as err:
             raise InputError("config value %s is not a valid regex: %s" % (key, err))
+    for key in ("clearance_include_room_regex", "clearance_exclude_room_regex"):
+        cfg.setdefault(key, None)
+        if cfg[key] in ("", []):
+            cfg[key] = None
+        if cfg[key] is not None:
+            if not isinstance(cfg[key], str):
+                raise InputError("config value %s must be text or null" % key)
+            try:
+                re.compile(cfg[key])
+            except re.error as err:
+                raise InputError("config value %s is not a valid regex: %s" % (key, err))
     cfg.setdefault("auto_link_lifts", False)
     cfg.setdefault("unknown_slope_passes", False)
     cfg.setdefault("door_swing_toward_facing", True)
@@ -494,9 +505,38 @@ def door_clearance(door, rooms_by_id, cfg):
     return row
 
 
+def clearance_scope(door, rooms_by_id, cfg):
+    """Does the door belong to the clearance scope set by the room-name patterns?
+
+    Returns "in", "out" or None (no pattern is set, so the scope is not limited).
+    The names are those of the From Room and the To Room of the door.
+    A door is "out" when any of its rooms matches clearance_exclude_room_regex.
+    With clearance_include_room_regex, the door is "in" only when at least one of its rooms
+    matches it. A door with no room name on any side (for example to the outside) stays "in",
+    because it can be an entrance. Names are matched without regard to case.
+    """
+    include = cfg.get("clearance_include_room_regex")
+    exclude = cfg.get("clearance_exclude_room_regex")
+    if include is None and exclude is None:
+        return None
+    names = []
+    for key in ("from_room", "to_room"):
+        room = rooms_by_id.get(str(door.get(key))) if door.get(key) is not None else None
+        if room is not None:
+            names.append(room.get("name") or "")
+    if exclude is not None and any(re.search(exclude, n, re.I) for n in names):
+        return "out"
+    if include is not None and names and not any(re.search(include, n, re.I) for n in names):
+        return "out"
+    return "in"
+
+
 def door_clearances(doors, rooms, cfg):
     by_id = _rooms_by_id(rooms)
-    return [door_clearance(d, by_id, cfg) for d in doors]
+    rows = [door_clearance(d, by_id, cfg) for d in doors]
+    for door, row in zip(doors, rows):
+        row["scope"] = clearance_scope(door, by_id, cfg)
+    return rows
 
 
 def _touching(doors):
