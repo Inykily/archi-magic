@@ -5,9 +5,21 @@ archi-magic was written for Claude Code. This folder lets other AI tools use the
 ## Two layers
 
 1. **Shared layer** (`providers/shared/`). One set of files that holds for every tool. No tool name appears in it.
-2. **Provider folders** (`providers/<tool>/`). One folder for each tool, added later. A provider folder holds only what is special for that tool: where it reads instructions, how it registers MCP servers, and which shared files it loads first.
+2. **Provider folders** (`providers/<tool>/`). One folder for each tool. A provider folder holds only what is special for that tool: where it reads instructions, how it registers MCP servers, and which shared files it loads first.
 
 Never copy shared text into a provider folder. Point to the shared file.
+
+## Provider folders
+
+| Tool | Folder |
+|---|---|
+| OpenAI Codex (CLI and IDE) | `codex/` |
+| Cursor | `cursor/` |
+| VS Code with GitHub Copilot | `vscode-copilot/` |
+| OpenCode | `opencode/` |
+| Gemini CLI (now Antigravity CLI) | `gemini/` |
+
+To connect a tool, run `scripts/install-provider.ps1 -Provider <tool> -Workspace <your project folder> -WhatIf`. Read the plan. Run it again without `-WhatIf`. Add `-Remove` to undo. Each provider README lists what is unconfirmed.
 
 ## Shared files
 

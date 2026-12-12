@@ -15,7 +15,12 @@
     template file. Waits until the agent host lists the new Revit and answers
     a context query. Prints RevitPid=<pid> and TestModel=<path>. It never
     closes a window. If a dialog blocks, it prints the dialog name once and
-    keeps waiting: ask the user to close it.
+    keeps waiting: ask the user to close it. While it waits (and on timeout)
+    it also reads the newest Revit journal of that year (read only) and prints
+    each start-up TaskDialog id and title once, for example the add-in
+    "publisher could not be verified" dialog. It never clicks a dialog. On
+    timeout, when the started process never registered with the agent host, it
+    prints the exact Stop-Process command for that one pid and does not run it.
 
   (default) -RevitPid <pid> -Script <file.py>[,<file.py>...]
     1. finds pyrevit.exe (pyRevit 7) and checks that exactly one Revit runs
@@ -209,6 +214,55 @@ function Test-InsideDir([string]$Path, [string]$Dir) {
     return $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)
 }
 
+# Finds the Revit journal of this start (newest journal.*.txt of the year,
+# created at or after $Since) and returns the TaskDialog entries in it as
+# objects with Id and Title. Read only. The journal is open in Revit, so it is
+# read with a shared lock. Returns an empty array when nothing is found.
+# Journal pattern (checked in a real journal):
+#   ' 0:< TaskDialog "<title>"
+#   'Id : TaskDialog_<name>
+function Get-JournalDialogs([string]$Year, [datetime]$Since) {
+    $found = @()
+    try {
+        $dir = Join-Path $env:LOCALAPPDATA "Autodesk\Revit\Autodesk Revit $Year\Journals"
+        if (-not (Test-Path -LiteralPath $dir)) { return ,$found }
+        $j = Get-ChildItem -LiteralPath $dir -Filter 'journal.*.txt' -File |
+            Where-Object { $_.CreationTime -ge $Since.AddMinutes(-1) } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $j) { return ,$found }
+        $fs = [System.IO.File]::Open($j.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $sr = New-Object System.IO.StreamReader($fs)
+            $title = $null
+            while (($line = $sr.ReadLine()) -ne $null) {
+                $m = [regex]::Match($line, '^''.*?TaskDialog\s+"(.*)"\s*$')
+                if ($m.Success) { $title = $m.Groups[1].Value; continue }
+                if ($title -ne $null) {
+                    $m = [regex]::Match($line, '^''\s*Id\s*:\s*(\S+)')
+                    if ($m.Success) { $found += [pscustomobject]@{ Id = $m.Groups[1].Value; Title = $title }; $title = $null }
+                    elseif ($line -notmatch '^''\s*$') { $title = $null }
+                }
+            }
+        } finally { $fs.Dispose() }
+    } catch { }
+    return ,$found
+}
+
+# Prints each start-up dialog from the journal once. Never clicks anything.
+function Write-JournalDialogs([string]$Year, [datetime]$Since, [hashtable]$Told) {
+    foreach ($d in @(Get-JournalDialogs $Year $Since)) {
+        if ($Told.ContainsKey($d.Id)) { continue }
+        $Told[$d.Id] = $true
+        Write-Host "Revit shows a dialog (journal): $($d.Id) - ""$($d.Title)"". Ask the user to answer it in Revit. Still waiting (nothing is clicked by this script)." -ForegroundColor Yellow
+    }
+}
+
+function Write-NotRegistered([int]$ProcId) {
+    Write-Host "The Revit process I started (pid $ProcId) never registered with the agent host. A dialog or a failed pyRevit load may be the cause." -ForegroundColor Yellow
+    Write-Host "To end ONLY that process, run: Stop-Process -Id $ProcId" -ForegroundColor Yellow
+    Write-Host 'This script did not end it.'
+}
+
 $script:Exe = Find-PyRevit
 
 # ---- Restore mode ---------------------------------------------------------
@@ -287,7 +341,9 @@ if ($Start) {
     New-Item -ItemType Directory -Force -Path $TestDir | Out-Null
     Copy-Item -LiteralPath $tplFile -Destination $copy
     Write-Host "Starting Revit $RevitYear with the copy: $copy"
-    $null = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -PassThru
+    $startedAt = Get-Date
+    $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -PassThru
+    $jTold = @{}
 
     # Wait for the agent host to list the new Revit (max 5 minutes).
     $newPid = $null
@@ -298,9 +354,12 @@ if ($Start) {
             $now = Get-AgentSessions
             if ($now.Count -gt 0) { $newPid = [int]$now[0].pid }
         } catch { }
+        if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold }
     }
     if (-not $newPid) {
         Write-Host 'TIMEOUT: the agent host did not list the new Revit within 5 minutes. The Revit may still start; nothing was closed.' -ForegroundColor Red
+        Write-JournalDialogs $RevitYear $startedAt $jTold
+        Write-NotRegistered $proc.Id
         exit 1
     }
     Write-Host "Agent host lists the new Revit: pid $newPid. Waiting until it answers."
@@ -346,11 +405,13 @@ if ($Start) {
                 }
             }
         }
+        Write-JournalDialogs $RevitYear $startedAt $jTold
         Start-Sleep -Seconds 15
     }
     if (-not $ready) {
         Write-Host 'TIMEOUT: Revit did not answer within 10 minutes. Last answer:' -ForegroundColor Red
         Write-Host $ctx
+        Write-JournalDialogs $RevitYear $startedAt $jTold
         exit 1
     }
     Write-Host "RevitPid=$newPid"
