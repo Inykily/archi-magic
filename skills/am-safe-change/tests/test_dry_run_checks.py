@@ -400,3 +400,72 @@ def test_dry_run_content_collect_feeds_the_checks(monkeypatch):
 if __name__ == "__main__":
     import pytest
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# --- new notes named from content tags (#451) -----------------------------
+
+
+def added_run(rows, by_category):
+    return {"response": {"mode": "dry_run", "status": "ok", "decision": "rolled_back",
+                         "failures": [],
+                         "changes": {"added": rows, "by_category": by_category}}}
+
+
+NOTE_PREVIEW = {"edited_categories": ["Text Notes"]}
+
+
+def test_added_notes_with_tag_text_are_named_and_do_not_stop():
+    run = added_run([{"id": 7, "category": "Text Notes"}, {"id": 8, "category": "Text Notes"}],
+                    {"Text Notes": 2})
+    tags = [{"id": 7, "category": "Text Notes", "text": "NOTE ONE"},
+            {"id": 8, "category": "Text Notes", "text": "NOTE TWO"}]
+    review = checks.review_change_list(run, NOTE_PREVIEW, content_tags=tags)
+    assert not review["blocking"] and review["unnamed"] == []
+    assert review["annotations"][0]["before"] is None
+    assert review["annotations"][0]["after"] == "NOTE ONE"
+    assert review["annotations"][0]["change"] == "added"
+    text = checks.change_list_text(review)
+    assert "7 (new): NOTE ONE" in text and "STOP" not in text
+
+
+def test_added_note_with_empty_tag_text_is_a_stop():
+    run = added_run([{"id": 7, "category": "Text Notes"}, {"id": 8, "category": "Text Notes"}],
+                    {"Text Notes": 2})
+    tags = [{"id": 7, "text": "NOTE ONE"}, {"id": 8, "text": "  "}]
+    review = checks.review_change_list(run, NOTE_PREVIEW, content_tags=tags)
+    assert review["blocking"]
+    assert [r["id"] for r in review["unnamed"]] == [8]
+
+
+def test_added_note_without_a_tag_is_a_stop():
+    run = added_run([{"id": 7, "category": "Text Notes"}], {"Text Notes": 1})
+    review = checks.review_change_list(run, NOTE_PREVIEW, content_tags=[{"id": 99, "text": "X"}])
+    assert review["blocking"] and any("no before/after text" in s for s in review["stops"])
+
+
+def test_modified_note_with_tag_text_still_needs_before_and_after():
+    run = dry_run([{"id": 7, "category": "Text Notes"}], {"Text Notes": 1})
+    review = checks.review_change_list(run, NOTE_PREVIEW, content_tags=[{"id": 7, "text": "NEW"}])
+    assert review["blocking"] and [r["id"] for r in review["unnamed"]] == [7]
+
+
+def test_no_content_given_keeps_the_old_stop():
+    run = added_run([{"id": 7, "category": "Text Notes"}], {"Text Notes": 1})
+    review = checks.review_change_list(run, NOTE_PREVIEW)
+    assert review["blocking"] and any("no before/after text" in s for s in review["stops"])
+
+
+def test_cli_change_list_with_content_files(capsys):
+    tmp = tempfile.mkdtemp()
+    preview = write(tmp, "p.json", NOTE_PREVIEW)
+    run = write(tmp, "run.json", added_run([{"id": 7, "category": "Text Notes"},
+                                            {"id": 8, "category": "Text Notes"}],
+                                           {"Text Notes": 2}))
+    c1 = write(tmp, "c1.json", {"result": {"content": {"tags": [{"id": 7, "text": "A"}]}}})
+    c2 = write(tmp, "c2.json", {"tags": [{"id": 8, "text": "B"}]})
+    assert run_cli(["change-list", "--preview", preview, "--dryrun", run]) == 1
+    capsys.readouterr()
+    assert run_cli(["change-list", "--preview", preview, "--dryrun", run,
+                    "--content", c1, "--content", c2]) == 0
+    out = capsys.readouterr().out
+    assert "7 (new): A" in out and "8 (new): B" in out

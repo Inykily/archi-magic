@@ -66,6 +66,7 @@ Every dry run lists the changed elements by category. Read it. Do not call it "r
    2. Run the apply script again as a dry run. Pass the same ids as `tag_ids` to `collect()`. Save it as `dryrun2.json`. This is the text after the change. The dry run rolls back.
    3. `python scripts/dry_run_checks.py annotation-text --before before.json --after dryrun2.json --out annotations.json`
    4. `python scripts/dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json --annotations annotations.json`
+   For notes the run creates, pass the dry-run content files with `--content`. A new note has no text before. The check names it from the text in the content `tags`: `<id> (new): <text>`. Repeat `--content` for each file. It still stops for a new note with no text, and for a changed note without a before/after pair.
 5. Show the table of annotations to the user. Mark each text that changes, and each text that becomes empty.
 
 ## 3. Errors in failures
