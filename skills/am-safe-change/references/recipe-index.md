@@ -56,7 +56,9 @@ Recipes (the task-specific parts):
 
 - [Place existing views on sheets](../recipes/place-sheet-views.md). Place reviewed views and repeat a legend or schedule at the same coordinates.
 
-- Purge unused types: [recipes/purge-unused-types.md](../recipes/purge-unused-types.md). Delete named floor, wall, roof or ceiling types and the materials they use, types first. It blocks a type with placed instances and a material that another type still uses (issue #140).
+- Purge unused types: [recipes/purge-unused-types.md](../recipes/purge-unused-types.md). Delete named floor, wall, roof or ceiling types and the materials they use, types first. It blocks a type with placed instances and a material that another type still uses (issue #140). A second part deletes unused views, view templates, filters, scope boxes and CAD imports from an `am-model-health` inventory, and blocks anything that a sheet or a view uses.
+
+- Delete tags by text: [recipes/delete-annotations.md](../recipes/delete-annotations.md). Use it to delete the tags with one text value (for example a keynote value) in views chosen by name or template. It names the dependents that Revit regenerates (sheets, title blocks, the keynote tracker) and uses a receipt for more than 50 deletions (issues #443, #444).
 
 - Plan views per level: [recipes/duplicate-views.md](../recipes/duplicate-views.md). Make one plan view for each level from a source view and a view template, with a name rule, then link to the sheet recipes (issues #143, #144, #145).
 

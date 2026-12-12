@@ -278,3 +278,105 @@ def test_renderer_preserves_exact_int64_ids_and_inert_labels(tmp_path, preview):
     assert parser.read_json("deletions") == [
         dict(row, id=str(row["id"])) for row in preview["deletions"]
     ]
+
+
+# --- issue #443: the run record lists at most 50 deleted IDs ---------------
+
+BIG_PREVIEW_COUNT = 144
+
+
+@pytest.fixture
+def big_preview():
+    return {
+        "kind": "change-preview",
+        "deletions": [{"id": 5000 + index, "category": "Keynote Tags", "name": f"Tag {index}"}
+                      for index in range(BIG_PREVIEW_COUNT)],
+    }
+
+
+def big_run(listed=50, count=BIG_PREVIEW_COUNT):
+    run = complete_dry_run()
+    run["changes"] = {"deleted_count": count, "deleted": [5000 + index for index in range(listed)]}
+    return run
+
+
+def run_with_receipt(tmp_path, preview, run, receipt):
+    preview_file = tmp_path / "preview.json"
+    preview_file.write_text(json.dumps(preview), encoding="utf-8")
+    record = tmp_path / "run.json"
+    record.write_text(json.dumps({"response": run}), encoding="utf-8")
+    command = [sys.executable, str(SCRIPT), str(preview_file), "--dry-run", str(record),
+               "--approved-preview-sha256", hashlib.sha256(preview_file.read_bytes()).hexdigest()]
+    if receipt is not None:
+        receipt_file = tmp_path / "receipt.json"
+        receipt_file.write_text(json.dumps(receipt), encoding="utf-8")
+        command.extend(["--receipt", str(receipt_file)])
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def full_receipt():
+    return {"kind": "delete-receipt", "deleted_ids": [5000 + index for index in range(BIG_PREVIEW_COUNT)]}
+
+
+def test_cut_record_names_the_50_of_144_gap(tmp_path, big_preview):
+    completed = run_with_receipt(tmp_path, big_preview, big_run(), None)
+    assert completed.returncode == 2
+    assert "lists 50 of 144 deleted ids" in completed.stderr
+    assert "--receipt" in completed.stderr
+    assert "one complete list" not in completed.stderr
+
+
+def test_matching_receipt_passes_a_cut_record(tmp_path, big_preview):
+    completed = run_with_receipt(tmp_path, big_preview, big_run(), full_receipt())
+    assert completed.returncode == 0, completed.stderr
+    assert "Delete: 144 elements" in completed.stdout
+
+
+def test_receipt_may_be_a_bare_list_or_the_apply_result(tmp_path, big_preview):
+    ids = full_receipt()["deleted_ids"]
+    assert run_with_receipt(tmp_path, big_preview, big_run(), ids).returncode == 0
+    rows = {"result": {"deleted": [{"id": i} for i in ids]}}
+    assert run_with_receipt(tmp_path, big_preview, big_run(), rows).returncode == 0
+
+
+def test_receipt_with_an_extra_id_blocks_and_names_it(tmp_path, big_preview):
+    receipt = full_receipt()
+    receipt["deleted_ids"][-1] = 9999
+    completed = run_with_receipt(tmp_path, big_preview, big_run(), receipt)
+    assert completed.returncode == 2
+    assert "Extra IDs: 9999" in completed.stderr
+    assert f"Missing IDs: {5000 + BIG_PREVIEW_COUNT - 1}" in completed.stderr
+
+
+def test_receipt_with_a_missing_id_blocks(tmp_path, big_preview):
+    receipt = full_receipt()
+    receipt["deleted_ids"].pop()
+    completed = run_with_receipt(tmp_path, big_preview, big_run(), receipt)
+    assert completed.returncode == 2
+    assert "143 IDs" in completed.stderr and "counts 144" in completed.stderr
+
+
+def test_listed_record_ids_must_be_inside_the_receipt(tmp_path, big_preview):
+    run = big_run()
+    run["changes"]["deleted"][0] = 123456
+    completed = run_with_receipt(tmp_path, big_preview, run, full_receipt())
+    assert completed.returncode == 2
+    assert "123456" in completed.stderr
+
+
+def test_receipt_without_a_dry_run_record_blocks(tmp_path, big_preview):
+    preview_file = tmp_path / "preview.json"
+    preview_file.write_text(json.dumps(big_preview), encoding="utf-8")
+    receipt_file = tmp_path / "receipt.json"
+    receipt_file.write_text(json.dumps(full_receipt()), encoding="utf-8")
+    completed = subprocess.run([sys.executable, str(SCRIPT), str(preview_file), "--receipt", str(receipt_file)],
+                               capture_output=True, text=True)
+    assert completed.returncode == 2
+    assert "--receipt needs" in completed.stderr
+
+
+def test_help_prints_no_warning_under_w_error():
+    completed = subprocess.run([sys.executable, "-W", "error", str(SCRIPT), "--help"],
+                               capture_output=True, text=True)
+    assert completed.returncode == 0, completed.stderr
+    assert "--receipt" in completed.stdout
