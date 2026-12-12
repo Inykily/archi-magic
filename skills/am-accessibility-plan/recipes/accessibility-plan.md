@@ -42,6 +42,8 @@ Ask the user these questions first. Do not guess the answers. The scripts never 
 
 - the plan view of the pilot level (id and name), and the level it belongs to;
 - the line style for route lines and the line style for clearance boxes;
+- which doors get a clearance box (`clearance_doors`): `route` (default, doors on a drawn route and the entrance doors), `all`, or `rooms` (doors that the room-name patterns `clearance_include_room_regex` and `clearance_exclude_room_regex` select; the checks mark each door `scope` `in` or `out`). Ask this before you compute boxes for more than one level. A reviewer's "all doors" is a request, and the user decides the scope against the code basis;
+- whether boxes already exist that the user drew by hand. Ask for their line style. Read the detail lines of that style in the pilot view and save their end points (feet) as `lines.json`, a list of `[[x1, y1], [x2, y2]]`. Run `python scripts/draw_plan.py match --lines <work>/lines.json --read <work>/read.json --level "<level>" --out <work>/sizes.json`. It groups the lines into boxes, finds the nearest door of each box and prints the pull and push depth and latch extension that the boxes use. Show the values. After the user agrees, copy them into the thresholds copy, run the checks again, and draw with the same line style as `clearance_line_style`. This skill has no script that reads the lines from Revit yet, and `match` is tested only with made-up data: not verified in Revit;
 - whether to draw the boxes that do not fit (FAIL). The default is no: only boxes that fit (PASS) are drawn, and the report lists the others. For a review set, set `draw_fail_boxes` to `true` and ask for a second line style in `clearance_fail_line_style`. It must differ from the first one;
 - the symbol family and type, and the text note type for the legend;
 - which parts to draw: route, clearance, symbols, legend;
@@ -71,6 +73,7 @@ Then do the checklist in [plan-graphics](../../am-safe-change/recipes/plan-graph
 
 Facts to tell the user:
 
+- A door in a curtain panel has no location point. The read uses the origin of the door instance, or the center of its bounding box, and sets `location_source`. A door that has none of these keeps `location` null and gets UNKNOWN clearance.
 - A box that does not fit (FAIL) is not drawn unless `draw_fail_boxes` is `true`. The plan lists each one in `skipped`.
 - A route line is a chain of detail lines, not one polyline. A hop between two rooms is drawn once, also when several target rooms use it.
 - Each new element carries the text `am-access:<key>` in its Comments parameter. A second run with the same plan stops, because the keys exist in the view.
