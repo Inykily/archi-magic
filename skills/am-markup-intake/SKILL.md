@@ -228,6 +228,7 @@ If the user's computer has no Python, do the same work in chat:
 - Keep the markup files unchanged. Write only to the work folder, and to the markup folder only after the user says yes.
 - A sheet number from the PDF text layer (`sheetCandidates`) is a hint. The title block on the page image decides.
 - If a page or an image is unreadable, say which one. Do not skip it in silence.
+- If a listed markup file gives "file does not exist" in a synced cloud folder, check the path length first (over 260 characters). Retry with the `\\?\` long-path prefix. Use a lower-quality copy only after the prefix fails. If the agent browser cannot save a download, say so early and ask the user where the file is.
 - In the still-markup workflow, everything read from the markups and the model goes to the AI provider. Use this skill only on projects where that is allowed.
 - Publish an artifact only after the user says yes in step 10. The tracker text then also goes to claude.ai. Never share the page for the user. Never put model data from `run_query` on a published page unless the user approved it.
 

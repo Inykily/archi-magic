@@ -33,7 +33,7 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
 
 ## What the script returns
 
-`result` is JSON: `prefix`, `model`, `revit_year`, `timestamp`, `path`, `matched`, `materials[]`, `used_in_type_structure[]`, `used_in_family[]`, `type_structure_checked{}`, `not_checked[]`.
+`result` is JSON: `prefix`, `model`, `revit_year`, `timestamp`, `path`, `matched`, `materials[]`, `used_in_type_structure[]`, `used_in_family[]`, `used_in_segment[]`, `type_structure_checked{}`, `segments_checked{}`, `not_checked[]`.
 
 Each material has `id`, `name`, `shading` (`{r, g, b}` or null), `shading_from_render_appearance`, `transparency` (0-100), `surface_foreground` and `surface_background` (`pattern`, `pattern_id`, `color`), and `cut_foreground` / `cut_background` (same shape, or null when the material has no cut pattern).
 
@@ -41,12 +41,15 @@ The Shading color is the Graphics color from the Materials dialog. When `shading
 
 ## How "unused" is found (scoped check)
 
-The script does NOT scan the full model. It checks two places only, in this order:
+The script does NOT scan the full model. It checks three places only, in this order:
 
 1. Compound-structure layers of floor, wall, roof and ceiling types. `type_structure_checked` counts the types it looked at.
 2. Material parameters of family types (FamilySymbol parameters of type Material).
+3. Pipe segments (and duct segments, when the Revit build has that class). A segment keeps its material in `Segment.MaterialId`, not in a parameter, so the parameter check in place 2 cannot see it. `segments_checked` counts the segments it read. This read is not verified in Revit yet. If a segment class cannot be loaded in the Revit session, `not_checked` says so.
 
-A material is "unused" when it is in neither place. The result lists what the check did NOT cover in `not_checked`: materials on model elements directly, painted faces, linked models, in-place families, and appearance or material assets. Say this list when you report unused materials, so the user knows the answer is scoped, not complete.
+A material is "unused" when it is in none of these places. The result lists what the check did NOT cover in `not_checked`: materials on model elements directly, painted faces, linked models, in-place families, appearance or material assets, and any other reference that is not a parameter (only segments are read). Say this list when you report unused materials, so the user knows the answer is scoped, not complete.
+
+Before a user deletes a material, run a dependent-elements check on each material (`GetDependentElements`). The purge recipe of `am-safe-change` has this step. A "used" result from this skill is reliable. An "unused" result is a candidate, not a proof.
 
 ## Step 1: Ask for the prefix (only if the user did not say)
 
@@ -90,7 +93,7 @@ A schedule shows live values. A snapshot table shows a dated copy with flags. Us
 ## Step 3: Report
 
 1. Answer the user's question first. For "which materials are unused", list the unused names, then the scoped-check warning.
-2. Show the table: one row per material with name, Shading color (RGB), Transparency, Surface foreground pattern and color, Surface background pattern and color, Cut pattern if present, Used (type structure / family / unused), and Flags (duplicate group, low contrast, color from render appearance).
+2. Show the table: one row per material with name, Shading color (RGB), Transparency, Surface foreground pattern and color, Surface background pattern and color, Cut pattern if present, Used (type structure / family / pipe/duct segment / unused), and Flags (duplicate group, low contrast, color from render appearance).
 3. List each duplicate group and each low-contrast material.
 4. Always state what the check did NOT cover (`not_checked`).
 5. Offer to select the unused materials in Revit with `show_elements`, using the `ids` of one row. `show_elements` changes the user's selection and view, so offer it; do not do it unasked.

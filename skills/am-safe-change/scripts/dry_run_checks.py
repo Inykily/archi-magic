@@ -49,10 +49,15 @@ def extract_content(data):
         data = data["result"]
     if isinstance(data.get("content"), dict):
         return data["content"]
-    if any(k in data for k in ("elements", "tags", "values", "view")):
+    # A bare result counts as content only in the content shape. A summary
+    # such as {"view": "<name>", "boxes": 3} is not content (issue #429).
+    if any(k in data for k in ("elements", "tags", "values", "view")) \
+            and (data.get("view") is None or isinstance(data["view"], dict)) \
+            and all(isinstance(data[k], list) for k in ("elements", "tags", "values")
+                    if k in data):
         return data
     raise ValueError("No dry-run content found. The apply script must return a "
-                     "'content' object (see recipes/check-and-verify.md).")
+                     "'content' object built with dry_run_content.collect() (see recipes/check-and-verify.md).")
 
 
 def main(argv=None):
