@@ -15,6 +15,12 @@ It also prints the `inputs` object for run_query, with absolute paths:
 read_ownership.py then writes the full read to out_path itself (issue #278).
 The default out_path drops "-inputs" from the --out name. --result sets another one.
 
+After Sync with Central, new elements can have new ids. To find them again, pass the
+UniqueIds from the verify re-read (read_values_by_id.py with "with_unique_ids": true):
+    python ownership.py inputs --preview preview.json --unique-ids unique-ids.json --out own-inputs.json
+The ids in the map are added to the target ids. --unique-ids takes a plain {"<id>": "<UniqueId>"} map, a read_values_by_id.py result
+(bare or in a run envelope), or any JSON with a top-level "unique_ids" map.
+
 Check the read before the dry run. Adds the ownership line and blocking warnings to the preview:
     python ownership.py check --read own.json --preview preview.json [--out preview.json]
 
@@ -106,6 +112,33 @@ def load_read(path, follow=True):
                      "read_ownership.py result.")
 
 
+def unique_id_map(data):
+    """The {"<id>": "<UniqueId>"} map from any accepted --unique-ids file (issue #449)."""
+    data = decode(data)
+    for _ in range(4):
+        if not isinstance(data, dict):
+            break
+        if isinstance(data.get("unique_ids"), dict):
+            data = data["unique_ids"]
+            break
+        if "result" in data and "unique_ids" not in data:
+            data = decode(data["result"])
+            continue
+        break
+    if not isinstance(data, dict):
+        raise ValueError("The --unique-ids file does not hold a UniqueId map.")
+    out = {}
+    for k, v in data.items():
+        if not isinstance(v, str) or not v:
+            raise ValueError("The --unique-ids file is not an {\"<id>\": \"<UniqueId>\"} map "
+                             "(bad value for %r). Run read_values_by_id.py with "
+                             "\"with_unique_ids\": true." % (k,))
+        out[str(int(k))] = v
+    if not out:
+        raise ValueError("The --unique-ids file holds no UniqueIds.")
+    return out
+
+
 def result_path(out, result=None):
     """Absolute path, with forward slashes, for read_ownership.py to write to."""
     if not result:
@@ -158,6 +191,7 @@ def main(argv=None):
     i.add_argument("--ids", default="")
     i.add_argument("--run", help="run folder or response.json: add its added and modified ids")
     i.add_argument("--dryrun")
+    i.add_argument("--unique-ids", help="UniqueId map, to re-find elements that Sync renumbered")
     i.add_argument("--max-elements", type=int, default=5000)
     i.add_argument("--out", required=True)
     i.add_argument("--result", help="where read_ownership.py writes the full read")
@@ -174,13 +208,15 @@ def main(argv=None):
             if not a.preview and not a.run:
                 print("Pass --preview, or --run for the ids of a finished run.")
                 return 2
-            extra = id_list(a.ids)
+            uids = unique_id_map(load_json(a.unique_ids)) if a.unique_ids else {}
+            extra = id_list(a.ids) + [int(k) for k in uids]
             if a.run:
                 run_found, run_warnings = run_ids(load_run(a.run))
                 extra = run_found + extra
                 for w in run_warnings:
                     print("WARN: " + w)
             ids = ow.target_ids(load_json(a.preview) if a.preview else {}, extra)
+
             if not ids:
                 print("No target ids in the preview. Pass them with --ids.")
                 return 2
@@ -188,9 +224,13 @@ def main(argv=None):
             if a.dryrun:
                 dry = se.unwrap_dryrun(decode(load_json(a.dryrun)))
                 data["categories"] = sorted((dry.get("modified_by_category") or {}).keys())
+            if uids:
+                data["unique_ids"] = uids
             write_json(a.out, data)
             print("Wrote %s: %d target id(s), %d categor(ies) to scan."
                   % (a.out, len(ids), len(data.get("categories") or [])))
+            if uids:
+                print("%d UniqueId(s) recorded for %d target id(s)." % (len(uids), len(ids)))
             call = {"inputs_path": os.path.abspath(a.out).replace("\\", "/"),
                     "out_path": result_path(a.out, a.result)}
             print("run_query inputs for read_ownership.py:")
@@ -205,7 +245,10 @@ def main(argv=None):
                 print("Wrote %s." % out)
             return 1 if summary["blocked"] else 0
         if a.cmd == "borrowed":
-            print(ow.borrowed(load_read(a.read))["line"])
+            report = ow.borrowed(load_read(a.read))
+            print(report["line"])
+            for note in report.get("notes") or []:
+                print(note)
             return 0
     except (ValueError, KeyError, TypeError, OSError) as e:
         print("Bad input: %s" % e)
