@@ -21,8 +21,9 @@
     "publisher could not be verified" dialog. It never clicks a dialog. On
     timeout, when the started process never registered with the agent host, it
     prints the exact Stop-Process command for that one pid and does not run it.
-    With -Minimized the Revit window starts minimized (never hidden, so a
-    dialog stays visible in the task bar).
+    With -Minimized the Revit window starts minimized, and the helper minimizes
+    the main window once more after the splash (never hidden, so a dialog
+    stays visible in the task bar).
 
   (default) -RevitPid <pid> -Script <file.py>[,<file.py>...]
     1. finds pyrevit.exe (pyRevit 7) and checks that exactly one Revit runs
@@ -87,7 +88,11 @@
 
 .PARAMETER Minimized
   With -Start: starts the Revit window minimized (Start-Process -WindowStyle
-  Minimized). It is never hidden. A dialog still shows in the task bar.
+  Minimized). Revit restores its own window after the splash, so the helper
+  also minimizes the main window of the Revit it started, once (user32
+  ShowWindowAsync, SW_SHOWMINNOACTIVE), and prints whether it worked. This is
+  not yet verified live. The window is never hidden. A dialog still shows in
+  the task bar.
 
 .PARAMETER RunTimeoutSec
   Watchdog for each agent run, in seconds. Default 1800. When it passes, the
@@ -224,7 +229,83 @@ function Get-AgentSessions {
             }
         }
     }
+    $list = @(Select-LiveRevitSessions $list)
     return ,$list
+}
+
+# Drops agent sessions whose pid is not a running process named Revit. A stale
+# registry file can name a pid that Windows reused for another process. Nothing
+# is deleted or moved. $GetProcName takes a pid and returns the process name
+# (or $null); the default asks Get-Process. Callers wrap the call in @( ).
+function Select-LiveRevitSessions([object[]]$Sessions, [scriptblock]$GetProcName) {
+    if (-not $GetProcName) {
+        $GetProcName = {
+            param($ProcId)
+            $p = Get-Process -Id $ProcId -ErrorAction SilentlyContinue
+            if ($p) { return [string]$p.ProcessName }
+            return $null
+        }
+    }
+    $kept = @()
+    if (-not (Test-Path variable:script:StaleTold)) { $script:StaleTold = @{} }
+    foreach ($s in @($Sessions)) {
+        if ($null -eq $s) { continue }
+        $n = $null
+        $pidText = '(none)'
+        $pidProp = $s.PSObject.Properties['pid']
+        if ($pidProp -and $null -ne $pidProp.Value -and "$($pidProp.Value)" -match '^\d+$') {
+            $pidText = "$($pidProp.Value)"
+            try { $n = & $GetProcName ([int]$pidProp.Value) } catch { $n = $null }
+        }
+        if ($n -eq 'Revit') {
+            $kept += $s
+        } else {
+            if (-not $script:StaleTold.ContainsKey($pidText)) {
+                $script:StaleTold[$pidText] = $true
+                Write-Host "Ignoring a stale agent session: pid $pidText is not a running Revit (registry file may be old)"
+            }
+        }
+    }
+    return $kept
+}
+
+# Pure: true when a Revit window looks like the main window (not the splash).
+# $Handle is MainWindowHandle (0 = no window yet). The splash has no title or a
+# title with "splash", or only the product name with no document part.
+function Test-RevitMainWindow([long]$Handle, [string]$Title) {
+    if ($Handle -eq 0) { return $false }
+    if (-not $Title -or -not $Title.Trim()) { return $false }
+    if ($Title -match '(?i)splash') { return $false }
+    if ($Title.Trim() -match '(?i)^(Autodesk\s+)?Revit(\s+\d{4})?$') { return $false }
+    return $true
+}
+
+# Minimizes the main window of ONE Revit process (SW_SHOWMINNOACTIVE, never
+# hide). Returns $null when the main window is not ready yet (try again later),
+# $true when the window is now minimized, $false when the call did not work.
+function Invoke-MinimizeRevitWindow([int]$ProcId) {
+    $p = Get-Process -Id $ProcId -ErrorAction SilentlyContinue
+    if (-not $p -or $p.ProcessName -ne 'Revit') { return $null }
+    $p.Refresh()
+    if (-not (Test-RevitMainWindow ([long]$p.MainWindowHandle) $p.MainWindowTitle)) { return $null }
+    try {
+        if (-not (('AmAutoTest.Win32' -as [type]))) {
+            $sig = '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindowAsync(System.IntPtr hWnd, int nCmdShow);' +
+                ' [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr hWnd);'
+            Add-Type -Namespace 'AmAutoTest' -Name 'Win32' -MemberDefinition $sig -ErrorAction Stop
+        }
+        $h = [System.IntPtr]$p.MainWindowHandle
+        [void][AmAutoTest.Win32]::ShowWindowAsync($h, 7)
+        $iconic = $false
+        for ($i = 0; $i -lt 5 -and -not $iconic; $i++) {
+            Start-Sleep -Milliseconds 500
+            $iconic = [AmAutoTest.Win32]::IsIconic($h)
+        }
+        return [bool]$iconic
+    } catch {
+        Write-Host "Note: could not minimize the Revit window ($($_.Exception.Message)). Continuing." -ForegroundColor Yellow
+        return $false
+    }
 }
 
 # True when $Path is a file path inside $Dir (full path, case-insensitive,
@@ -455,6 +536,7 @@ if ($Start) {
     if ($Minimized) { $style = 'Minimized' }   # never Hidden: a dialog must stay visible
     $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -WindowStyle $style -PassThru
     $jTold = @{}
+    $minDone = -not $Minimized   # one try after the main window is ready
 
     # Wait for the agent host to list the new Revit (max 5 minutes).
     $newPid = $null
@@ -465,6 +547,13 @@ if ($Start) {
             $now = Get-AgentSessions
             if ($now.Count -gt 0) { $newPid = [int]$now[0].pid }
         } catch { }
+        if (-not $minDone) {
+            $m = Invoke-MinimizeRevitWindow $(if ($newPid) { $newPid } else { $proc.Id })
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            }
+        }
         if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold }
     }
     if (-not $newPid) {
@@ -489,6 +578,13 @@ if ($Start) {
                 Write-Host "The agent host now lists pid $newPid."
             }
         } catch { }
+        if (-not $minDone) {
+            $m = Invoke-MinimizeRevitWindow $newPid
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            }
+        }
         $ctx = ''
         $code = 1
         try {
