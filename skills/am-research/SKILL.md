@@ -1,6 +1,13 @@
 ---
 name: am-research
 description: Research a topic online for an architect and keep the result as a dated source table. Use it for product and material research, precedent study, background reading on a code topic, and a resource library for an exam. It asks the scope first, splits the work over parallel subagents, keeps official and community sources in separate sections, and writes a daily note of what was added and removed. It never opens Revit or Rhino. Use when the user asks "research this product", "find precedents for", "background reading on a code topic", "collect study resources", "make a source table", "update the resource library". NOT for a study schedule (use am-study-plan), NOT for reading the Revit model (use am-model-health), NOT for Revit API questions (use am-revit-api-docs), and NOT for reading review markups (use am-markup-intake).
+metadata:
+  layer: "L2"
+  app: "none"
+  mode: "read"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-research

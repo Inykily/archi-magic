@@ -1,6 +1,13 @@
 ---
 name: am-doctor
 description: Find and fix problems with archi-magic, pyRevit 7 and the Claude-to-Revit connection. Checks the live setup (pyRevit 7 install, Revit manifests, Agent Runtime, open model, Claude Code MCP registration, the superpowers and frontend-design plugin dependencies, Claude Code JSON files with a byte-order mark, personal skill copies, git, gh and a real Python) and the last 14 days of archi-magic logs, explains each finding, runs the matching fix after the user approves, and can draft a GitHub issue. Use when something stopped working, "pyrevit tools not working", "Claude can't see my Revit model", "Revit still loads pyRevit 6", "no pyRevit tab", "agent not responding", "pyrevit mcp missing", "the install crashed", "no archi-magic skills", "JSON Parse error", "run the doctor", "diagnose archi-magic". NOT for first-time setup (use am-pyrevit7-setup).
+metadata:
+  layer: "L1"
+  app: "revit"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-doctor

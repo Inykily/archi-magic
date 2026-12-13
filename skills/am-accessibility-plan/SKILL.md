@@ -1,6 +1,13 @@
 ---
 name: am-accessibility-plan
 description: Use to prepare an accessibility plan from the open Revit model. Read only - it reads the rooms, doors, room boundaries and ramps of one or more levels, checks door clear widths, corridor width and door maneuvering clearance, finds rooms with no accessible door, and finds a simple route from the entrance to each room through doors, lifts and ramps that pass. It reports the results as a table and hands every drawing change (route lines, symbols, clearance boxes, room fills, legend, sheets) to am-safe-change. Use when the user asks "accessibility plan", "accessible route", "check door clearances", "wheelchair turning space", "ADA plan", "which doors are too narrow". NOT a code review and NOT a code decision - the user supplies the code values. NOT for room areas (use am-area-report), NOT for general model checks (use am-model-health), and NOT for changing the model (use am-safe-change).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change am-pdf-set-compile"
 ---
 
 # am-accessibility-plan

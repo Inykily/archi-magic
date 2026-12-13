@@ -1,6 +1,13 @@
 ---
 name: am-bep-docs
 description: Edit a BIM execution plan (BEP) and its linked project documents (Word file, Excel open-items workbook, online questionnaire) safely, mostly in a synced cloud folder, and prove that a change reached every file. It covers the safe install into a synced folder, Word edits that keep text boxes and table formats, the answers column of a workbook, the search before and after a change, the source of each fact, and who commented on the BEP. Use when the user asks "update the BEP", "edit the BEP Word file", "change sweep across the BEP deliverables", "remove a person from every BEP file", "where did this fact come from", "did anyone comment on the BEP". NOT for reading review markups (use am-markup-intake) and NOT for changes to the Revit model (use am-safe-change).
+metadata:
+  layer: "L4"
+  app: "office"
+  mode: "write"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-bep-docs

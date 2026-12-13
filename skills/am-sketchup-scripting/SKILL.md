@@ -1,6 +1,13 @@
 ---
 name: am-sketchup-scripting
 description: Read and safely script SketchUp desktop on Windows with Ruby, and move a SketchUp model to Revit, Rhino or am-ifc-check. Not verified on a live SketchUp. Use when the user asks "list the components in this SketchUp model", "inventory this .skp file", "export the SketchUp model to IFC for Revit", "make PNGs of each SketchUp scene", "bring this SketchUp massing into Rhino or Revit", "export the SketchUp model to DWG". NOT for editing the source .skp file (this skill works on a copy), NOT for checking an IFC file (use am-ifc-check), NOT for Rhino setup (use am-rhino-setup), and NOT for changes to a Revit model (use am-safe-change).
+metadata:
+  layer: "L1"
+  app: "sketchup"
+  mode: "write"
+  consumes: ""
+  produces: "geometry"
+  next: "am-ifc-check am-rhino2revit"
 ---
 
 # am-sketchup-scripting

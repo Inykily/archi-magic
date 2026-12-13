@@ -1,6 +1,13 @@
 ---
 name: am-pyrevit7-setup
 description: "Install pyRevit 7 per-user on Windows WITHOUT admin rights, repoint installed Revit years to it (overriding an admin-owned machine-wide pyRevit 6.x), enable the pyRevit Agent Runtime, and register its MCP server with Claude Code so Claude can read and edit the open Revit model. Can undo a setup run (-Undo restores the backed-up manifests, the MCP registration and the agent policy). Use when the user wants first-time setup, \"install pyrevit 7\", \"update pyrevit\", \"pyrevit still shows 6.4\", \"connect claude to revit\", \"set up the pyrevit agent runtime\", \"revit agent setup\", \"undo the pyrevit setup\", or when Revit still loads pyRevit 6.x after an update or `pyrevit attach`. NOT for problems after setup (use am-doctor) or Revit crashes (use am-revit-crash-doctor)."
+metadata:
+  layer: "L1"
+  app: "revit"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: "am-doctor"
 ---
 
 # am-pyrevit7-setup

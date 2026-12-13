@@ -1,6 +1,13 @@
 ---
 name: am-family-tools
 description: Recipes for loadable Revit families (.rfa files). It searches a local family library folder without Revit - it reads each .rfa file's own category, type names, type parameter values and thumbnail, and its type catalog - and it can mark the results that are already in the open model (read only). Use when the user asks "search the family library", "find a family in our library", "index the family folder", or "which library families have a width of 900". NOT for system types from a manufacturer .rvt (use am-import-from-manufacturer-rvt), NOT for product PDF dimensions (use am-markup-intake), NOT for parameter completeness checks (use am-param-qa), and NOT for loading, placing or changing anything in the model (use am-safe-change).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: ""
+  next: "am-safe-change"
 ---
 
 # am-family-tools

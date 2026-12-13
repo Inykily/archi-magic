@@ -1,6 +1,13 @@
 ---
 name: am-import-from-manufacturer-rvt
 description: Copy a type and its material (for example a floor type) from a manufacturer's product .rvt, which is open in Revit, into the open project model. Checks for name conflicts first, copies with one safe change that the user approves with Keep or Discard, checks the new layer points at the new material, and reminds the user to sync. Use when the user says "import this floor type into the project", "bring this material into the model", "copy a type from a manufacturer file", or "import from a manufacturer rvt". NOT for loading a family (.rfa), NOT for other changes to the model (use am-safe-change), and NOT for reading a product data sheet alone.
+metadata:
+  layer: "L3"
+  app: "revit"
+  mode: "write"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-import-from-manufacturer-rvt
