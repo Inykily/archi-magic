@@ -1,5 +1,6 @@
-# Regression test for scripts/revit-auto-test.ps1 journal dialog reader.
-# Runs the two journal functions under Set-StrictMode -Version Latest with a fake
+# Regression test for scripts/revit-auto-test.ps1: journal dialog reader,
+# argument quoting, Revit year from path, and the run watchdog (stub CLI).
+# Runs the functions under Set-StrictMode -Version Latest with a fake
 # journal folder. No Revit is started. Windows PowerShell 5.1.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\tests\test-revit-auto-test.ps1
 $ErrorActionPreference = 'Stop'
@@ -12,7 +13,7 @@ $helper = Join-Path $PSScriptRoot '..\revit-auto-test.ps1'
 $tokens = $null; $errs = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $helper), [ref]$tokens, [ref]$errs)
 Check ($errs.Count -eq 0) 'helper parses'
-foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs') {
+foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'ConvertTo-ArgString', 'Get-RevitYearFromPath', 'Invoke-CliWatched') {
     $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true) | Select-Object -First 1
     Check ($null -ne $fn) "function $name found"
     if ($fn) { . ([scriptblock]::Create($fn.Extent.Text)) }
@@ -56,6 +57,58 @@ finally {
     Set-StrictMode -Off
     $env:LOCALAPPDATA = $oldLocal
     Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
+}
+Set-StrictMode -Version Latest
+Write-Host 'Case: argument quoting'
+Check ((ConvertTo-ArgString @('agent', 'run', '--mode=modify')) -eq 'agent run --mode=modify') 'plain arguments stay plain'
+Check ((ConvertTo-ArgString @('a b')) -eq '"a b"') 'space: quoted'
+Check ((ConvertTo-ArgString @('say "hi"')) -eq '"say \"hi\""') 'inner quotes: escaped'
+Check ((ConvertTo-ArgString @('')) -eq '""') 'empty argument: ""'
+Check ((ConvertTo-ArgString @('C:\my dir\')) -eq '"C:\my dir\\"') 'trailing backslash doubled inside quotes'
+Check ((ConvertTo-ArgString @('C:\dir\file.py')) -eq 'C:\dir\file.py') 'backslashes without space: plain'
+Check ((ConvertTo-ArgString @('a\"b c')) -eq '"a\\\"b c"') 'backslash before quote: doubled plus escaped quote'
+Check ((ConvertTo-ArgString @()) -eq '') 'no arguments: empty string'
+Check ((ConvertTo-ArgString @('x', '', 'y z')) -eq 'x "" "y z"') 'mixed list'
+
+Write-Host 'Case: Revit year from path'
+Check ((Get-RevitYearFromPath 'C:\Program Files\Autodesk\Revit 2026\Revit.exe') -eq '2026') 'year 2026'
+Check ((Get-RevitYearFromPath 'D:\apps\revit 2027\revit.exe') -eq '2027') 'lower case path'
+Check ($null -eq (Get-RevitYearFromPath 'C:\Tools\notepad.exe')) 'no year: null'
+Check ($null -eq (Get-RevitYearFromPath '')) 'empty path: null'
+Check ($null -eq (Get-RevitYearFromPath $null)) 'null path: null'
+
+Write-Host 'Case: watchdog with stub CLI'
+$stubDir = Join-Path $env:TEMP ('am-stub-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $stubDir -Force | Out-Null
+try {
+    $fast = Join-Path $stubDir 'fast.cmd'
+    Set-Content -LiteralPath $fast -Encoding ASCII -Value @('@echo off', 'echo hello %1', 'echo oops 1>&2', 'exit /b 7')
+    $slow = Join-Path $stubDir 'slow.cmd'
+    Set-Content -LiteralPath $slow -Encoding ASCII -Value @('@echo off', 'ping -n 30 127.0.0.1 >nul')
+
+    $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $r = Invoke-CliWatched $fast @('world') 20 $null
+    Check ($r.ExitCode -eq 7) 'fast stub: exit code returned'
+    Check ($r.Stdout -match 'hello world') 'fast stub: stdout returned'
+    Check ($r.Stderr -match 'oops') 'fast stub: stderr returned'
+    Check (-not $r.TimedOut) 'fast stub: not timed out'
+    Check ($sw.Elapsed.TotalSeconds -lt 10) 'fast stub: returns quickly'
+
+    $script:polls = 0
+    $sw.Restart()
+    $r = Invoke-CliWatched $slow @() 3 { $script:polls++ }
+    $sec = $sw.Elapsed.TotalSeconds
+    Check ($r.TimedOut) 'slow stub: TIMEOUT'
+    Check ($sec -lt 20) "slow stub: ends in under 20 s ($([math]::Round($sec, 1)) s)"
+    Check ($script:polls -ge 1) 'slow stub: poll callback ran'
+    $alive = @(Get-Process -Id $r.ProcId -ErrorAction SilentlyContinue)
+    Check ($alive.Count -eq 0) 'slow stub: stub process is gone'
+    $pingAlive = @(Get-CimInstance Win32_Process -Filter "Name='PING.EXE'" -ErrorAction SilentlyContinue | Where-Object { $_.ParentProcessId -eq $r.ProcId })
+    Check ($pingAlive.Count -eq 0) 'slow stub: its child process is gone'
+}
+finally {
+    Set-StrictMode -Off
+    Remove-Item -LiteralPath $stubDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "$($script:Checks) checks, $($script:Fail) failed"
 if ($script:Fail -gt 0) { exit 1 }
