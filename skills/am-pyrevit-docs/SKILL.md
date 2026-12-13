@@ -1,6 +1,13 @@
 ---
 name: am-pyrevit-docs
 description: Look up official pyRevit documentation (docs.pyrevitlabs.io) and the installed pyRevit source before writing or debugging pyRevit tools, extensions, bundles, forms, output window code, configs, CLI commands or routes. Full-text searches the docs site's own search index (cached 7 days), points at the exact page, then confirms against the installed pyrevitlib source. Use when the user asks "pyrevit docs", "how do I in pyrevit", "pyrevit forms", "pyrevit output", "pyrevit bundle / extension / pushbutton", "pyrevit cli", "pyrevit configs", "pyrevit routes", "script.get_output", or about another pyRevit version or offline. When the pyrevit MCP is connected, call its lookup_pyrevit_api tool first. NOT for installing, updating or connecting pyRevit or its agent (use am-pyrevit7-setup), and NOT for Revit API classes such as Autodesk.Revit.DB (use am-revit-api-docs).
+metadata:
+  layer: "L1"
+  app: "revit"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-pyrevit-docs

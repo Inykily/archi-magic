@@ -1,6 +1,13 @@
 ---
 name: am-backlog
 description: Work the archi-magic repository backlog on GitHub. List the open issues, open pull requests and branches, read the comments of each item before you judge it, give each item a disposition, resolve the items in scope on branches with pull requests, and report what is done, what remains, and what waits for the owner. Use when the user asks "clear the backlog", "resolve the backlog", "work the issue list", "what is still open in the repo", "clean up old branches". NOT for posting new feedback (use am-feedback), NOT for the issue list inside a Revit model (use am-issue-board), and NOT for setup problems (use am-doctor).
+metadata:
+  layer: "L0"
+  app: "none"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-backlog

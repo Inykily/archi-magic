@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Build providers/shared/skills-index.md from the SKILL.md frontmatter.
+"""Build providers/shared/skills-index.md and docs/skill-family-tree.md.
 
-Reads every SKILL.md under skills/ and plugins/*/skills/. Writes one table row
-for each skill: name, one-line description, path. Sorted by name, so the output
-is the same on every computer. Python 3 standard library only.
+Reads every SKILL.md under skills/ and plugins/*/skills/. Writes one index row
+for each skill: name, layer, app, one-line description, path. Sorted by name, so
+the output is the same on every computer. Also writes the skill family tree
+(a Mermaid graph and a plain table) from the `metadata` block of each SKILL.md.
+Python 3 standard library only.
 
-    py -3 scripts/build-skill-index.py            write the index
-    py -3 scripts/build-skill-index.py --check    exit 1 when the index is stale
+    py -3 scripts/build-skill-index.py            write the index and the tree
+    py -3 scripts/build-skill-index.py --check    exit 1 when a generated file is
+                                                  stale or the skill metadata has
+                                                  a problem (one line per problem)
 """
 import argparse
 import re
@@ -15,7 +19,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INDEX = Path("providers") / "shared" / "skills-index.md"
+TREE = Path("docs") / "skill-family-tree.md"
 MAX_DESC = 160  # fixed length of the description column, including the "..." tail
+
+LAYERS = {
+    "L0": "Foundation",
+    "L1": "Connectors",
+    "L2": "Readers",
+    "L3": "Gate and writers",
+    "L4": "Deliverables",
+}
+APPS = ("revit", "rhino", "autocad", "sketchup", "adobe", "bluebeam", "office", "files", "none")
+MODES = ("read", "write", "gate", "meta")
+KINDS = ("findings", "change-set", "tracker", "sheet-list", "image-set", "geometry")
+META_KEYS = ("layer", "app", "mode", "consumes", "produces", "next")
+GATE = "am-safe-change"
 
 HEADER = (
     "# archi-magic skills index\n"
@@ -24,13 +42,13 @@ HEADER = (
     "Read this list, pick the skill that matches the request, then open only that\n"
     "`SKILL.md` and the files it names. Paths are relative to the repo root.\n"
     "\n"
-    "| Skill | What it does | Path |\n"
-    "|---|---|---|\n"
+    "| Skill | Layer | App | What it does | Path |\n"
+    "|---|---|---|---|---|\n"
 )
 
 _ASCII_MAP = {
     "–": "-", "—": "-", "‘": "'", "’": "'",
-    "“": '"', "”": '"', "…": "...", " ": " ",
+    "“": '"', "”": '"', "…": "...", " ": " ",
 }
 
 
@@ -54,6 +72,34 @@ def parse_frontmatter(text):
     return out
 
 
+def parse_metadata(text):
+    """Return the `metadata:` block of the frontmatter as a dict of strings.
+
+    The block is a map of indented `key: "value"` lines (Agent Skills format:
+    string keys, string values). Returns None when there is no block.
+    """
+    text = text.replace("\r\n", "\n")
+    m = re.match(r"\A---\n(.*?)\n---", text, re.S)
+    if not m:
+        return None
+    out = None
+    for line in m.group(1).split("\n"):
+        if out is None:
+            if re.match(r"^metadata:\s*$", line):
+                out = {}
+            continue
+        km = re.match(r"^[ \t]+([A-Za-z0-9_-]+):\s*(.*?)\s*$", line)
+        if not km:
+            if line.strip() == "" or line.startswith((" ", "\t")):
+                continue
+            break  # the next top-level key ends the block
+        val = km.group(2)
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            val = val[1:-1]
+        out[km.group(1)] = val.strip()
+    return out
+
+
 def clean_description(desc):
     desc = desc.strip()
     if len(desc) >= 2 and desc[0] == desc[-1] and desc[0] in "\"'":
@@ -65,42 +111,165 @@ def clean_description(desc):
 
 
 def find_skills(root):
+    """Return one dict per skill: name, desc, path, meta (dict or None), text."""
     files = sorted(root.glob("skills/*/SKILL.md")) + sorted(root.glob("plugins/*/skills/*/SKILL.md"))
-    rows = []
+    skills = []
     for f in files:
-        fm = parse_frontmatter(f.read_text(encoding="utf-8"))
-        name = fm.get("name") or f.parent.name
-        rows.append((name, clean_description(fm.get("description", "")), f.relative_to(root).as_posix()))
-    rows.sort(key=lambda r: (r[0], r[2]))
-    return rows
+        text = f.read_text(encoding="utf-8")
+        fm = parse_frontmatter(text)
+        skills.append({
+            "name": fm.get("name") or f.parent.name,
+            "desc": clean_description(fm.get("description", "")),
+            "path": f.relative_to(root).as_posix(),
+            "meta": parse_metadata(text),
+            "text": text,
+        })
+    skills.sort(key=lambda s: (s["name"], s["path"]))
+    return skills
 
 
-def build(root):
+def words(value):
+    return (value or "").split()
+
+
+def build(skills):
+    """Return the text of the skills index."""
     lines = [HEADER]
-    for name, desc, path in find_skills(root):
-        lines.append("| `%s` | %s | `%s` |\n" % (name, desc, path))
+    for s in skills:
+        meta = s["meta"] or {}
+        lines.append("| `%s` | %s | %s | %s | `%s` |\n" % (
+            s["name"], meta.get("layer") or "-", meta.get("app") or "-", s["desc"], s["path"]))
     return "".join(lines)
+
+
+def node_id(name):
+    return re.sub(r"[^A-Za-z0-9]", "_", name)
+
+
+def build_tree(skills):
+    """Return the text of docs/skill-family-tree.md."""
+    by_name = {}
+    for s in skills:
+        by_name.setdefault(s["name"], s)
+    out = [
+        "# archi-magic skill family tree\n",
+        "\n",
+        "Generated by `scripts/build-skill-index.py`. Do not edit by hand.\n",
+        "The data comes from the `metadata` block in each `SKILL.md`.\n",
+        "Plan: `docs/plans/2026-12-13-skill-family-tree.md`.\n",
+        "\n",
+        "An arrow means \"hand the result to\". A label names the hand-off kind that the\n",
+        "first skill produces and the second skill consumes.\n",
+        "\n",
+        "```mermaid\n",
+        "flowchart TB\n",
+    ]
+    for layer in sorted(LAYERS):
+        out.append("  subgraph %s[\"%s %s\"]\n" % (layer, layer, LAYERS[layer]))
+        for s in skills:
+            if (s["meta"] or {}).get("layer") == layer:
+                out.append("    %s[\"%s\"]\n" % (node_id(s["name"]), s["name"]))
+        out.append("  end\n")
+    for s in skills:
+        meta = s["meta"] or {}
+        for target in words(meta.get("next")):
+            t = by_name.get(target)
+            if t is None or target == s["name"]:
+                continue
+            kinds = [k for k in words(meta.get("produces")) if k in words((t["meta"] or {}).get("consumes"))]
+            if kinds:
+                out.append("  %s -->|%s| %s\n" % (node_id(s["name"]), " ".join(kinds), node_id(target)))
+            else:
+                out.append("  %s --> %s\n" % (node_id(s["name"]), node_id(target)))
+    out.append("```\n")
+    out.append("\n")
+    out.append("## Table\n")
+    out.append("\n")
+    out.append("| Skill | Layer | App | Mode | Consumes | Produces | Next |\n")
+    out.append("|---|---|---|---|---|---|---|\n")
+    for s in skills:
+        meta = s["meta"] or {}
+        cells = [meta.get(k) or "-" for k in ("layer", "app", "mode", "consumes", "produces", "next")]
+        out.append("| `%s` | %s |\n" % (s["name"], " | ".join(cells)))
+    return "".join(out)
+
+
+def check_metadata(skills):
+    """Return a list of problem lines for the skill metadata."""
+    problems = []
+    names = set(s["name"] for s in skills)
+    produced = set()
+    for s in skills:
+        produced.update(words((s["meta"] or {}).get("produces")))
+    for s in skills:
+        n, meta = s["name"], s["meta"]
+        if meta is None:
+            problems.append("%s : no metadata block in %s" % (n, s["path"]))
+            continue
+        for key in META_KEYS:
+            if key not in meta:
+                problems.append("%s : metadata has no '%s' field" % (n, key))
+        if meta.get("layer", "L0") not in LAYERS:
+            problems.append("%s : layer '%s' is not one of %s" % (n, meta["layer"], ", ".join(sorted(LAYERS))))
+        if meta.get("app", "none") not in APPS:
+            problems.append("%s : app '%s' is not one of %s" % (n, meta["app"], ", ".join(APPS)))
+        if meta.get("mode", "read") not in MODES:
+            problems.append("%s : mode '%s' is not one of %s" % (n, meta["mode"], ", ".join(MODES)))
+        for key in ("consumes", "produces"):
+            for kind in words(meta.get(key)):
+                if kind not in KINDS:
+                    problems.append("%s : %s kind '%s' is not one of %s" % (n, key, kind, ", ".join(KINDS)))
+        for kind in words(meta.get("consumes")):
+            if kind in KINDS and kind not in produced:
+                problems.append("%s : consumes '%s' but no skill produces it" % (n, kind))
+        for target in words(meta.get("next")):
+            if target == n:
+                problems.append("%s : next lists the skill itself" % n)
+            elif target not in names:
+                problems.append("%s : next names '%s', which is not a skill" % (n, target))
+        if meta.get("mode") == "write":
+            if GATE not in s["text"] and not re.search(r"\bcop(y|ies)\b", s["text"], re.I):
+                problems.append("%s : mode is write, but the skill names neither %s nor a copies-only rule" % (n, GATE))
+    return problems
+
+
+def is_stale(root, rel, new):
+    target = root / rel
+    old = target.read_bytes().decode("utf-8").replace("\r\n", "\n") if target.exists() else None
+    return old != new
+
+
+def write_file(root, rel, text):
+    target = root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(str(target), "wb") as fh:
+        fh.write(text.encode("utf-8"))
+    print("wrote %s" % rel.as_posix())
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--check", action="store_true", help="exit 1 when the index file is stale")
+    ap.add_argument("--check", action="store_true",
+                    help="exit 1 when a generated file is stale or the skill metadata has a problem")
     ap.add_argument("--root", default=str(ROOT), help="repo root (default: this repo)")
     args = ap.parse_args(argv)
     root = Path(args.root)
-    target = root / INDEX
-    new = build(root)
+    skills = find_skills(root)
+    index_text = build(skills)
+    tree_text = build_tree(skills)
     if args.check:
-        old = target.read_bytes().decode("utf-8").replace("\r\n", "\n") if target.exists() else None
-        if old != new:
-            print("STALE: %s (run: py -3 scripts/build-skill-index.py)" % INDEX.as_posix())
+        problems = check_metadata(skills)
+        for rel, text in ((INDEX, index_text), (TREE, tree_text)):
+            if is_stale(root, rel, text):
+                problems.append("STALE: %s (run: py -3 scripts/build-skill-index.py)" % rel.as_posix())
+        for p in problems:
+            print(p)
+        if problems:
             return 1
-        print("OK: %s is current" % INDEX.as_posix())
+        print("OK: %s and %s are current; metadata of %d skills is valid" % (INDEX.as_posix(), TREE.as_posix(), len(skills)))
         return 0
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with open(str(target), "wb") as fh:
-        fh.write(new.encode("utf-8"))
-    print("wrote %s" % INDEX.as_posix())
+    write_file(root, INDEX, index_text)
+    write_file(root, TREE, tree_text)
     return 0
 
 

@@ -1,6 +1,13 @@
 ---
 name: am-model-viewer
 description: Show a Revit or Rhino model in 3D inside Claude Code. Export the visible elements of a Revit 3D view to JSON (read-only; a Rhino exporter is planned), build a self-contained viewer page (Rhino-style camera, view cube, element data, category filters, first-person walk, gumball move and rotate) and open it in the Browser pane. Use when the user wants to see, orbit or walk through the model in 3D, find where an element is, or move and rotate elements on screen and hand that change to Revit. NOT for tables or schedules (use am-schedule-view) and NOT for applying changes in Revit (use am-safe-change, recipe element-transforms). Triggers on "show the model in 3D", "3D viewer", "view this Revit model", "model viewer", "bim viewer", "/model-view", "/bim-view", "export geometry to JSON", "orbit the model like Rhino", "walk through the model in 3D", "gumball in the viewer".
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "change-set"
+  next: "am-safe-change"
 ---
 
 # am-model-viewer

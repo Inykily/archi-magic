@@ -1,6 +1,13 @@
 ---
 name: am-revit-api-docs
 description: Look up the Revit API (classes, methods, properties, enums, events, exceptions) in the version-exact RevitAPI.xml and RevitAPIUI.xml shipped with each installed Revit year. Checks that a member exists in the user's Revit year, reads its signature, parameters and remarks, and compares years (for example 2024 vs 2026). Use when the user asks "revit api", "does Revit have a method for", "what does <Revit class/member> do", "signature of", "which Revit version added/removed", "revitapidocs", "compare the Revit API between years", or when no Revit is connected. When the pyrevit MCP is connected to the same Revit year, call its lookup_revit_api tool first. NOT for pyRevit library, forms, bundles or CLI questions (use am-pyrevit-docs), and NOT for running code in Revit (use the pyrevit MCP tools).
+metadata:
+  layer: "L1"
+  app: "revit"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-revit-api-docs
