@@ -1,6 +1,6 @@
 # Match rotation, offset, and reference level in Revit (#168)
 
-[Issue #168](https://github.com/zsenarchitect/archi-magic/issues/168) requests three operations. Match a reference element's rotation or offset, or assign the closest eligible level while preserving absolute elevation. Start from main at 0c523067c4313bd9e8c3898be4ffd32d874463d7. The [transform recipe](../../skills/am-safe-change/recipes/element-transforms.md) already routes moves and rotations through a preview, native dry run, and readback. Read relative operations from actual model state before generating a request. Changing the level needs a separate approved parameter edit and preservation check.
+[Issue #168](https://github.com/zsenarchitect/archi-magic/issues/168) requests three operations. Match a reference element's rotation or offset, or assign the closest eligible level while preserving absolute elevation. Start from main at 0c523067c4313bd9e8c3898be4ffd32d874463d7. The [transform recipe](../../skills/am-safe-change/recipes/datums-and-geometry/element-transforms.md) already routes moves and rotations through a preview, native dry run, and readback. Read relative operations from actual model state before generating a request. Changing the level needs a separate approved parameter edit and preservation check.
 
 ## Supported inputs and assumptions
 

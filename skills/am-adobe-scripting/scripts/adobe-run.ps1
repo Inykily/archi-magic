@@ -43,6 +43,9 @@ param(
 
 Set-StrictMode -Version Latest
 
+# Shared watched-process runner (a checked copy of scripts/lib/am-run-watched.ps1).
+. (Join-Path $PSScriptRoot 'lib\am-run-watched.ps1')
+
 $script:AppInfo = @{
     Illustrator = @{ ProgId = 'Illustrator.Application'; Process = 'Illustrator' }
     Photoshop   = @{ ProgId = 'Photoshop.Application';   Process = 'Photoshop' }
@@ -123,27 +126,13 @@ function Test-AdobeRunning {
 }
 
 function Invoke-Watchdog {
-    # Start a process, wait up to TimeoutSec, end ONLY that process when the time is over.
+    # Start a process, wait up to TimeoutSec, end ONLY that process tree when the time is over.
     # No output is redirected: the child writes its result to a file.
     param([string]$FilePath, [string]$Arguments, [int]$TimeoutSec)
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $FilePath
-    $psi.Arguments = $Arguments
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $p = [System.Diagnostics.Process]::Start($psi)
-    $timedOut = $false
-    if (-not $p.WaitForExit($TimeoutSec * 1000)) {
-        $timedOut = $true
-        try { $p.Kill() } catch { }
-        [void]$p.WaitForExit(5000)
-    }
+    $r = Invoke-CliWatched -Exe $FilePath -ArgumentString $Arguments -TimeoutSec $TimeoutSec -RedirectOutput $false
     $code = $null
-    if (-not $timedOut) { $code = $p.ExitCode }
-    $childId = $p.Id
-    $p.Dispose()
-    return @{ TimedOut = $timedOut; ExitCode = $code; ElapsedSec = [math]::Round($sw.Elapsed.TotalSeconds, 1); ChildId = $childId }
+    if (-not $r.TimedOut) { $code = $r.ExitCode }
+    return @{ TimedOut = $r.TimedOut; ExitCode = $code; ElapsedSec = $r.ElapsedSec; ChildId = $r.ProcId }
 }
 
 function Write-Utf8File {

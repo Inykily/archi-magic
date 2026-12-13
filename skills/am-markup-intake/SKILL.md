@@ -1,6 +1,13 @@
 ---
 name: am-markup-intake
 description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Can also publish the tracker as a private claude.ai artifact (row status, assignee, comments, CSV) after the user agrees. Also answers one written review comment (RFI style): "how do I answer this review comment", "I did not understand this RFI comment". Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
+metadata:
+  layer: "L2"
+  app: "bluebeam"
+  mode: "read"
+  consumes: ""
+  produces: "tracker"
+  next: "am-safe-change am-issue-board"
 ---
 
 # am-markup-intake

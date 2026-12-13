@@ -34,6 +34,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Shared watched-process runner (a checked copy of scripts/lib/am-run-watched.ps1).
+. (Join-Path $PSScriptRoot 'lib\am-run-watched.ps1')
+
 function Get-SketchUpInstalls {
     param([string]$Root)
     $base = Join-Path $Root 'SketchUp'
@@ -149,35 +152,30 @@ function Invoke-Main {
     New-Item -ItemType Directory -Force -Path $OutputDir | Out-Null
     Copy-Item -LiteralPath $InputSkp -Destination $copy
     $job = Get-JobEnv -Mode $mode -Format $format -SkpCopy $copy -OutDir $OutputDir -ResultPath $resultPath -Units $Units -Quit (-not $KeepOpen)
-    $saved = @{}
-    foreach ($k in $job.Keys) { $saved[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $job[$k]) }
-    $proc = $null
-    try {
-        $proc = Start-Process -FilePath $exe -ArgumentList $argString -PassThru
-    } finally {
-        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
-    }
-    Write-Host "STARTED SketchUp process id $($proc.Id). Waiting up to $TimeoutSec s."
-    $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    while (-not (Test-Path -LiteralPath $resultPath)) {
-        if ($proc.HasExited) {
-            Start-Sleep -Seconds 1
-            if (Test-Path -LiteralPath $resultPath) { break }
-            Stop-Run 5 'ERROR: SketchUp ended and wrote no result.json. The startup switch may not work in this version.'
-        }
-        if ((Get-Date) -gt $deadline) {
-            Stop-Process -Id $proc.Id -Force
-            Stop-Run 4 ("TIMEOUT: no result after $TimeoutSec s. Ended SketchUp process id $($proc.Id) (started by this script). " +
+    # The shared runner starts SketchUp with the job variables (its own environment only) and waits.
+    # It stops waiting when result.json exists. On timeout it ends only the SketchUp it started.
+    $onStart = { param($id) Write-Host "STARTED SketchUp process id $id. Waiting up to $TimeoutSec s." }.GetNewClosure()
+    $onPoll = { Test-Path -LiteralPath $resultPath }.GetNewClosure()
+    $run = Invoke-CliWatched -Exe $exe -ArgumentString $argString -TimeoutSec $TimeoutSec -Environment $job `
+        -RedirectOutput $false -OnPoll $onPoll -PollMs 500 -OnStart $onStart
+    $procId = $run.ProcId
+    if (-not (Test-Path -LiteralPath $resultPath)) {
+        if ($run.TimedOut) {
+            Stop-Run 4 ("TIMEOUT: no result after $TimeoutSec s. Ended SketchUp process id $procId (started by this script). " +
                 'The source file is unchanged. A dialog (welcome, license, sign-in) may block SketchUp: open SketchUp once by hand, close it, and run again.')
         }
-        Start-Sleep -Milliseconds 500
+        Start-Sleep -Seconds 1
+        if (-not (Test-Path -LiteralPath $resultPath)) {
+            Stop-Run 5 'ERROR: SketchUp ended and wrote no result.json. The startup switch may not work in this version.'
+        }
     }
     $text = [IO.File]::ReadAllText($resultPath)
     # A regex on the text avoids the 2 MB ConvertFrom-Json limit of Windows PowerShell 5.1.
     $ok = $text -match '"ok"\s*:\s*true'
     if (-not $KeepOpen) {
-        if (-not $proc.WaitForExit($QuitWaitSec * 1000)) {
-            Write-Host "NOTE: SketchUp is still open (process id $($proc.Id)). Close it yourself and choose Don't Save. This script does not end it."
+        $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        if ($null -ne $proc -and -not $proc.WaitForExit($QuitWaitSec * 1000)) {
+            Write-Host "NOTE: SketchUp is still open (process id $procId). Close it yourself and choose Don't Save. This script does not end it."
         }
     }
     Write-Host "RESULT: $resultPath"

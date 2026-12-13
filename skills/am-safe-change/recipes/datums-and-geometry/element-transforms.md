@@ -129,7 +129,7 @@ A move also changes elements that touch the moved elements (joins, room boundari
 Run `read_elements.py` again with the same ids, save it as `verify.json`, then:
 `python "<skill dir>\scripts\transforms_preview.py" compare --preview preview.json --actual verify.json`
 
-A real example: [assets/fixtures/snowdon-element-transforms.request.json](../assets/fixtures/snowdon-element-transforms.request.json) and its preview [assets/fixtures/snowdon-element-transforms.preview.json](../assets/fixtures/snowdon-element-transforms.preview.json). The table rotates about a pivot 1 ft from its location point, so it orbits and turns.
+A real example: [assets/fixtures/snowdon-element-transforms.request.json](../../assets/fixtures/snowdon-element-transforms.request.json) and its preview [assets/fixtures/snowdon-element-transforms.preview.json](../../assets/fixtures/snowdon-element-transforms.preview.json). The table rotates about a pivot 1 ft from its location point, so it orbits and turns.
 
 ## Undo a move
 

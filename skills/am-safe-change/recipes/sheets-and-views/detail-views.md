@@ -184,7 +184,7 @@ Use this path to point an existing plan marker (a reference section, callout or 
 3. **Ownership.** Do step 4 of the skill. The preview lists the edited ids in `ownership_ids`.
 4. **Execute.** `run_modify` with `dry_run: true`, the loader for `scripts/detail_apply_markers.py` (\"Script loader\" in SKILL.md), and `inputs: {"preview_path": "<full path to markers.preview.json>"}`. Save the whole run record as `dryrun.json`. Then:
    `python "<skill dir>\scripts\detail_marker_plan.py" compare --preview markers.preview.json --actual dryrun.json`
-   It must print `MATCHES PREVIEW`. Then do sections 1 to 3 of [check-and-verify.md](check-and-verify.md). Then run the same script without dry run. The user clicks Keep or Discard.
+   It must print `MATCHES PREVIEW`. Then do sections 1 to 3 of [check-and-verify.md](../check-and-verify.md). Then run the same script without dry run. The user clicks Keep or Discard.
    - A `retarget` step calls `ReferenceableViewUtils.ChangeReferencedView`. The script first checks that the marker still points to the view in the preview.
    - An `add_reference` step calls `ViewSection.CreateReferenceSection`. That method returns nothing. The script finds the new marker as the one new entry in the host view's `GetReferenceSections()`.
 5. **Verify.** Read `detail_read_references.py` again, save it as `refs-after.json`, then run `compare` with `--actual refs-after.json`, and the marker audit (step 8).

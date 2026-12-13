@@ -2,7 +2,7 @@
 
 Example request: "Finish the empty transition detail on A501 like the other details on that sheet."
 
-This recipe draws 2D annotation in a detail view that has only the model cut: filled regions (for example finish layers and a metal strip), detail lines (for example screw and anchor holes) and text notes with leaders. It copies the house style from finished details. It comes from issue #298. To make the cut and its marker, use [detail-views.md](detail-views.md) first.
+This recipe draws 2D annotation in a detail view that has only the model cut: filled regions (for example finish layers and a metal strip), detail lines (for example screw and anchor holes) and text notes with leaders. It copies the house style from finished details. It comes from issue #298. To make the cut and its marker, use [detail-views.md](../sheets-and-views/detail-views.md) first.
 
 The user reviews a drawing, not only a table. In the field session the user asked for this after the table preview: "i want to review the drawing in html". The drawing preview is the planned geometry as SVG over a capture of the view.
 
@@ -93,7 +93,7 @@ The apply script first checks that the view still has the preview's origin and d
 
 ## Step 8: verify
 
-Compare the real run result with the preview (the same `compare` command). Then capture the view again and show it next to the drawing preview. Do the plan graphics check in [plan-graphics.md](plan-graphics.md). Then do step 8 of the skill.
+Compare the real run result with the preview (the same `compare` command). Then capture the view again and show it next to the drawing preview. Do the plan graphics check in [plan-graphics.md](../plan-graphics.md). Then do step 8 of the skill.
 
 ## Centered note with a vertical leader
 
@@ -121,7 +121,7 @@ Use this for text notes with one or two leaders on a plan view, for example note
 5. **Check placement with an overlay.** A guarded run blocks `ImageExport` (`"blocked": "file_export"` in the run record). The dry run cannot export a picture. A `capture_view` after the dry run cannot show the notes, because the dry run rolled them back. So take a `capture_view` image before the run. Then draw the dry-run read-back on it: the text boxes, the leader start points and the leader end points. Show that image to the user as the preview. Apply only after the user approves the same overlay.
 6. **Name the new notes in the change list.** Pass the dry-run content files to the change-list check:
    `python scripts/dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json --content dryrun-content.json`
-   Each new note shows as `<id> (new): <text>`. See [check-and-verify.md](check-and-verify.md).
+   Each new note shows as `<id> (new): <text>`. See [check-and-verify.md](../check-and-verify.md).
 
 ## Not verified
 
