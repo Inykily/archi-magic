@@ -16,7 +16,20 @@ This skill is a gate for every change to a Revit model. The user sees a before/a
 
 This file is the short core: the 8 steps, every gate and every stop rule. A "Detail:" pointer names a file with the long text. Read it before you do that step. The detail files never remove a gate.
 
-Recipes: choose the recipe in [references/recipe-index.md](references/recipe-index.md) (all recipes, inline recipes, and the rule for a change with no recipe), then read the recipe file. Change-preview JSON format: [references/change-preview-format.md](references/change-preview-format.md). Script CLI: [references/running-scripts.md](references/running-scripts.md). Text-note table edit: [references/table-text-note-edit.md](references/table-text-note-edit.md).
+Recipes: choose the pack, then read the `INDEX.md` of the pack and the recipe file. Trigger phrases, inline recipes and the rule for a change with no recipe: [references/recipe-index.md](references/recipe-index.md).
+
+| Pack | Scope | Index |
+|---|---|---|
+| sheets-and-views | Make, number, name, place or frame sheets and views | [INDEX](recipes/sheets-and-views/INDEX.md) |
+| annotation-and-dimensions | Dimensions, tags, notes, detail drawing | [INDEX](recipes/annotation-and-dimensions/INDEX.md) |
+| graphics-and-materials | Colors, filters, overrides, visibility, textures | [INDEX](recipes/graphics-and-materials/INDEX.md) |
+| datums-and-geometry | Levels, grids, move, rotate, align | [INDEX](recipes/datums-and-geometry/INDEX.md) |
+| families-and-content | Loadable families and their content | [INDEX](recipes/families-and-content/INDEX.md) |
+| data-and-parameters | Parameter values, purge, warning repair | [INDEX](recipes/data-and-parameters/INDEX.md) |
+
+Every recipe uses these pages in `recipes/`: [check-and-verify.md](recipes/check-and-verify.md), [plan-graphics.md](recipes/plan-graphics.md), [rule-from-examples.md](recipes/rule-from-examples.md).
+
+Change-preview JSON format: [references/change-preview-format.md](references/change-preview-format.md). Script CLI: [references/running-scripts.md](references/running-scripts.md). Text-note table edit: [references/table-text-note-edit.md](references/table-text-note-edit.md).
 
 ## Script loader
 
