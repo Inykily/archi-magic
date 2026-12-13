@@ -1,8 +1,8 @@
-# archi-magic in Gemini CLI (now Antigravity CLI)
+# archi-magic in Gemini CLI (replaced by Antigravity CLI)
 
 Read `providers/README.md` and `providers/shared/ARCHI-MAGIC.md` first. This file holds only what is special for Gemini CLI.
 
-**Succession.** Every Gemini CLI doc page carries a banner: "Gemini CLI was replaced by Antigravity CLI on June 18, 2026". The Gemini CLI docs stay online. We found no Antigravity docs. pyRevit lists `antigravity` as a skills target (project `.agents/skills`, user `~/.gemini/config/skills`) (unconfirmed). Everything below is Gemini CLI. For Antigravity, check its own docs first.
+**Succession.** Google replaced Gemini CLI with Antigravity CLI. From 2026-06-18 Gemini CLI no longer serves requests for Google AI Pro and Ultra users and for free individual Gemini Code Assist users (`https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/`). Agent Skills, hooks and subagents carry over; extensions become Antigravity plugins. Gemini CLI stays available with paid API keys and for Standard or Enterprise licenses (same page). Migration steps: `https://antigravity.google/docs/cli/gcli-migration`. **For new setups use `providers/antigravity/README.md`.** Everything below is Gemini CLI.
 
 Facts come from geminicli.com docs (read directly) and `providers-research.md` (2026-12-12).
 

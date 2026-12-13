@@ -138,6 +138,30 @@ try {
     Check (-not (Test-Path $log)) 'gemini: pyrevit not called'
     Check (-not (Test-Path (Join-Path $ws4 '.gemini\settings.json'))) 'gemini: settings.json not written'
 
+    # ---- antigravity: AGENTS.md, .agents\skills, snippet only ----
+    Write-Host 'Case: antigravity'
+    $ws6 = Join-Path $Base 'ws-antigravity'
+    New-Item -ItemType Directory -Path $ws6 | Out-Null
+    $agyText = "# Own rules`r`n"
+    [IO.File]::WriteAllText((Join-Path $ws6 'AGENTS.md'), $agyText, $utf8)
+    Remove-Item $log -ErrorAction SilentlyContinue
+    $ag = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6, '-PyRevit', $fake)
+    Check ($ag.Code -eq 0) 'antigravity: install exits 0'
+    $agSkills = Join-Path $ws6 '.agents\skills'
+    $agLinked = @(Get-ChildItem $agSkills -Directory -Force | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path (Join-Path $_.FullName 'SKILL.md')) }).Count
+    Check ($agLinked -eq $expectedSkills.Count) "antigravity: junctions in .agents\skills ($agLinked)"
+    $agT = [IO.File]::ReadAllText((Join-Path $ws6 'AGENTS.md'))
+    Check ($agT.StartsWith($agyText) -and $agT.Contains('archi-magic:begin')) 'antigravity: block added to AGENTS.md, user text kept'
+    Check (-not (Test-Path (Join-Path $ws6 'GEMINI.md'))) 'antigravity: GEMINI.md not created'
+    Check ($ag.Out -match 'mcpServers' -and $ag.Out -match 'timeoutSeconds' -and $ag.Out -match 'mcp_config\.json') 'antigravity: snippet printed'
+    Check (-not (Test-Path $log)) 'antigravity: pyrevit not called'
+    Check (-not (Test-Path (Join-Path $ws6 '.agents\mcp_config.json'))) 'antigravity: mcp_config.json not written'
+    $ag2 = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6, '-PyRevit', $fake, '-Remove')
+    Check ($ag2.Code -eq 0) 'antigravity: remove exits 0'
+    Check (@(Get-ChildItem $agSkills -Directory -Force).Count -eq 0) 'antigravity: junctions removed'
+    Check (([IO.File]::ReadAllText((Join-Path $ws6 'AGENTS.md'))).Trim() -ceq $agyText.Trim()) 'antigravity: user text kept after remove'
+    Check (-not (Test-Path $log)) 'antigravity: remove did not call pyrevit'
+
     # ---- vscode-copilot ----
     Write-Host 'Case: vscode-copilot'
     $ws5 = Join-Path $Base 'ws-vscode'
