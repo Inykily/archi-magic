@@ -68,7 +68,7 @@ def test_digest_changes_with_any_value():
     ("alignment", {"baseline": alignment_baseline(blocked=True)}),
     ("alignment", {"baseline": alignment_baseline(same=True)}),
     ("alignment", {"baseline": alignment_baseline(), "extra": 1}),
-    ("floor", dict(floor_plan(), shape={"boundary_ft": [], "interior_ft": [], "split_lines_xy_ft": []})),
+    ("floor", dict(floor_plan(), shape={"boundary_ft": []})),
     ("wall", {"baseline": {}}),
 ])
 def test_plans_the_apply_must_not_run_are_refused(kind, plan):
@@ -289,3 +289,9 @@ def test_floor_with_an_invalid_boundary_stops_before_any_transaction(rig):
         rig.run("floor", floor_plan())
     assert "stale" in str(stopped.value)
     assert rig.doc.log == []
+
+
+def test_a_flat_terrain_floor_plan_with_an_empty_shape_is_accepted():
+    flat = dict(floor_plan(), shape={"boundary_ft": [], "interior_ft": [], "split_lines_xy_ft": []})
+    built = plan_lib.build_apply_input("floor", flat)
+    assert plan_lib.check_apply_input(built)[0] == "floor"

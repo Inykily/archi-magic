@@ -40,6 +40,20 @@ def id_text(item):
         return str(item.IntegerValue)
 
 
+# Revit changes these housekeeping elements (plain Element, no category; one has an empty name) with almost any edit (seen live on Revit 2026 for a
+# Toposolid vertex change). They are not model content, so the effect check ignores them.
+BOOKKEEPING_NAMES = ("System Data", "AutoJoin Tracker Element", "")
+
+
+def is_bookkeeping(document, item):
+    try:
+        element = document.GetElement(item)
+        return (element is not None and element.Category is None and element.GetType().Name == "Element"
+                and element.Name in BOOKKEEPING_NAMES)
+    except Exception:
+        return False
+
+
 class EffectRecorder(object):
     """Collects the element ids that DocumentChanged reports for one document."""
 
@@ -69,6 +83,8 @@ class EffectRecorder(object):
                 for item in items:
                     if len(found) >= MAX_EVENT_IDS:
                         raise ValueError("too many ids")
+                    if key == "modified" and is_bookkeeping(self.document, item):
+                        continue
                     found.add(id_text(item))
                 row[key] = found
             self.events.append(row)
@@ -83,6 +99,31 @@ class EffectRecorder(object):
         return rows[0]
 
 
+def extra_added_problems(extras, describe, owner_ids, allowed_categories, limit):
+    """Bounded check for added ids that the preview did not list (for example Revit's own helper elements).
+
+    describe(id_text) returns (category_value, owner_view_value), or None when the element is gone.
+    An extra passes only when a new view owns it, or it has no category, or its category is in
+    allowed_categories. At most `limit` extras pass. Anything else is a problem.
+    """
+    problems = []
+    if len(extras) > limit:
+        problems.append("Revit reported %s extra added ids, the limit is %s." % (len(extras), limit))
+    unexpected = 0
+    for item in extras:
+        facts = describe(item)
+        if facts is None:
+            unexpected += 1
+            continue
+        category, owner = facts
+        if owner in owner_ids or category is None or category in allowed_categories:
+            continue
+        unexpected += 1
+    if unexpected:
+        problems.append("Revit added %s extra element(s) that no new view owns and that are not helper kinds." % unexpected)
+    return problems
+
+
 def effect_problems(actual, expected, exact=("added", "modified", "deleted")):
     """Compare Revit's reported effects with the reviewed effects.
 
@@ -95,6 +136,10 @@ def effect_problems(actual, expected, exact=("added", "modified", "deleted")):
     missing = set(expected.get("added_includes") or ()) - set(actual.get("added") or ())
     if missing:
         problems.append("Revit did not report %s expected new ids as added." % len(missing))
+    check = expected.get("added_extra_check")
+    if check is not None:
+        extras = set(actual.get("added") or ()) - set(expected.get("added_includes") or ())
+        problems.extend(check(extras))
     for key in ("added", "modified", "deleted"):
         if expected.get(key) is None and key == "added" and "added_includes" in expected:
             continue  # the new ids are not known before the change (for example a floor and its sketch)
