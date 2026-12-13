@@ -446,7 +446,7 @@ try {
     Assert-Run 'D: clean fixture -> "no add-in should show the Security dialog", exit 0' $rc 0 ($want + @('no add-in should show the Security dialog')) @('WARNING', 'CHECK FAILED', 'Add-in security check skipped')
     Assert-True 'D: nothing was created (WhatIf): no Out folder, no policy marker' (-not (Test-Path -LiteralPath $dOut) -and -not (Test-Path -LiteralPath "$($lb.Local)\archi-magic\auto-test-policy.json")) $null
     $src = [IO.File]::ReadAllText($AutoTest)
-    $iLib = $src.IndexOf('lib\revit-addin-trust.ps1'); $iPlan = $src.IndexOf('WhatIf plan (nothing')
+    $iLib = $src.IndexOf('lib\revit-addin-trust.ps1'); $iPlan = $src.IndexOf('WhatIf plan (nothing is changed, no run starts)')
     Assert-True 'D: static: the script dot-sources the helper before it prints "WhatIf plan"' ($iLib -gt 0 -and $iPlan -gt $iLib -and $src -match '\.\s+\(Join-Path \$PSScriptRoot ''lib\\revit-addin-trust\.ps1''\)') "lib at $iLib, plan at $iPlan"
 } finally {
     if ($savedFixtureEnv) { $env:ARCHI_MAGIC_ADDIN_TRUST_FIXTURE = $savedFixtureEnv }
