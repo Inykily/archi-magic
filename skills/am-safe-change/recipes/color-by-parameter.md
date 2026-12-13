@@ -2,7 +2,7 @@
 
 Example request: "Color the rooms in this plan by Department, with a legend."
 
-This recipe is for issue #141. It makes one view filter for each value of one parameter, gives each filter a color in the view, and makes a legend with one swatch and label for each value. A filter that already has the same rule is reused. The read, the preview and the rollback trial are older ([plan](../../../docs/plans/2026-11-12-color-by-parameter.md)). The apply script is new. It is not verified live. Tell the user this before the real run.
+This recipe is for issue #141. It makes one view filter for each value of one parameter, gives each filter a color in the view, and makes a legend with one swatch and label for each value. A filter that already has the same rule is reused. The read, the preview and the rollback trial are older ([plan](../../../docs/plans/2026-11-12-color-by-parameter.md)). The apply script was run live in Revit 2026 (build 26.5.10.38) with pyRevit 7.0.0 and the IronPython engine, in a copy of the default template. See "Live check result" below.
 
 Files:
 
@@ -40,12 +40,13 @@ Run the same inputs without `dry_run`. Ask the user to Keep or Discard in Revit.
 
 Run steps 1 and 2 again. The new proposal must show `no_change_candidate: true`: every filter is `Reuse filter` and the legend is reused. This is the check that a re-run reuses and does not duplicate. Then open the view and the legend and compare the colors by eye. Check that the filters cover every value that the view shows. Linked elements and views that inherit from a template need their own check.
 
-## Live check to run (not done yet)
+## Live check result
 
-Use a copy of the Revit template, never the template itself.
+Checked in a copy of the Revit template (Revit 2026, pyRevit 7.0.0, IronPython). Four walls had a text parameter (Comments) with 3 values in an independent, unplaced plan without a template.
 
-1. In the copy, put 3 to 5 walls or rooms in one plan with 3 different values of one text parameter. Make the plan independent and unplaced, with no template.
-2. Run steps 1 to 3 and a real run, then Keep. Check the view shows 3 colors and the legend shows 3 swatches with the right labels.
-3. Run steps 1 and 2 again. Check `no_change_candidate` is true and that the project still has 3 filters, not 6. Run the apply script again. It must return `no_changes`.
-4. Add an element with a 4th value. Run the steps again. Check that the 3 old filters are reused and 1 filter is new. The legend already exists with 3 rows, so the script may stop with a message about the legend. Write down what it does.
-5. Run a dry run, then Discard. Check nothing changed.
+- Dry run, real run and Keep: 3 filters, 1 legend view with 3 swatches and 3 labels were added. The view showed 3 colors and the legend labels matched.
+- Re-read and preview: `no_change_candidate` was true and every row said "Filter and legend match". The project had 3 color filters, not 6. The apply script returned `no_changes`.
+- A 4th value (new wall): the preview reused the 3 old filters and proposed 1 new filter, but it is blocked with `existing_requires_verification`. The legend name does not change with the value set, so the old 3-row legend blocks the proposal. The script stops with "The proposal is blocked" and changes nothing. Updating or replacing a legend is still open.
+- Change check events of the real run: 40 elements added (3 filters, the legend view, 3 filled regions, 3 text notes, and the elements that Revit makes by itself: for each region a sketch plane, a sketch, 4 detail lines and 2 automatic dimensions; for the new view 2 base elements and 1 sketch plane) and 2 modified (the model view and 1 unnamed element). The legend reader names this set (`derived`). Other content in the legend still blocks reuse.
+- A dry run and the rolled-back runs left nothing behind.
+
