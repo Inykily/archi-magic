@@ -23,7 +23,7 @@ The probe verifies the geometry and exact added dimensions while a transaction g
 
 ## Add the dimensions
 
-The apply script is new. It is not verified live. Tell the user this before the real run.
+The apply script was run live for `grid` and `overall` rows in Revit 2026 (build 26.5.10.38) with pyRevit 7.0.0 and the IronPython engine, in a copy of the default template. See "Live check result" below. `opening` rows are not verified.
 
 1. Run `python scripts/plan_dimension_preview.py snapshot.json --apply-plan > apply-plan.json`. Use the snapshot that the user approved. The plan has only the new strings. A string that already exists is not in it.
 2. Check the ownership of the view and ask the user to approve the exact preview rows. A yes for this preview does not cover a new preview.
@@ -32,13 +32,13 @@ The apply script is new. It is not verified live. Tell the user this before the 
 5. Run the same inputs without `dry_run`. Ask the user to Keep or Discard in Revit.
 6. After Keep, run the script with `run_query` and `inputs: {"mode": "verify", "plan": <apply-plan.json>}`. It must return `verified`. Run the read and the preview again. Every row must show `Already exists`. Open the view and compare two or three values to a measurement by eye. The script returns `no_changes` when all strings exist.
 
-### Live check to run (not done yet)
+### Live check result
 
-Use a copy of the Revit template, never the template itself.
+Checked in a copy of the Revit template (Revit 2026, pyRevit 7.0.0, IronPython), in an independent plan that was the active view. Content: 3 grids with bays of 12 and 19 ft, 2 parallel walls, 1 wall with a door and a window, and 1 extra grid that was hidden in the view.
 
-1. In the copy, draw 3 grids with unequal bays, 2 parallel walls, and 1 wall with a door and a window of different widths. Add one extra grid that is hidden in the view or one wall that is not in the plan, as a row that must fail.
-2. Read the rows for `grid`, `overall` and `opening` with `read_plan_dimensions.py`. Check that the failed row is listed with its reason in the preview. Remove it and run the preview again.
-3. Run the apply script as a dry run. Check the `measurements` against a tape measure in the model. Then run it for real and Keep.
-4. Check `verify` returns `verified`. Run the preview again. It must show only `Already exists`. Run the apply script again. It must return `no_changes`.
-5. Write down which reference form each mode needed (grid line, wall face, opening left and right). This is the open point of the plan.
-6. Run a dry run, then Discard. Check no dimension was added.
+- Preview: the hidden grid row was listed as blocked with "Source is unavailable in the reviewed plan". The other rows were proposed. After the row was removed the preview was not blocked.
+- Reference forms. `grid`: the grid line with a dimension line that crosses the grid extent (a line outside the extent gives "The line misses the reviewed witness extent"). `overall`: one wall face of each wall, and the two faces must face away from each other, for example the exterior face of one wall and the interior face of the other when both walls run the same way ("The reviewed wall faces do not oppose each other" otherwise). `opening`: not resolved. For the template door and window Revit gave a left and a right reference, but no reference plane resolved ("Supply independent trace evidence"), so the trace evidence path was not tried.
+- Dry run: the measurements were 12 ft and 19 ft for the grid string and 20 ft 8 in (20.6667 ft) between the outer wall faces, as in the model. Real run and Keep: 2 dimensions were added (change check: added `Dimensions` only, nothing modified or deleted).
+- `verify` returned `verified`. The preview showed only `Already exists`. The apply script returned `no_changes`.
+- Revit gives a grid reference back as `<uid>:0:SURFACE`. The scripts compare it with the plain form.
+- The script needs the plan as the active view. A script can set it with `uidoc.ActiveView = view`.
