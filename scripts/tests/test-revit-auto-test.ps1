@@ -13,11 +13,45 @@ $helper = Join-Path $PSScriptRoot '..\revit-auto-test.ps1'
 $tokens = $null; $errs = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $helper), [ref]$tokens, [ref]$errs)
 Check ($errs.Count -eq 0) 'helper parses'
-foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'ConvertTo-ArgString', 'Get-RevitYearFromPath', 'Invoke-CliWatched') {
+foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'ConvertTo-ArgString', 'Get-RevitYearFromPath', 'Invoke-CliWatched', 'Select-LiveRevitSessions', 'Test-RevitMainWindow') {
     $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true) | Select-Object -First 1
     Check ($null -ne $fn) "function $name found"
     if ($fn) { . ([scriptblock]::Create($fn.Extent.Text)) }
 }
+Write-Host 'Case: stale agent session filter'
+Set-StrictMode -Version 2
+$names = @{ 100 = 'Revit'; 200 = 'conhost' }
+$lookup = { param($ProcId) if ($names.ContainsKey([int]$ProcId)) { $names[[int]$ProcId] } else { $null } }
+$script:StaleTold = @{}
+$in = @([pscustomobject]@{ pid = 100; file = 'a' }, [pscustomobject]@{ pid = 200; file = 'b' }, [pscustomobject]@{ pid = 300; file = 'c' }, [pscustomobject]@{ file = 'd' })
+$out = @(Select-LiveRevitSessions $in $lookup 6>$null)
+Check ($out.Count -eq 1 -and $out[0].file -eq 'a') 'stale filter: only the live Revit kept'
+$say = (Select-LiveRevitSessions @([pscustomobject]@{ pid = 200 }) $lookup 6>&1 | Out-String)
+Check ($say -eq '') 'stale filter: the same stale pid is told once'
+$script:StaleTold = @{}
+$say = (Select-LiveRevitSessions @([pscustomobject]@{ pid = 200 }) $lookup 6>&1 | Out-String)
+Check ($say -match 'Ignoring a stale agent session: pid 200 is not a running Revit \(registry file may be old\)') 'stale filter: prints the drop line for a non-Revit pid'
+$say = (Select-LiveRevitSessions @([pscustomobject]@{ file = 'd' }) $lookup 6>&1 | Out-String)
+Check ($say -match 'pid \(none\)') 'stale filter: prints a line for a missing pid'
+$out = @(Select-LiveRevitSessions @() $lookup 6>$null)
+Check ($out.Count -eq 0) 'stale filter: empty input gives empty output'
+$out = @(Select-LiveRevitSessions $null $lookup 6>$null)
+Check ($out.Count -eq 0) 'stale filter: null input gives empty output'
+$out = @(Select-LiveRevitSessions @([pscustomobject]@{ pid = 100 }) $lookup 6>$null)
+Check ($out.Count -eq 1) 'stale filter: single live session kept'
+$me = Select-LiveRevitSessions @([pscustomobject]@{ pid = $PID }) $null 6>$null
+Check (@($me).Count -eq 0) 'stale filter: default lookup drops this non-Revit process'
+
+Write-Host 'Case: Revit main window selection'
+Check (-not (Test-RevitMainWindow 0 'Autodesk Revit 2026 - [Project A]')) 'window: no handle is not ready'
+Check (-not (Test-RevitMainWindow 123 '')) 'window: empty title (splash) is not ready'
+Check (-not (Test-RevitMainWindow 123 'Autodesk Revit 2026')) 'window: product name only is not ready'
+Check (-not (Test-RevitMainWindow 123 'Revit Splash')) 'window: splash title is not ready'
+Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Project A - Floor Plan: Level 1]') 'window: main window title is ready'
+Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Home]') 'window: home title is ready'
+Check (-not (Test-RevitMainWindow 123 'Security - Unsigned Add-In')) 'window: a dialog title is never the main window'
+Check (-not (Test-RevitMainWindow 123 'Revit')) 'window: a bare Revit title is not ready'
+Set-StrictMode -Off
 $base = Join-Path $env:TEMP ('am-journal-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $oldLocal = $env:LOCALAPPDATA
 try {

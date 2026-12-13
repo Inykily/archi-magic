@@ -2,7 +2,7 @@
 
 Example requests: "Move these Toposolid points onto the pad edge." "Make a floor from this Toposolid region."
 
-Status: **not run in Revit.** The preview, the probes and the apply logic have tests with fake objects. The Revit calls need the live check at the end of this recipe. Tell the user this before the first real run. Issue #167 stays open until the live check passes.
+Status: **verified live** for `alignment` (2 vertices moved onto a floor edge) and for `floor` (flat Toposolid). Live check on a copy of the default template: Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython engine. A second run of the same alignment input stops with "stale". Revit also changes two housekeeping elements (System Data, AutoJoin Tracker, GCS Tracker); the guard ignores them. Not verified: a shaped Toposolid for `floor`, a Keep/Discard click by a person.
 
 Use Revit 2026 and a saved project. The review steps and the rollback probes are in [docs/plans/2026-11-12-toposolid-workflows.md](../../../docs/plans/2026-11-12-toposolid-workflows.md). This recipe adds the apply step. Do the preview first. Qualify the probe on a disposable copy when the plan says so.
 

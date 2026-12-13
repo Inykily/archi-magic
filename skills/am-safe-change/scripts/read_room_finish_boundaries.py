@@ -63,7 +63,7 @@ def finish_types(document, request):
         if not isinstance(entry, dict) or set(entry) != {"type_id", "offset_ft"}:
             raise ValueError("Supply a finish type ID and level-relative offset in feet.")
         type_id, = ids_from([entry["type_id"]])
-        element = document.GetElement(DB.ElementId(Int64(type_id)))
+        element = document.GetElement(DB.ElementId(Int64(int(type_id))))
         expected = DB.FloorType if kind == "floor" else DB.CeilingType
         offset = entry["offset_ft"]
         if (not isinstance(element, expected) or not element.UniqueId
@@ -248,7 +248,7 @@ def trim_overlapping_finishes(segments, width, short_curve):
 def wall_segment_preview(document, segment, phase_id, short_curve, outline, width):
     if segment["linked_source_id"] > 0 or segment["curve_type"] != "Line" or segment["source_id"] <= 0:
         return {"status": "excluded", "reason": "boundary_not_a_straight_host_wall"}
-    wall = document.GetElement(DB.ElementId(Int64(segment["source_id"])))
+    wall = document.GetElement(DB.ElementId(Int64(int(segment["source_id"]))))
     if (not isinstance(wall, DB.Wall) or not wall.UniqueId or wall.IsStackedWallMember
             or wall.WallType.Kind != DB.WallKind.Basic or wall.CrossSection != DB.WallCrossSection.Vertical
             or not visible_in_phase(wall, phase_id)):
@@ -414,7 +414,7 @@ def review_finish_types(document, finish_request, wall_type_id, wall_dimensions)
     types = finish_types(document, finish_request) if finish_request is not None else {}
     if wall_type_id is not None:
         value, = ids_from([wall_type_id])
-        element = document.GetElement(DB.ElementId(Int64(value)))
+        element = document.GetElement(DB.ElementId(Int64(int(value))))
         if (not isinstance(element, DB.WallType) or not element.UniqueId or element.Kind != DB.WallKind.Basic
                 or not finite(element.Width) or element.Width <= 0):
             raise ValueError("Select a basic finish wall type with a known positive width.")
@@ -483,7 +483,7 @@ def read_boundaries(document, room_ids, finish_request=None, wall_type_id=None, 
     try:
         for room_id in room_ids:
             try:
-                room = document.GetElement(DB.ElementId(Int64(room_id)))
+                room = document.GetElement(DB.ElementId(Int64(int(room_id))))
                 row, used = inspect_room(room, room_id, options, remaining)
                 remaining -= used
                 if finish_selected and row["status"] == "boundary_verified":
@@ -528,7 +528,7 @@ def native_element(document, raw):
     if (not value or len(value) > 19 or any(ch not in "0123456789" for ch in value)
             or not 0 < int(value) <= 9223372036854775807):
         raise ValueError("Use a positive native element ID.")
-    return document.GetElement(DB.ElementId(Int64(value)))
+    return document.GetElement(DB.ElementId(Int64(int(value))))
 
 
 def phase_of(document, element, parameter_id):

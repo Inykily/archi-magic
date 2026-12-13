@@ -66,7 +66,7 @@ class Rig(object):
         def configure_view(document, view, spec_, template, scale, phase, clip_mode):
             assert (scale, clip_mode) == (48, 1)
 
-        def verify_view(view, marker, slot, spec_, room, template, scale, phase, clip_mode):
+        def verify_view(view, marker, slot, spec_, room, template, scale, phase, clip_mode, host=None):
             if rig.bad_view == spec_["name"]:
                 raise ValueError("The created view does not match the reviewed far clip.")
             return {"name": spec_["name"], "view": {"id": str(view.Value), "uid": "u"}, "kind": spec_["kind"],
