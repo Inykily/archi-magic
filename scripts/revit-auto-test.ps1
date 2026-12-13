@@ -227,8 +227,19 @@ function Write-RestoreFailure([string]$Wanted) {
     Write-Host '################################################################' -ForegroundColor Red
 }
 
+# True when $ProcessId is a running Revit.exe.
+function Test-RevitProcess([int]$ProcessId) {
+    if ($ProcessId -le 0) { return $false }
+    $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
+    return ($null -ne $p -and $p.ProcessName -eq 'Revit')
+}
+
 # Reads "agent status --json". In Windows PowerShell 5.1 a JSON array can come
 # back as ONE element that is itself the array, so flatten it by hand.
+# "agent status" keeps an entry while its pid is alive, but Windows reuses pids:
+# after a Revit closes, another program can get the same pid, and the stale
+# entry then blocks -Start ("A Revit with the agent host already runs") or gives
+# the wrong RevitPid. So keep only the entries whose pid is a running Revit.exe.
 # Returns an array (possibly empty). Throws when the command fails.
 function Get-AgentSessions {
     $text = (& $script:Exe agent status --json) -join "`n"
@@ -243,7 +254,14 @@ function Get-AgentSessions {
             }
         }
     }
-    return ,$list
+    $live = @()
+    foreach ($s in $list) {
+        $id = 0
+        $prop = $s.PSObject.Properties['pid']
+        if ($null -ne $prop -and $null -ne $prop.Value) { [void][int]::TryParse([string]$prop.Value, [ref]$id) }
+        if (Test-RevitProcess $id) { $live += $s }
+    }
+    return ,$live
 }
 
 # True when $Path is a file path inside $Dir (full path, case-insensitive,

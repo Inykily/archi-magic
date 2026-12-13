@@ -13,7 +13,7 @@ $helper = Join-Path $PSScriptRoot '..\revit-auto-test.ps1'
 $tokens = $null; $errs = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $helper), [ref]$tokens, [ref]$errs)
 Check ($errs.Count -eq 0) 'helper parses'
-foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'ConvertTo-ArgString', 'Get-RevitYearFromPath', 'Invoke-CliWatched') {
+foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'ConvertTo-ArgString', 'Get-RevitYearFromPath', 'Invoke-CliWatched', 'Test-RevitProcess', 'Get-AgentSessions') {
     $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true) | Select-Object -First 1
     Check ($null -ne $fn) "function $name found"
     if ($fn) { . ([scriptblock]::Create($fn.Extent.Text)) }
@@ -108,6 +108,47 @@ try {
 }
 finally {
     Set-StrictMode -Off
+    Remove-Item -LiteralPath $stubDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# "agent status --json" keeps an entry while its pid is alive. Windows reuses pids, so after a Revit closes another
+# program can hold the same pid. Seen live: the entry of a closed Revit blocked -Start with "A Revit with the agent
+# host already runs". Get-AgentSessions must keep only entries whose pid is a running Revit.exe.
+Write-Host 'Case: stale agent sessions (dead pid, pid reused by another program)'
+$stubDir = Join-Path $env:TEMP ('am-stub-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $stubDir -Force | Out-Null
+$savedExe = $null
+if (Test-Path variable:script:Exe) { $savedExe = $script:Exe }
+try {
+    $dead = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'exit 0' -WindowStyle Hidden -PassThru
+    $dead.WaitForExit()
+    $deadPid = $dead.Id
+    $reusedPid = $PID   # this test's own powershell.exe: alive, but not Revit
+    $status = Join-Path $stubDir 'status.cmd'
+    $json = '[{"pid": ' + $reusedPid + ', "revit_version": "2026"}, {"pid": ' + $deadPid + ', "revit_version": "2026"}, {"revit_version": "2026"}]'
+    Set-Content -LiteralPath $status -Encoding ASCII -Value @('@echo off', ('echo ' + $json))
+    $script:Exe = $status
+    Set-StrictMode -Version Latest
+
+    $r = Get-AgentSessions
+    Check ($r.Count -eq 0) "stale entries: none kept (pid reused by powershell, dead pid, no pid) (kept $($r.Count))"
+
+    # The same list when the reused pid IS a running Revit: that one entry is kept. Test-RevitProcess is replaced
+    # here, because no Revit runs in this test.
+    function Test-RevitProcess([int]$ProcessId) { return ($ProcessId -eq $PID) }
+    $r = Get-AgentSessions
+    Check ($r.Count -eq 1 -and [int]$r[0].pid -eq $reusedPid) 'a live Revit entry is kept, the others are dropped'
+
+    Set-Content -LiteralPath $status -Encoding ASCII -Value @('@echo off', 'echo []')
+    $r = Get-AgentSessions
+    Check ($r.Count -eq 0) 'empty list: zero sessions, no error under strict mode'
+
+    $src = Get-Content -LiteralPath $helper -Raw
+    Check ($src -match '\$running = Get-AgentSessions') 'static: -Start checks running Revits through Get-AgentSessions (so the filter applies)'
+}
+finally {
+    Set-StrictMode -Off
+    $script:Exe = $savedExe
     Remove-Item -LiteralPath $stubDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "$($script:Checks) checks, $($script:Fail) failed"
