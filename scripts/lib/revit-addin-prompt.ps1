@@ -8,9 +8,16 @@
   loop calls it on every poll, with the process id(s) of the test Revit.
 
   What it does, in this order:
-    1. Looks only at visible top-level windows of the given process id(s)
+    1. Looks only at top-level windows of the given process id(s)
        (EnumWindows + GetWindowThreadProcessId). It never touches another
-       process or another window.
+       process or another window. It does not use the foreground window. A
+       window that is not visible counts too: Windows hides the pop-up windows
+       of a minimized owner window (the test Revit started with -Minimized),
+       and Revit still waits for the answer. UI Automation cannot read a hidden
+       window. So a hidden dialog of class #32770 with one of these two titles
+       is first shown again without activating it (ShowWindow with
+       SW_SHOWNOACTIVATE: no focus change, same place), and then read. The
+       dialog stays visible after that, for the user to see.
     2. Matches only a window titled "Security - Unsigned Add-In" or
        "Security - Signed Add-In" (English Revit). Any other title: no click.
     3. Reads the dialog text with UI Automation (names the add-in and its path)
@@ -22,8 +29,9 @@
        once and choose Always Load for pyRevit.
     5. Otherwise it presses Do Not Load:
          - window class #32770 (a native task dialog): SendMessageTimeout with
-           TDM_CLICK_BUTTON (0x466) and button id 1003, then it checks that the
-           window closed;
+           TDM_CLICK_BUTTON (0x466) and button id 1003 (this works on a hidden
+           task dialog too), then it checks that the window is destroyed
+           (IsWindow). A window that is only hidden is NOT closed;
          - else, or when the window stays open: UI Automation InvokePattern on
            the "Do Not Load" button, then it checks again. (A native task
            dialog has no InvokePattern: there TDM_CLICK_BUTTON is the only way.)
@@ -38,6 +46,7 @@
     PyRevit      the dialog is about pyRevit: nothing pressed. The caller stops with an error.
     NotAnswered  Do Not Load pressed, but the window is still open.
     Unconfirmed  a matching title, but the text or the button could not be read: nothing pressed.
+                 This is also the result for a hidden dialog that UI Automation cannot read.
 
   Revit does not store a Do Not Load answer. The user's normal Revit does not change.
   Windows PowerShell 5.1, ASCII only, also under Set-StrictMode -Version 2.
@@ -59,6 +68,7 @@ public static class AmAddinPromptNative {
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hWnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, StringBuilder sb, int max);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, StringBuilder sb, int max);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 
     public class Win {
@@ -66,32 +76,45 @@ public static class AmAddinPromptNative {
         public uint Pid;
         public string Title;
         public string ClassName;
+        public bool Visible;
     }
 
     // Visible top-level windows that belong to one of the given process ids. Nothing else is returned.
     public static List<Win> TopLevel(uint[] pids) {
+        return TopLevel(pids, false);
+    }
+
+    // Top-level windows that belong to one of the given process ids. With includeHidden, a window that is not
+    // visible is returned too (Windows hides the pop-up windows of a minimized owner). Nothing else is returned.
+    public static List<Win> TopLevel(uint[] pids, bool includeHidden) {
         List<Win> found = new List<Win>();
         List<uint> want = new List<uint>(pids);
         EnumWindows(delegate (IntPtr h, IntPtr l) {
             uint pid;
             GetWindowThreadProcessId(h, out pid);
             if (!want.Contains(pid)) { return true; }
-            if (!IsWindowVisible(h)) { return true; }
+            bool vis = IsWindowVisible(h);
+            if (!vis && !includeHidden) { return true; }
             StringBuilder t = new StringBuilder(256);
             GetWindowText(h, t, 256);
             StringBuilder c = new StringBuilder(256);
             GetClassName(h, c, 256);
             Win w = new Win();
-            w.Hwnd = h.ToInt64(); w.Pid = pid; w.Title = t.ToString(); w.ClassName = c.ToString();
+            w.Hwnd = h.ToInt64(); w.Pid = pid; w.Title = t.ToString(); w.ClassName = c.ToString(); w.Visible = vis;
             found.Add(w);
             return true;
         }, IntPtr.Zero);
         return found;
     }
 
+    // True while the window exists. A window that is only hidden still exists: Revit still waits on it.
     public static bool IsOpen(long hwnd) {
-        IntPtr h = new IntPtr(hwnd);
-        return IsWindow(h) && IsWindowVisible(h);
+        return IsWindow(new IntPtr(hwnd));
+    }
+
+    // Shows a hidden window again without activating it (SW_SHOWNOACTIVATE = 4): no focus change, no keystroke.
+    public static void ShowNoActivate(long hwnd) {
+        ShowWindow(new IntPtr(hwnd), 4);
     }
 
     // TDM_CLICK_BUTTON (WM_USER + 102 = 0x466) with button id 1003 (Do Not Load). The id is fixed here on purpose:
@@ -165,11 +188,17 @@ function Resolve-AddinSecurityPrompt {
     if (@($RevitPid | Where-Object { $_ -gt 0 }).Count -eq 0) { return $res }
     Initialize-AddinPromptNative
     $pids = [uint32[]]@($RevitPid | Where-Object { $_ -gt 0 } | ForEach-Object { [uint32]$_ })
-    $wins = @([AmAddinPromptNative]::TopLevel($pids) | Where-Object { Test-AddinSecurityTitle $_.Title })
+    # includeHidden: only the two security titles pass the filter, so no other hidden window is looked at.
+    $wins = @([AmAddinPromptNative]::TopLevel($pids, $true) | Where-Object { Test-AddinSecurityTitle $_.Title })
     if ($wins.Count -eq 0) { return $res }
     $w = $wins[0]
     $res.Title = [string]$w.Title; $res.Hwnd = [long]$w.Hwnd; $res.Pid = [int]$w.Pid
 
+    # UI Automation cannot read a hidden window: show a hidden native task dialog again (no activation), then read it.
+    if (-not $w.Visible -and $w.ClassName -eq '#32770') {
+        [AmAddinPromptNative]::ShowNoActivate($w.Hwnd)
+        Start-Sleep -Milliseconds 300
+    }
     $dlg = Read-AddinPromptDialog $w.Hwnd
     $res.Text = [string]$dlg.Text
     if (-not $dlg.Ok -or -not $res.Text -or $null -eq $dlg.Button) {

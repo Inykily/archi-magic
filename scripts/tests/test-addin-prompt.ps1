@@ -163,7 +163,11 @@ try {
     Assert-True 'A3: -Start -WhatIf: nothing was started or created' ((@(Get-Process -Name Revit -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $fakeRevit }).Count -eq 0) -and -not (Test-Path -LiteralPath (Join-Path $sd 'testdir'))) $r.Out
     $r = Invoke-AutoTest ($startArgs + '-KeepAddinPrompts')
     Assert-True 'A3: -Start -WhatIf -KeepAddinPrompts: the plan says the dialog is not answered' ($r.Code -eq 0 -and $r.Out -match 'not answered \(-KeepAddinPrompts\)') $r.Out
+    $r = Invoke-AutoTest ($startArgs + '-Minimized')
+    Assert-True 'A3: -Start -WhatIf -Minimized: both plan lines show (window minimized, dialog answered); both features work together' ($r.Code -eq 0 -and $r.Out -match 'Window\s+: minimized \(not hidden\)' -and $r.Out -match 'answered with Do Not Load in the test Revit only') $r.Out
     $src = [IO.File]::ReadAllText($AutoTest)
+    Assert-True 'A3: static: -Start sets the window style (Minimized, never Hidden) and the prompt state in the same start block' ($src -match '\$style = ''Minimized''' -and $src -match '-WindowStyle \$style' -and $src -notmatch '-WindowStyle Hidden' -and $src -match 'New-AddinPromptState -StartedPid \$proc\.Id') $null
+    Assert-True 'A3: static: the journal reader of attach mode does not skip the security dialog (attach mode answers nothing)' ($src -match 'Write-JournalDialogs \$year \$revitStart \$told \}') $null
     $attachAt = $src.IndexOf('# ---- Argument checks (default mode and -Stop)')
     Assert-True 'A3: static: the Start block ends before the attach-mode code' ($attachAt -gt 0) $attachAt
     if ($attachAt -gt 0) {
@@ -221,7 +225,7 @@ public static class AmFakeTaskDialog {
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool ActivateActCtx(IntPtr h, out IntPtr cookie);
     [DllImport("comctl32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
     static extern void TaskDialogIndirect(ref CONFIG cfg, out int button, out int radio, out bool verification);
-    public static int Show(string manifest, string title, string instruction, string content, string[] texts, int[] ids, bool links) {
+    public static int Show(string manifest, string title, string instruction, string content, string[] texts, int[] ids, bool links, IntPtr owner) {
         ACTCTX a = new ACTCTX();
         a.cbSize = Marshal.SizeOf(typeof(ACTCTX)); a.lpSource = manifest;
         IntPtr h = CreateActCtx(ref a);
@@ -235,6 +239,7 @@ public static class AmFakeTaskDialog {
         CONFIG c = new CONFIG();
         c.cbSize = (uint)Marshal.SizeOf(typeof(CONFIG));
         c.dwFlags = links ? 0x10u : 0u;
+        c.hwndParent = owner;
         c.pszWindowTitle = title; c.pszMainInstruction = instruction; c.pszContent = content;
         c.cButtons = (uint)texts.Length; c.pButtons = buttons; c.nDefaultButton = 1003;
         int b; int r; bool v;
@@ -246,9 +251,19 @@ public static class AmFakeTaskDialog {
 $title = $env:AM_FAKE_TITLE
 $content = $env:AM_FAKE_CONTENT
 $links = ($env:AM_FAKE_LINKS -eq '1')
+# AM_FAKE_OWNER=min: the dialog is owned by a MINIMIZED top-level window, like the Revit dialog while the test Revit is minimized.
+$owner = [IntPtr]::Zero
+if ($env:AM_FAKE_OWNER -eq 'min') {
+    Add-Type -AssemblyName System.Windows.Forms
+    $form = New-Object System.Windows.Forms.Form
+    $form.Text = 'Fake main window'
+    $form.WindowState = [System.Windows.Forms.FormWindowState]::Minimized
+    $form.Show()
+    $owner = $form.Handle
+}
 $texts = [string[]]@('Always Load', 'Load Once', 'Do Not Load')
 if ($links) { $texts = [string[]]@("Always Load`nLoad this add-in every time Revit starts.", "Load Once`nLoad this add-in only this time.", "Do Not Load`nDo not load this add-in.") }
-$id = [AmFakeTaskDialog]::Show($manifest, $title, 'The publisher of this add-in could not be verified. What do you want to do?', $content, $texts, [int[]]@(1001, 1002, 1003), $links)
+$id = [AmFakeTaskDialog]::Show($manifest, $title, 'The publisher of this add-in could not be verified. What do you want to do?', $content, $texts, [int[]]@(1001, 1002, 1003), $links, $owner)
 Remove-Item -LiteralPath $manifest -Force -ErrorAction SilentlyContinue
 exit $id
 '@
@@ -258,10 +273,11 @@ exit $id
         $bodyPyRevit = "Name: pyRevit Loader`nAssembly: C:\Example\pyRevit\PyRevitLoader.dll"
 
         # Starts the child and waits until its dialog window with the given title is visible. Returns the process.
-        function Start-FakeDialog([string]$Title, [string]$Content, [bool]$Links = $false) {
+        function Start-FakeDialog([string]$Title, [string]$Content, [bool]$Links = $false, [bool]$MinimizedOwner = $false) {
             [Environment]::SetEnvironmentVariable('AM_FAKE_TITLE', $Title, 'Process')
             [Environment]::SetEnvironmentVariable('AM_FAKE_CONTENT', $Content, 'Process')
             [Environment]::SetEnvironmentVariable('AM_FAKE_LINKS', $(if ($Links) { '1' } else { '0' }), 'Process')
+            [Environment]::SetEnvironmentVariable('AM_FAKE_OWNER', $(if ($MinimizedOwner) { 'min' } else { '' }), 'Process')
             # CreateNoWindow, not "-WindowStyle Hidden": a hidden start would also hide the dialog window.
             $psi = New-Object System.Diagnostics.ProcessStartInfo
             $psi.FileName = 'powershell.exe'
@@ -355,6 +371,77 @@ exit $id
         }
         Stop-Fake $p
 
+        # B7. The dialog is owned by a MINIMIZED main window (the test Revit started with -Minimized). The helper finds
+        # the dialog by process id, not by the foreground window, so it is answered in the same way.
+        Add-Type -Namespace AmTest -Name WinState -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h); [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr h, int cmd);'
+        $fd = Start-FakeDialog 'Security - Unsigned Add-In' $bodyPlain $true $true
+        $p = $fd.Process
+        Assert-True 'B7: the fake dialog with a minimized owner window is up' $fd.Up "the dialog window did not appear (child exited: $($p.HasExited))"
+        if ($fd.Up) {
+            $p.Refresh()
+            Assert-True 'B7: the owner window of the dialog is minimized' ([AmTest.WinState]::IsIconic($p.MainWindowHandle)) "MainWindowHandle=$($p.MainWindowHandle)"
+            $r = Resolve-AddinSecurityPrompt -RevitPid $p.Id
+            Assert-True 'B7: minimized owner -> status Answered' ($r.Status -eq 'Answered' -and $r.Method -eq 'TDM_CLICK_BUTTON') $r
+            $closed = $p.WaitForExit(15000)
+            Assert-True 'B7: the child exited with button 1003 (Do Not Load)' ($closed -and $p.ExitCode -eq 1003) "exit code $($p.ExitCode)"
+        }
+        Stop-Fake $p
+
+
+        # B8. The dialog is HIDDEN (Windows hides the pop-up windows of a minimized owner window). The window still
+        # exists, and Revit still waits on it. The helper must find it, answer it with 1003, and not take a hidden
+        # window for a closed one.
+        $fd = Start-FakeDialog 'Security - Unsigned Add-In' $bodyPlain $true
+        $p = $fd.Process
+        Assert-True 'B8: the fake dialog is up' $fd.Up "the dialog window did not appear (child exited: $($p.HasExited))"
+        if ($fd.Up) {
+            $dw = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id)) | Where-Object { $_.Title -eq 'Security - Unsigned Add-In' })
+            [void][AmTest.WinState]::ShowWindow([IntPtr]$dw[0].Hwnd, 0)   # SW_HIDE
+            Start-Sleep -Milliseconds 300
+            $vis = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id)) | Where-Object { $_.Title -eq 'Security - Unsigned Add-In' }).Count
+            $all = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id), $true) | Where-Object { $_.Title -eq 'Security - Unsigned Add-In' })
+            Assert-True 'B8: the dialog is hidden now: the visible-only list is empty, the list with hidden windows still holds it' ($vis -eq 0 -and $all.Count -eq 1 -and -not $all[0].Visible) "visible=$vis all=$($all.Count)"
+            Assert-True 'B8: a hidden window is not "closed" (IsOpen is true while the window exists)' ([AmAddinPromptNative]::IsOpen($all[0].Hwnd)) $null
+            $r = Resolve-AddinSecurityPrompt -RevitPid $p.Id
+            Assert-True 'B8: hidden dialog -> status Answered by TDM_CLICK_BUTTON (it is shown again without activation, read, then pressed)' ($r.Status -eq 'Answered' -and $r.Method -eq 'TDM_CLICK_BUTTON') $r
+            $closed = $p.WaitForExit(15000)
+            Assert-True 'B8: the child exited with button 1003 (Do Not Load), the window is destroyed, not only hidden' ($closed -and $p.ExitCode -eq 1003) "exit code $($p.ExitCode)"
+        }
+        Stop-Fake $p
+
+        # B9. A hidden dialog that names pyRevit is never pressed: PyRevit, or Unconfirmed when UI Automation cannot read it. Never Answered.
+        $fd = Start-FakeDialog 'Security - Unsigned Add-In' $bodyPyRevit
+        $p = $fd.Process
+        Assert-True 'B9: the fake pyRevit dialog is up' $fd.Up "the dialog window did not appear (child exited: $($p.HasExited))"
+        if ($fd.Up) {
+            $dw = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id)) | Where-Object { $_.Title -eq 'Security - Unsigned Add-In' })
+            [void][AmTest.WinState]::ShowWindow([IntPtr]$dw[0].Hwnd, 0)   # SW_HIDE
+            Start-Sleep -Milliseconds 300
+            $r = Resolve-AddinSecurityPrompt -RevitPid $p.Id
+            Assert-True 'B9: hidden pyRevit dialog -> status PyRevit (it is shown again and read), nothing pressed; never Answered' ($r.Status -eq 'PyRevit' -and $r.Method -eq '') $r
+            $vis9 = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id)) | Where-Object { $_.Title -eq 'Security - Unsigned Add-In' }).Count
+            Assert-True 'B9: the pyRevit dialog is visible again, so the user can see it' ($vis9 -eq 1) "visible=$vis9"
+            Start-Sleep -Milliseconds 800
+            Assert-True 'B9: nothing was pressed: the dialog still exists' (-not $p.HasExited) "child exited with $($p.ExitCode)"
+        }
+        Stop-Fake $p
+
+        # B10. A hidden dialog with another title is not touched (the hidden-window rule is only for the two security titles).
+        $fd = Start-FakeDialog 'Some Other Dialog' $bodyPlain
+        $p = $fd.Process
+        Assert-True 'B10: the fake dialog with another title is up' $fd.Up "the dialog window did not appear (child exited: $($p.HasExited))"
+        if ($fd.Up) {
+            $dw = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id)) | Where-Object { $_.Title -eq 'Some Other Dialog' })
+            [void][AmTest.WinState]::ShowWindow([IntPtr]$dw[0].Hwnd, 0)
+            Start-Sleep -Milliseconds 300
+            $r = Resolve-AddinSecurityPrompt -RevitPid $p.Id
+            Assert-True 'B10: hidden dialog with another title -> status None' ($r.Status -eq 'None') $r
+            Start-Sleep -Milliseconds 500
+            Assert-True 'B10: nothing was pressed' (-not $p.HasExited) "child exited with $($p.ExitCode)"
+            $vis10 = @([AmAddinPromptNative]::TopLevel([uint32[]]@([uint32]$p.Id)) | Where-Object { $_.Title -eq 'Some Other Dialog' }).Count
+            Assert-True 'B10: the window was not shown again (it stays hidden)' ($vis10 -eq 0) "visible=$vis10"
+        }
+        Stop-Fake $p
 
         # ======================================================== C. Update-AddinPromptState: what -Start calls on every poll
         # The state names the process that -Start started. Only that process is answered.

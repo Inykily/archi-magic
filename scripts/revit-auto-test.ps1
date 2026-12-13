@@ -30,6 +30,9 @@
     Always Load for pyRevit. On timeout, when the started process never
     registered with the agent host, it prints the exact Stop-Process command
     for that one pid and does not run it.
+    With -Minimized the Revit window starts minimized (never hidden, so a
+    dialog stays visible in the task bar). The dialog poll still runs: it finds
+    the dialog by process id, not by the foreground window.
 
   (default) -RevitPid <pid> -Script <file.py>[,<file.py>...]
     1. finds pyrevit.exe (pyRevit 7) and checks that exactly one Revit runs
@@ -41,6 +44,13 @@
     3. writes a marker file with the old policy, sets "auto", runs each script
        with --mode=modify, and in "finally" sets the old policy back, reads it
        again to verify, and deletes the marker only when the policy is back.
+    4. each run has a watchdog (-RunTimeoutSec). The CLI runs as a child
+       process. Every 2 s the script reads the Revit journal and prints each NEW
+       TaskDialog once. The run then waits: the user can answer the dialog in
+       Revit. In this mode the script never answers a dialog (only -Start
+       does). When the time is over, it ends ONLY the CLI child process
+       (never Revit), records the run as TIMEOUT, skips the remaining
+       scripts and restores the policy.
 
   -Stop -RevitPid <pid>
     Runs the preflight. Stops the Revit only when its active document is a file
@@ -92,6 +102,17 @@
   process; never Always Load, never Load Once). Attach mode (-RevitPid) never
   answers a dialog.
 
+.PARAMETER Minimized
+  With -Start: starts the Revit window minimized (Start-Process -WindowStyle
+  Minimized). It is never hidden. A dialog still shows in the task bar.
+
+.PARAMETER RunTimeoutSec
+  Watchdog for each agent run, in seconds. Default 1800. When it passes, the
+  CLI child process ends and the run counts as TIMEOUT (exit code 4). Revit is
+  not touched. Note: "pyrevit agent run" has its own --timeout=<seconds>
+  (default 300, max 3600) that stops the script inside Revit. This helper does
+  not set it. The watchdog covers a run that waits on a Revit dialog.
+
 .PARAMETER Stop
   Stops the test Revit with the given -RevitPid (see above).
 
@@ -122,7 +143,7 @@
   Exit codes: 0 all runs ok (or Start/Stop done). 1 a check failed or Start
   timed out, or Start found a Security dialog about pyRevit (nothing changed,
   nothing closed). 2 a test run failed (policy restored). 3 the policy could
-  not be restored.
+  not be restored. 4 a run hit -RunTimeoutSec (policy restored).
 #>
 [CmdletBinding()]
 param(
@@ -133,6 +154,9 @@ param(
     [string]$OutDir,
     [string]$TestDir,
     [switch]$Start,
+    [switch]$Minimized,
+    [ValidateRange(5, 86400)]
+    [int]$RunTimeoutSec = 1800,
     [ValidatePattern('^\d{4}$')]
     [string]$RevitYear,
     [string]$Template,
@@ -266,12 +290,12 @@ function Get-JournalDialogs([string]$Year, [datetime]$Since) {
 }
 
 # Prints each start-up dialog from the journal once. Never clicks anything.
-function Write-JournalDialogs([string]$Year, [datetime]$Since, [hashtable]$Told) {
+function Write-JournalDialogs([string]$Year, [datetime]$Since, [hashtable]$Told, [bool]$SkipSecurity = $false) {
     foreach ($d in @(Get-JournalDialogs $Year $Since)) {
         if ($Told.ContainsKey($d.Id)) { continue }
         $Told[$d.Id] = $true
         # The add-in security dialog is answered by this script (see Update-AddinPrompts): do not ask the user.
-        if ($d.Id -match '^TaskDialog_Security_' -and -not $KeepAddinPrompts -and $null -ne $script:PromptState -and $script:PromptState.Skipped.Count -gt 0) { continue }
+        if ($SkipSecurity -and $d.Id -match '^TaskDialog_Security_') { continue }
         Write-Host "Revit shows a dialog (journal): $($d.Id) - ""$($d.Title)"". Ask the user to answer it in Revit. Still waiting (nothing is clicked by this script)." -ForegroundColor Yellow
     }
 }
@@ -333,6 +357,11 @@ function Update-AddinPrompts {
     }
 }
 
+# True when this script has answered an add-in security dialog in the test Revit (then Write-JournalDialogs does not ask the user for it).
+function Test-AddinPromptAnswered {
+    return ((-not $KeepAddinPrompts) -and ($null -ne $script:PromptState) -and ($script:PromptState.Skipped.Count -gt 0))
+}
+
 # Sleeps $Seconds in steps of one second and polls the add-in security dialog at each step.
 function Wait-WithPrompts([int]$Seconds) {
     for ($i = 0; $i -lt $Seconds; $i++) {
@@ -341,7 +370,93 @@ function Wait-WithPrompts([int]$Seconds) {
     }
 }
 
+# Builds one command-line string from an argument list (Windows rules of
+# CommandLineToArgvW). Pure function. An empty argument becomes "".
+function ConvertTo-ArgString([string[]]$Arguments) {
+    if ($null -eq $Arguments) { return '' }
+    $parts = @()
+    foreach ($a in @($Arguments)) {
+        if ($null -eq $a) { $a = '' }
+        if ($a.Length -gt 0 -and $a -notmatch '[\s"]') { $parts += $a; continue }
+        $sb = New-Object System.Text.StringBuilder
+        [void]$sb.Append('"')
+        $slashes = 0
+        foreach ($ch in $a.ToCharArray()) {
+            if ($ch -eq [char]'\') { $slashes++; continue }
+            if ($ch -eq [char]'"') {
+                [void]$sb.Append([char]'\', ($slashes * 2 + 1))
+                [void]$sb.Append('"')
+            } else {
+                if ($slashes -gt 0) { [void]$sb.Append([char]'\', $slashes) }
+                [void]$sb.Append($ch)
+            }
+            $slashes = 0
+        }
+        if ($slashes -gt 0) { [void]$sb.Append([char]'\', $slashes * 2) }
+        [void]$sb.Append('"')
+        $parts += $sb.ToString()
+    }
+    return ($parts -join ' ')
+}
+
+# Reads the Revit year from a Revit.exe path, for example
+# "C:\Program Files\Autodesk\Revit 2026\Revit.exe" gives "2026".
+# Returns $null when the path has no year. Pure function.
+function Get-RevitYearFromPath([string]$Path) {
+    if (-not $Path) { return $null }
+    $m = [regex]::Match($Path, 'Revit\s+(\d{4})(?!\d)', 'IgnoreCase')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return $null
+}
+
+# Runs a program as a child process and waits at most $TimeoutSec. Reads stdout
+# and stderr asynchronously (no pipe deadlock). Every 2 s it calls $OnPoll (a
+# scriptblock, may be $null). When the time is over it ends ONLY that child
+# process and its own child processes. Returns ExitCode, Stdout, Stderr,
+# TimedOut and ProcId.
+function Invoke-CliWatched([string]$Exe, [string[]]$Arguments, [int]$TimeoutSec, [scriptblock]$OnPoll) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Exe
+    $psi.Arguments = ConvertTo-ArgString $Arguments
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.RedirectStandardInput = $true
+    $psi.CreateNoWindow = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    $procId = $proc.Id
+    $proc.StandardInput.Close()
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $timedOut = $false
+    while (-not $proc.WaitForExit(2000)) {
+        if ($OnPoll) { try { & $OnPoll } catch { } }
+        if ((Get-Date) -ge $deadline) { $timedOut = $true; break }
+    }
+    if ($timedOut) {
+        # Child tree only. Never Revit.
+        & taskkill.exe /PID $procId /T /F 2>&1 | Out-Null
+        [void]$proc.WaitForExit(5000)
+    }
+    $stdout = ''
+    $stderr = ''
+    if ($outTask.Wait(5000)) { $stdout = $outTask.Result }
+    if ($errTask.Wait(5000)) { $stderr = $errTask.Result }
+    $code = -1
+    if ($proc.HasExited) { $code = $proc.ExitCode }
+    $proc.Dispose()
+    return [pscustomobject]@{
+        ExitCode = $code
+        Stdout   = $stdout
+        Stderr   = $stderr
+        TimedOut = $timedOut
+        ProcId   = $procId
+    }
+}
+
 $script:Exe = Find-PyRevit
+if ($Minimized -and -not $Start) { Stop-Check '-Minimized is only for -Start.' }
 
 # ---- Restore mode ---------------------------------------------------------
 if ($Restore) {
@@ -423,6 +538,7 @@ if ($Start) {
         } else {
             Write-Host '  Security dialog: answered with Do Not Load in the test Revit only (-KeepAddinPrompts turns this off)'
         }
+        if ($Minimized) { Write-Host '  Window   : minimized (not hidden)' }
         exit 0
     }
     New-Item -ItemType Directory -Force -Path $TestDir | Out-Null
@@ -430,7 +546,9 @@ if ($Start) {
     Write-Host "Starting Revit $RevitYear with the copy: $copy"
     $startedAt = Get-Date
     $pidsBefore = @(Get-Process -Name Revit -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
-    $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -PassThru
+    $style = 'Normal'
+    if ($Minimized) { $style = 'Minimized' }   # never Hidden: a dialog must stay visible
+    $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -WindowStyle $style -PassThru
     if ($script:AddinLibOk) { $script:PromptState = New-AddinPromptState -StartedPid $proc.Id -PidsBefore $pidsBefore -CopyName ([System.IO.Path]::GetFileName($copy)) }
     $jTold = @{}
 
@@ -444,12 +562,12 @@ if ($Start) {
             $now = Get-AgentSessions
             if ($now.Count -gt 0) { $newPid = [int]$now[0].pid; if ($null -ne $script:PromptState) { $script:PromptState.AgentPid = $newPid } }
         } catch { }
-        if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold }
+        if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered) }
     }
     if (-not $newPid) {
         Update-AddinPrompts
         Write-Host 'TIMEOUT: the agent host did not list the new Revit within 5 minutes. The Revit may still start; nothing was closed.' -ForegroundColor Red
-        Write-JournalDialogs $RevitYear $startedAt $jTold
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
         Write-NotRegistered $proc.Id
         exit 1
     }
@@ -497,13 +615,13 @@ if ($Start) {
             }
         }
         Update-AddinPrompts
-        Write-JournalDialogs $RevitYear $startedAt $jTold
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
         Wait-WithPrompts 15
     }
     if (-not $ready) {
         Write-Host 'TIMEOUT: Revit did not answer within 10 minutes. Last answer:' -ForegroundColor Red
         Write-Host $ctx
-        Write-JournalDialogs $RevitYear $startedAt $jTold
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
         exit 1
     }
     Update-AddinPrompts
@@ -599,8 +717,25 @@ function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
     $before = Get-RunIds
     $args2 = @('agent', 'run', $File, "--mode=$Mode", "--revit=$RevitPid", '--title', $Title)
     if ($Engine) { $args2 += "--engine=$Engine" }
-    $stdout = (& $script:Exe @args2) -join "`n"
-    $code = $LASTEXITCODE
+    # Dialogs that are already in the journal are not new: mark them as told.
+    $year = $RevitYear
+    $revitStart = Get-Date
+    if (-not $year) {
+        try { $year = Get-RevitYearFromPath (Get-Process -Id $RevitPid).Path } catch { }
+    }
+    try { $revitStart = (Get-Process -Id $RevitPid).StartTime } catch { }
+    $told = @{}
+    $onPoll = $null
+    if ($year) {
+        foreach ($d in @(Get-JournalDialogs $year $revitStart)) { $told[$d.Id] = $true }
+        $onPoll = { Write-JournalDialogs $year $revitStart $told }.GetNewClosure()
+    }
+    $cli = Invoke-CliWatched $script:Exe $args2 $RunTimeoutSec $onPoll
+    $stdout = ($cli.Stdout.TrimEnd() -split "\r?\n") -join "`n"
+    $code = $cli.ExitCode
+    if ($cli.TimedOut) {
+        Write-Host "TIMEOUT: the run '$Title' did not end in $RunTimeoutSec s. Only the CLI child process (pid $($cli.ProcId)) was ended. Revit was not touched. A dialog may wait in Revit: ask the user." -ForegroundColor Red
+    }
     $after = Get-RunIds
     $new = @($after | Where-Object { $before -notcontains $_ } | Sort-Object)
     $resp = $null
@@ -608,7 +743,7 @@ function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
         $respFile = Join-Path (Join-Path $RunsDir $new[-1]) 'response.json'
         if (Test-Path -LiteralPath $respFile) { $resp = Get-Content -LiteralPath $respFile -Raw | ConvertFrom-Json }
     }
-    return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Response = $resp }
+    return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Response = $resp; TimedOut = $cli.TimedOut }
 }
 
 # Check 2: the active document must be new and unsaved, detached, or a file
@@ -628,6 +763,7 @@ function Test-SafeDocument([switch]$Strict) {
         }
     }
     $r = Invoke-AgentRun $preflightPath 'query' 'auto-test: preflight'
+    if ($r.TimedOut) { return "preflight query timed out after $RunTimeoutSec s" }
     if (-not $r.Response -or $r.Response.status -ne 'ok') { return "preflight query failed (exit $($r.ExitCode))" }
     $d = $r.Response.result
     $path = [string]$d.path_name
@@ -671,6 +807,7 @@ if ($DryRun) {
     Write-Host "  Policy now  : $oldPolicy (would go to auto, then back to $oldPolicy)"
     Write-Host "  Out folder  : $OutDir"
     Write-Host "  Test folder : $TestDir"
+    Write-Host "  Run timeout : $RunTimeoutSec s per run (watchdog)"
     Write-Host '  Steps       : marker file; set auto; for each script: preflight query, then modify run; finally restore + verify + delete marker'
     foreach ($p in $scriptPaths) { Write-Host "  Script      : $p" }
     exit 0
@@ -714,8 +851,11 @@ try {
             $r = Invoke-AgentRun $p 'modify' "auto-test: $name"
             $runId = $null; $status = 'unknown'
             if ($r.Response) { $runId = $r.Response.run_id; $status = $r.Response.status }
-            $summary += [pscustomobject]@{ script = $name; run_id = $runId; status = $status; exit_code = $r.ExitCode; note = $null }
+            $note = $null
+            if ($r.TimedOut) { $status = 'TIMEOUT'; $note = "no end within $RunTimeoutSec s; CLI child process ended; remaining scripts skipped" }
+            $summary += [pscustomobject]@{ script = $name; run_id = $runId; status = $status; exit_code = $r.ExitCode; note = $note }
             Write-Host "  $name : status=$status exit=$($r.ExitCode) run=$runId"
+            if ($r.TimedOut) { $exit = 4; break }
             if ($r.ExitCode -ne 0 -or $status -ne 'ok') { $exit = 2; break }
         }
     }
