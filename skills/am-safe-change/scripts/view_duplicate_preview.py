@@ -43,8 +43,20 @@ def duplicate_name(pattern, name, index, source_id):
     return result
 
 
+def stable_numbers(value):
+    """Round floats to 12 significant digits as text. IronPython and CPython print the same double with
+    different digits (Revit 2026 live check, #141), so the raw json text would give two digests."""
+    if isinstance(value, float):
+        return "float:%.12g" % value
+    if isinstance(value, dict):
+        return dict((key, stable_numbers(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return [stable_numbers(item) for item in value]
+    return value
+
+
 def snapshot_digest(snapshot):
-    data = json.dumps(snapshot, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+    data = json.dumps(stable_numbers(snapshot), sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
     if len(data) > MAX_BYTES:
         raise ValueError("The Revit snapshot exceeds 2 MiB.")
     return hashlib.sha256(data.encode("ascii")).hexdigest()

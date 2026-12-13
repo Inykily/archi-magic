@@ -33,7 +33,8 @@ a fresh preview must propose nothing.
 result = {"status": "applied" | "no_changes" | "verified" | "stopped" |
           "transaction_unresolved", ...}
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
-Not verified live: written and tested with a fake Revit only.
+Verified live in Revit 2026 (pyRevit 7.0.0, IronPython, template copy) for grid and overall rows.
+Opening rows are not verified.
 """
 from pyrevit.api import DB
 
