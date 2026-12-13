@@ -88,38 +88,38 @@ def normalized_snapshot(data, now):
     return None
 
 
-def state_path(session_id):
+def state_path(session_id, home=None):
     # Session IDs are untrusted input. Use a digest as a safe local filename.
     import hashlib
     key = hashlib.sha256(str(session_id or "unknown").encode("utf-8", "replace")).hexdigest()
-    folder = codex_home() / "usage-guard"
+    folder = (Path(home) if home is not None else codex_home()) / "usage-guard"
     folder.mkdir(parents=True, exist_ok=True)
     return folder / (key + ".json")
 
 
-def read_state(session_id):
+def read_state(session_id, home=None):
     try:
-        state = json.loads(state_path(session_id).read_text(encoding="utf-8"))
+        state = json.loads(state_path(session_id, home).read_text(encoding="utf-8"))
         return state if isinstance(state, dict) else {}
     except (OSError, ValueError, TypeError):
         return {}
 
 
-def write_state(session_id, state):
-    target = state_path(session_id)
+def write_state(session_id, state, home=None):
+    target = state_path(session_id, home)
     temporary = target.with_suffix(".tmp")
     temporary.write_text(json.dumps(state), encoding="utf-8")
     temporary.replace(target)
 
 
-def clear_state(session_id):
+def clear_state(session_id, home=None):
     try:
-        state_path(session_id).unlink(missing_ok=True)
+        state_path(session_id, home).unlink(missing_ok=True)
     except OSError:
         pass
 
 
-def handle(data, now):
+def handle(data, now, state_home=None, schedule_resume=True):
     event = data.get("hook_event_name")
     if event not in ("UserPromptSubmit", "PostToolUse"):
         return {}
@@ -128,20 +128,21 @@ def handle(data, now):
     snapshot = normalized_snapshot(data, now)
     left = snapshot.get("remaining_percent") if snapshot else None
     reset_at = snapshot.get("reset_at") if snapshot else None
-    state = read_state(session_id)
+    state = read_state(session_id, state_home)
     if state.get("reset_at") and state["reset_at"] <= now:
-        clear_state(session_id)
+        clear_state(session_id, state_home)
         state = {}
     prompt = data.get("prompt", data.get("prompt_text", ""))
     override = OVERRIDE.match(prompt) if isinstance(prompt, str) else None
     if override:
         # Explicit, session-scoped user override; it expires at quota reset.
-        write_state(session_id, {"override": True, "reset_at": reset_at})
-        try:
-            import resume_queue
-            resume_queue.cancel(provider_id, session_id)
-        except (ImportError, AttributeError, OSError, ValueError, TypeError):
-            pass
+        write_state(session_id, {"override": True, "reset_at": reset_at}, state_home)
+        if schedule_resume:
+            try:
+                import resume_queue
+                resume_queue.cancel(provider_id, session_id)
+            except (ImportError, AttributeError, OSError, ValueError, TypeError):
+                pass
         return {"systemMessage": "Usage guard override enabled for this session until quota reset."}
     if state.get("override"):
         return {}
@@ -150,10 +151,10 @@ def handle(data, now):
         left = 0 if left is None else left
     if left is None or left >= THRESHOLD:
         if paused:
-            clear_state(session_id)
+            clear_state(session_id, state_home)
         return {}
     msg = f"Provider quota below 20% ({left:.2f}% remaining in the tightest window)."
-    write_state(session_id, {"paused": True, "reset_at": reset_at})
+    write_state(session_id, {"paused": True, "reset_at": reset_at}, state_home)
     if event == "UserPromptSubmit":
         return {"decision": "block", "reason": msg +
                 " Paused until reset. To continue now, submit: override usage guard: <reason>."}
@@ -165,11 +166,12 @@ def handle(data, now):
         "If a branch or destination is uncertain, leave it local and report the blocker. "
         "Record the pending user task for continuation after reset, then end the turn."
     )
-    try:
-        import resume_queue
-        resume_queue.enqueue(provider_id, session_id, reset_at, data.get("cwd"))
-    except (ImportError, AttributeError, OSError, ValueError, TypeError):
-        pass
+    if schedule_resume:
+        try:
+            import resume_queue
+            resume_queue.enqueue(provider_id, session_id, reset_at, data.get("cwd"))
+        except (ImportError, AttributeError, OSError, ValueError, TypeError):
+            pass
     return {"systemMessage": msg + " Wrap up and pause until reset.",
             "hookSpecificOutput": {"hookEventName": event, "additionalContext": instructions}}
 
