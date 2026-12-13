@@ -13,7 +13,9 @@ $helper = Join-Path $PSScriptRoot '..\revit-auto-test.ps1'
 $tokens = $null; $errs = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $helper), [ref]$tokens, [ref]$errs)
 Check ($errs.Count -eq 0) 'helper parses'
-foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'ConvertTo-ArgString', 'Get-RevitYearFromPath', 'Invoke-CliWatched', 'Select-LiveRevitSessions', 'Test-RevitMainWindow') {
+# The shared runner (ConvertTo-ArgString, Invoke-CliWatched) lives in scripts/lib/am-run-watched.ps1.
+. (Join-Path $PSScriptRoot '..\lib\am-run-watched.ps1')
+foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'Get-RevitYearFromPath', 'Select-LiveRevitSessions', 'Test-RevitMainWindow') {
     $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true) | Select-Object -First 1
     Check ($null -ne $fn) "function $name found"
     if ($fn) { . ([scriptblock]::Create($fn.Extent.Text)) }
