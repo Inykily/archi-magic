@@ -309,6 +309,16 @@ try {
     $x = Rec $approved @{ FiveHour = 93; FiveHourResetsAt = (Iso (Plus 600)) } (Plus 121)
     Assert-Equal 'approval: approval from an earlier window does not carry over' { $x.pausedUntil } (Iso (Plus 602))
 
+    # one approval covers one window only
+    $both = New-TestState @{ readings = @{ fiveHour = (New-Reading 92 (Plus 120)); weekly = (New-Reading 95 (Plus 3000)) }
+        overageApproval = @{ window = 'weekly'; windowResetsAt = (Iso (Plus 3000)); approvedAt = (Iso (Plus -3)) } }
+    $x = Rec $both @{ FiveHour = 92; FiveHourResetsAt = (Iso (Plus 120)); Weekly = 95; WeeklyResetsAt = (Iso (Plus 3000)) }
+    Assert-Equal 'approval of weekly: the five-hour window still pauses until its own reset' { $x.pausedUntil } (Iso (Plus 122))
+    $both = New-TestState @{ readings = @{ fiveHour = (New-Reading 92 (Plus 120)); weekly = (New-Reading 95 (Plus 3000)) }
+        overageApproval = @{ window = 'fiveHour'; windowResetsAt = (Iso (Plus 120)); approvedAt = (Iso (Plus -3)) } }
+    $x = Rec $both @{ FiveHour = 92; FiveHourResetsAt = (Iso (Plus 120)); Weekly = 95; WeeklyResetsAt = (Iso (Plus 3000)) }
+    Assert-Equal 'approval of five-hour: the weekly window still pauses until its own reset' { $x.pausedUntil } (Iso (Plus 3002))
+
     # no resetsAt
     $x = Rec $blank @{ FiveHour = 90 }
     Assert-True 'no resetsAt: 90 percent gives no time and resumeUnknown' { $null -eq $x.pausedUntil -and $x.resumeUnknown -eq $true }

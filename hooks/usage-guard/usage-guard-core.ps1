@@ -328,8 +328,9 @@ function Update-UsageGuardState($State, [hashtable]$Reading, [datetime]$Now) {
     #     when PlanStatus is given or a percent is given.
     #   - A window with no valid percent in the call keeps its old reading.
     #
-    # Pause rule: when a window is over its threshold and no overage approval is valid,
-    # pausedUntil = the latest resetsAt among the over windows + the buffer.
+    # Pause rule: when a window is over its threshold and no valid overage approval
+    # covers that window, pausedUntil = the latest resetsAt among those windows + the buffer.
+    # One approval covers one window (the one it names).
     # If any over window has no resetsAt, pausedUntil is null and resumeUnknown is true.
     # In every other case the pause and the wrap-up mark are cleared.
     # The wrap-up mark is kept when a new pause replaces an old one, so a resume that
@@ -377,8 +378,13 @@ function Update-UsageGuardState($State, [hashtable]$Reading, [datetime]$Now) {
         $s.planStatusAt = $nowText
     }
 
+    # A valid approval covers its own window only. The other window can still pause.
     $over = @(Get-UsageOverWindows $s $Now)
-    if ($over.Count -gt 0 -and -not (Test-OverageApprovalValid $s $Now)) {
+    if (Test-OverageApprovalValid $s $Now) {
+        $approvedWindow = [string]$s.overageApproval.window
+        $over = @($over | Where-Object { $_ -ne $approvedWindow })
+    }
+    if ($over.Count -gt 0) {
         $cfg = Get-UsageGuardConfig $s
         $latest = $null
         $unknown = $false
@@ -441,4 +447,305 @@ function Get-ResumePlan($State, [datetime]$Now, $Adapter, [TimeZoneInfo]$TimeZon
     if ($inSession.Trim() -ne '' -and $waitMinutes -le $cfg['InSessionMaxMinutes']) { $plan.Method = 'in-session-timer' }
     elseif ($scheduled.Trim() -ne '') { $plan.Method = 'scheduled-task' }
     return $plan
+}
+
+# ---------------------------------------------------------------------------
+# Adapters, decision and nudge text
+# ---------------------------------------------------------------------------
+# An adapter is a data file (adapters/<name>.psd1) with these keys. All are required.
+#   Name             text, equal to the file name without .psd1
+#   HasUsageSource   true or false. True when the provider gives a usage reading.
+#   ReadUsage        text for the model: how to read usage. The first sentence is the action.
+#   ResumeInSession  text, or empty when the provider has no in-session timer
+#   ResumeScheduled  text, or empty when the provider has no scheduled task
+#   ResumeNotify     text for the fallback: tell the user
+#   Hooks            array of hook event names the adapter uses (can be empty)
+# Limits: each text has at most 50 words. The first sentence of ReadUsage has at most 20
+# words (a nudge has at most 60 words and must hold the command line, see New-UsageGuardNudge).
+# A text has ASCII characters only.
+
+function Get-UsageGuardLimits {
+    return @{ TextWords = 50; NudgeWords = 60; FirstSentenceWords = 20; NoSourceDays = 7; NotApplicableHours = 24 }
+}
+
+function Get-UsageGuardWordCount([string]$Text, [switch]$QuotedAsOne) {
+    # Count the words of a text (split on white space). With -QuotedAsOne, each
+    # double-quoted part counts as ONE word, so a path with spaces is one word.
+    if ([string]::IsNullOrWhiteSpace($Text)) { return 0 }
+    $t = $Text
+    if ($QuotedAsOne) { $t = [regex]::Replace($t, '"[^"]*"', 'Q') }
+    return @($t -split '\s+' | Where-Object { $_ -ne '' }).Count
+}
+
+function Get-UsageGuardFirstSentence([string]$Text) {
+    # The text up to the first . ! or ? that ends a word. The whole text when there is none.
+    if ([string]::IsNullOrWhiteSpace($Text)) { return '' }
+    $m = [regex]::Match($Text.Trim(), '^.+?[.!?](?=\s|$)')
+    if ($m.Success) { return $m.Value.Trim() }
+    return $Text.Trim()
+}
+
+function Test-UsageGuardAscii([string]$Text) {
+    if ($null -eq $Text) { return $true }
+    foreach ($c in $Text.ToCharArray()) { if ([int]$c -gt 127) { return $false } }
+    return $true
+}
+
+function Import-UsageGuardAdapter([string]$Name, [string]$Dir) {
+    # Read adapters/<Name>.psd1 as data. $Dir defaults to the adapters folder beside this file.
+    # Throws when the name is not a plain name, when the file is missing, or when it is not data.
+    if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') { throw "bad adapter name: '$Name'" }
+    if (-not $Dir) { $Dir = Join-Path $PSScriptRoot 'adapters' }
+    $path = Join-Path $Dir ($Name + '.psd1')
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "adapter file not found: $path" }
+    return (Import-PowerShellDataFile -LiteralPath $path)
+}
+
+function Test-UsageGuardAdapter([hashtable]$Adapter, [string]$ExpectedName) {
+    # The list of contract problems. An empty list means the adapter is valid.
+    # $ExpectedName (the file name without .psd1) is optional. When it is given, Name must equal it.
+    # Wrap the call in @() to get an array.
+    $limits = Get-UsageGuardLimits
+    $problems = New-Object System.Collections.Generic.List[string]
+    if ($null -eq $Adapter -or $Adapter.Count -eq 0) { return @('the adapter is empty') }
+
+    foreach ($key in @('Name', 'HasUsageSource', 'ReadUsage', 'ResumeInSession', 'ResumeScheduled', 'ResumeNotify', 'Hooks')) {
+        if (-not $Adapter.ContainsKey($key)) { $problems.Add("missing key $key") }
+    }
+
+    if ($Adapter.ContainsKey('Name')) {
+        $n = $Adapter['Name']
+        if ($n -isnot [string] -or $n -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') { $problems.Add('Name must be a plain name (letters, digits, - and _)') }
+        elseif ($ExpectedName -and $n -cne $ExpectedName) { $problems.Add("Name '$n' differs from the file name '$ExpectedName'") }
+    }
+    if ($Adapter.ContainsKey('HasUsageSource') -and $Adapter['HasUsageSource'] -isnot [bool]) {
+        $problems.Add('HasUsageSource must be $true or $false')
+    }
+
+    foreach ($key in @('ReadUsage', 'ResumeInSession', 'ResumeScheduled', 'ResumeNotify')) {
+        if (-not $Adapter.ContainsKey($key)) { continue }
+        $v = $Adapter[$key]
+        if ($v -isnot [string]) { $problems.Add("$key must be text"); continue }
+        if (($key -eq 'ReadUsage' -or $key -eq 'ResumeNotify') -and [string]::IsNullOrWhiteSpace($v)) { $problems.Add("$key must not be empty"); continue }
+        if ((Get-UsageGuardWordCount $v) -gt $limits.TextWords) { $problems.Add("$key has more than $($limits.TextWords) words") }
+        if (-not (Test-UsageGuardAscii $v)) { $problems.Add("$key has a non-ASCII character") }
+    }
+    if ($Adapter.ContainsKey('ReadUsage') -and $Adapter['ReadUsage'] -is [string]) {
+        $first = Get-UsageGuardFirstSentence $Adapter['ReadUsage']
+        if ((Get-UsageGuardWordCount $first) -gt $limits.FirstSentenceWords) {
+            $problems.Add("the first sentence of ReadUsage has more than $($limits.FirstSentenceWords) words")
+        }
+    }
+
+    if ($Adapter.ContainsKey('Hooks')) {
+        $h = $Adapter['Hooks']
+        if ($h -isnot [array]) { $problems.Add('Hooks must be an array of event names') }
+        else {
+            foreach ($item in $h) {
+                if ($item -isnot [string] -or [string]::IsNullOrWhiteSpace($item)) { $problems.Add('Hooks must hold event names as text') }
+                elseif (-not (Test-UsageGuardAscii $item)) { $problems.Add('Hooks has a non-ASCII character') }
+            }
+        }
+    }
+    return $problems.ToArray()
+}
+
+function Select-UsageGuardAdapterName([string]$Entrypoint, [string]$Dir) {
+    # claude-desktop when the entrypoint text has "desktop" (any case), else claude-cli.
+    # An empty or unknown entrypoint gives claude-cli. The entrypoint is a hint only: the
+    # claude-cli texts also say to call a get_usage tool when there is one.
+    # When $Dir is given and it has no file for the chosen name, the result is claude-cli.
+    $name = 'claude-cli'
+    if ($Entrypoint -and $Entrypoint -match '(?i)desktop') { $name = 'claude-desktop' }
+    if ($Dir -and $name -ne 'claude-cli' -and -not (Test-Path -LiteralPath (Join-Path $Dir ($name + '.psd1')) -PathType Leaf)) { $name = 'claude-cli' }
+    return $name
+}
+
+function New-UsageGuardDecision([string]$Action, [string]$Reason) {
+    return [pscustomobject][ordered]@{ Action = $Action; Reason = $Reason }
+}
+
+function Test-UsageGuardNudgeGate($State, [datetime]$Now, $Config) {
+    # True when there was no nudge yet, or the last nudge is at least one check interval old.
+    $last = ConvertTo-UsageGuardTime (Get-UsageGuardProp $State 'lastNudge')
+    if ($null -eq $last) { return $true }
+    return [bool](($Now - $last).TotalMinutes -ge $Config['CheckIntervalMinutes'])
+}
+
+function Get-UsageGuardDecision($State, [datetime]$Now, $Adapter, [string]$HookEvent, [string]$SessionId) {
+    # What the hook does now. Action is none, check, wrapup, paused, resume or nosource.
+    # Rules, in this order:
+    #   1. The guard is disabled: none.
+    #   2. planStatus is not_applicable and planStatusAt is less than 24 hours old: none.
+    #      (Without a planStatusAt time the status is not trusted and the guard goes on.)
+    #   3. A usage source exists when the adapter says so, or when a reading in the state was
+    #      recorded in the last 7 days. Only rule 6 uses this.
+    #   4. Resume is due: resume, but only when the nudge gate passed or the event is
+    #      PreToolUse. Else none.
+    #   5. Paused (pausedUntil is in the future, or resumeUnknown with a window over its limit):
+    #      no wrapupAnnouncedAt gives wrapup. Else paused on PreToolUse or when the gate passed.
+    #      Else none.
+    #   6. A check is due: with a usage source, check. With none, nosource once per session id
+    #      (needs a session id that differs from noSourceSession). Else none.
+    #   7. Else none.
+    # The nudge gate is open when lastNudge is empty or at least one check interval old.
+    $cfg = Get-UsageGuardConfig $State
+    if (-not $cfg['Enabled']) { return (New-UsageGuardDecision 'none' 'the guard is disabled') }
+
+    $limits = Get-UsageGuardLimits
+    if ((ConvertTo-UsageGuardText (Get-UsageGuardProp $State 'planStatus')) -eq 'not_applicable') {
+        $at = ConvertTo-UsageGuardTime (Get-UsageGuardProp $State 'planStatusAt')
+        if ($null -ne $at -and ($Now - $at).TotalHours -lt $limits.NotApplicableHours) {
+            return (New-UsageGuardDecision 'none' 'the plan has no usage limits (not_applicable)')
+        }
+    }
+
+    $hasSource = $false
+    $flag = Get-UsageGuardProp $Adapter 'HasUsageSource'
+    if ($flag -is [bool] -and $flag) { $hasSource = $true }
+    if (-not $hasSource) {
+        $readings = Get-UsageGuardProp $State 'readings'
+        foreach ($name in @('fiveHour', 'weekly')) {
+            $when = ConvertTo-UsageGuardTime (Get-UsageGuardProp (Get-UsageGuardProp $readings $name) 'recordedAt')
+            if ($null -ne $when -and ($Now - $when).TotalDays -le $limits.NoSourceDays) { $hasSource = $true }
+        }
+    }
+
+    $gate = Test-UsageGuardNudgeGate $State $Now $cfg
+
+    if (Test-UsageResumeDue $State $Now) {
+        if ($gate -or $HookEvent -eq 'PreToolUse') { return (New-UsageGuardDecision 'resume' 'the reset time passed') }
+        return (New-UsageGuardDecision 'none' 'resume is due, the last nudge is recent')
+    }
+
+    $until = ConvertTo-UsageGuardTime (Get-UsageGuardProp $State 'pausedUntil')
+    $paused = ($null -ne $until -and $Now -lt $until)
+    if (-not $paused -and (Get-UsageGuardProp $State 'resumeUnknown') -eq $true -and @(Get-UsageOverWindows $State $Now).Count -gt 0) { $paused = $true }
+    if ($paused) {
+        if ($null -eq (ConvertTo-UsageGuardTime (Get-UsageGuardProp $State 'wrapupAnnouncedAt'))) {
+            return (New-UsageGuardDecision 'wrapup' 'a limit is over and the wrap-up was not announced')
+        }
+        if ($HookEvent -eq 'PreToolUse' -or $gate) { return (New-UsageGuardDecision 'paused' 'a limit is over, work is paused') }
+        return (New-UsageGuardDecision 'none' 'paused, the last nudge is recent')
+    }
+
+    if (Test-UsageCheckDue $State $Now) {
+        if ($hasSource) { return (New-UsageGuardDecision 'check' 'a usage check is due') }
+        if ($SessionId -and $SessionId -ne (ConvertTo-UsageGuardText (Get-UsageGuardProp $State 'noSourceSession'))) {
+            return (New-UsageGuardDecision 'nosource' 'no usage source in this session')
+        }
+        return (New-UsageGuardDecision 'none' 'no usage source, already told in this session')
+    }
+    return (New-UsageGuardDecision 'none' 'nothing to do')
+}
+
+function Format-UsageGuardPercentText($Reading) {
+    # "88%" or "n/a" when there is no reading.
+    $p = ConvertTo-UsageGuardNumber (Get-UsageGuardProp $Reading 'percent')
+    if ($null -eq $p) { return 'n/a' }
+    return ($p.ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) + '%')
+}
+
+function Format-UsageGuardLocalMinute($Value, [TimeZoneInfo]$TimeZone) {
+    # A time as ISO 8601 with offset in $TimeZone (default: local), rounded up to a whole
+    # minute so a shown resume time is never early. Null when there is no time.
+    $t = ConvertTo-UsageGuardTime $Value
+    if ($null -eq $t) { return $null }
+    if ($null -eq $TimeZone) { $TimeZone = [TimeZoneInfo]::Local }
+    $remainder = $t.Ticks % [TimeSpan]::TicksPerMinute
+    if ($remainder -ne 0) { $t = $t.AddTicks([TimeSpan]::TicksPerMinute - $remainder) }
+    $t = [datetime]::SpecifyKind($t, [DateTimeKind]::Utc)
+    $local = [datetime]::SpecifyKind([TimeZoneInfo]::ConvertTimeFromUtc($t, $TimeZone), [DateTimeKind]::Unspecified)
+    $withOffset = New-Object DateTimeOffset -ArgumentList $local, $TimeZone.GetUtcOffset($t)
+    return $withOffset.ToString("yyyy-MM-dd'T'HH:mmzzz", [Globalization.CultureInfo]::InvariantCulture)
+}
+
+function New-UsageGuardNudge($Decision, $State, $Adapter, [string]$GuardDir, [TimeZoneInfo]$TimeZone) {
+    # The short text for the model. An empty text for none or an unknown action.
+    # Limit: 60 words, where a text in double quotes counts as one word (a path can hold spaces).
+    # Every nudge ends with the quoted path of RULES.md. check and resume hold the exact
+    # -Record command line (it has the quoted path of usage-guard.ps1) and the ReadUsage text
+    # of the adapter. wrapup holds the -Status command line: a pause that the status line helper
+    # found has no -Record result, so the model needs -Status to get the resume plan.
+    # check, resume and nosource use ReadUsage. When the whole text would pass
+    # 60 words, only the first sentence of ReadUsage goes in (Test-UsageGuardAdapter limits that
+    # sentence so the nudge always fits). $TimeZone (default: local) is for the resume time.
+    $action = [string](Get-UsageGuardProp $Decision 'Action')
+    if (@('check', 'wrapup', 'paused', 'resume', 'nosource') -notcontains $action) { return '' }
+    if (-not $GuardDir) { $GuardDir = $PSScriptRoot }
+
+    $rules = '"' + (Join-Path $GuardDir 'RULES.md') + '"'
+    $command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $GuardDir 'usage-guard.ps1') +
+        '" -Record -FiveHour <pct> -FiveHourResetsAt <iso> -Weekly <pct> -WeeklyResetsAt <iso> -Overage <pct> -Source <tool>'
+    $statusCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $GuardDir 'usage-guard.ps1') + '" -Status'
+    $readings = Get-UsageGuardProp $State 'readings'
+    $fiveHour = Format-UsageGuardPercentText (Get-UsageGuardProp $readings 'fiveHour')
+    $weekly = Format-UsageGuardPercentText (Get-UsageGuardProp $readings 'weekly')
+    $until = Format-UsageGuardLocalMinute (Get-UsageGuardProp $State 'pausedUntil') $TimeZone
+    $readFull = ([string](Get-UsageGuardProp $Adapter 'ReadUsage')).Trim()
+    $readShort = Get-UsageGuardFirstSentence $readFull
+
+    $build = {
+        param([string]$read)
+        $parts = New-Object System.Collections.Generic.List[string]
+        switch ($action) {
+            'check' {
+                $parts.Add('Usage check is due.')
+                if ($read) { $parts.Add($read) }
+                $parts.Add('Then run:'); $parts.Add($command)
+            }
+            'wrapup' {
+                $parts.Add("Usage limit reached: 5-hour $fiveHour, weekly $weekly.")
+                if ($until) { $parts.Add("Resume at $until.") } else { $parts.Add('Resume time is not known.') }
+                $parts.Add('Start no new worker.')
+                $parts.Add('Tell running workers to stop at a safe point.')
+                $parts.Add('Write the handoff note.')
+                $parts.Add('Tell the user.')
+                $parts.Add('For the resume plan, run:'); $parts.Add($statusCommand)
+            }
+            'paused' {
+                if ($until) { $parts.Add("Usage is over a limit until $until.") } else { $parts.Add('Usage is over a limit. The reset time is not known.') }
+                $parts.Add('Start no subagent and no sub-session.')
+            }
+            'resume' {
+                $parts.Add('Reset time passed.')
+                $parts.Add('Read usage first.')
+                if ($read) { $parts.Add($read) }
+                $parts.Add('Then run:'); $parts.Add($command)
+                $parts.Add('Resume only if both limits are below thresholds.')
+                $parts.Add('Approved work only.')
+                $parts.Add('Leave approvals to the user.')
+            }
+            'nosource' {
+                $parts.Add('No usage source in this session.')
+                if ($read) { $parts.Add($read) }
+                $parts.Add('If there is none, tell the user once that only the shared rules apply.')
+                $parts.Add('Do not guess a reading.')
+            }
+        }
+        $parts.Add("Steps: $rules")
+        return ($parts -join ' ')
+    }
+
+    $text = & $build $readFull
+    if ((Get-UsageGuardWordCount $text -QuotedAsOne) -gt (Get-UsageGuardLimits).NudgeWords -and $readShort -ne $readFull) {
+        $text = & $build $readShort
+    }
+    return $text
+}
+
+function Set-UsageGuardNudged($State, $Decision, [datetime]$Now, [string]$SessionId) {
+    # Return a new state that records a nudge. The input state does not change.
+    #   any action except none: lastNudge = $Now
+    #   wrapup:                 also wrapupAnnouncedAt = $Now
+    #   nosource:               also noSourceSession = $SessionId
+    # For none (or no decision) the result is a copy with no change.
+    $s = ConvertTo-UsageGuardState $State
+    $action = [string](Get-UsageGuardProp $Decision 'Action')
+    if (-not $action -or $action -eq 'none') { return $s }
+    $nowText = Format-UsageGuardTime $Now
+    $s.lastNudge = $nowText
+    if ($action -eq 'wrapup') { $s.wrapupAnnouncedAt = $nowText }
+    if ($action -eq 'nosource') { $s.noSourceSession = ConvertTo-UsageGuardText $SessionId }
+    return $s
 }
