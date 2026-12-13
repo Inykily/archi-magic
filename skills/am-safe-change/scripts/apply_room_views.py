@@ -1,4 +1,4 @@
-"""EXECUTE step for room interior elevations and sections (issue #160). Not run in Revit yet.
+"""EXECUTE step for room interior elevations and sections (issue #160).
 
 Run it with the CPython bridge, like probe_room_views.py. It keeps the views; the probe rolls them back.
 
@@ -17,7 +17,7 @@ Steps:
        elevation (or the section), set the view template, the name, the crop box (the room side plus the
        padding of the preview), the far clip, the scale and the phase.
     3. After the commit, measure each view: name, type, template, direction, crop, far clip, marker slot.
-       Revit must report exactly the new views and markers as added, nothing modified, nothing deleted.
+       Revit must report the new views and markers as added (it may add its own helper elements), nothing modified, nothing deleted.
     4. Any difference: the group rolls back and the script raises. No difference: one undo step.
 
 result = {"status": "applied", "views": [{"name", "view": {"id", "uid"}, "kind", "room_id", ...}], "added_ids": [...]}
@@ -75,7 +75,7 @@ def apply_change(document, args):
             template = probe.resolve(document, spec["template"])
             view, marker, slot = probe.create_view(document, spec, host, room, scale, additions)
             probe.configure_view(document, view, spec, template, scale, phase, clip_mode)
-            created.append((view, marker, slot, spec, room, template, scale, phase, clip_mode))
+            created.append((view, marker, slot, spec, room, template, scale, phase, clip_mode, host))
         held["additions"] = additions
         return created
 
@@ -91,9 +91,13 @@ def apply_change(document, args):
         return problems
 
     def effects():
-        return {"added": held["additions"], "modified": set(), "deleted": set()}
+        # Revit adds its own helper elements for each elevation (sun path, work plane grid and others, 8 more
+        # per view seen live on Revit 2026). The new views and markers must be in the added ids. Nothing else
+        # may be modified or deleted.
+        return {"added_includes": held["additions"], "modified": set(), "deleted": set()}
 
-    outcome = guard.run_group(document, DB, TRANSACTION, recheck, apply, verify, effects)
+    outcome = guard.run_group(document, DB, TRANSACTION, recheck, apply, verify, effects,
+                              exact=("modified", "deleted"))
     guard.raise_unless_applied(outcome)
     return {"status": "applied", "views": held["measured"], "added_ids": sorted(held["additions"], key=int)}
 

@@ -40,6 +40,20 @@ def id_text(item):
         return str(item.IntegerValue)
 
 
+# Revit changes these housekeeping elements (plain Element, no category; one has an empty name) with almost any edit (seen live on Revit 2026 for a
+# Toposolid vertex change). They are not model content, so the effect check ignores them.
+BOOKKEEPING_NAMES = ("System Data", "AutoJoin Tracker Element", "")
+
+
+def is_bookkeeping(document, item):
+    try:
+        element = document.GetElement(item)
+        return (element is not None and element.Category is None and element.GetType().Name == "Element"
+                and element.Name in BOOKKEEPING_NAMES)
+    except Exception:
+        return False
+
+
 class EffectRecorder(object):
     """Collects the element ids that DocumentChanged reports for one document."""
 
@@ -69,6 +83,8 @@ class EffectRecorder(object):
                 for item in items:
                     if len(found) >= MAX_EVENT_IDS:
                         raise ValueError("too many ids")
+                    if key == "modified" and is_bookkeeping(self.document, item):
+                        continue
                     found.add(id_text(item))
                 row[key] = found
             self.events.append(row)

@@ -46,8 +46,9 @@ def build_apply_input(kind, probe_input):
             raise ValueError("Every vertex is already on the support. There is nothing to apply.")
     else:
         shape = probe_input["shape"]
-        if not isinstance(shape, dict) or not (shape.get("boundary_ft") or shape.get("interior_ft")):
-            raise ValueError("The reviewed floor shape has no boundary or interior vertices.")
+        # A flat Toposolid has an empty shape (live check, issue #167): the floor needs no vertex edits.
+        if not isinstance(shape, dict) or set(shape) != set(("boundary_ft", "interior_ft", "split_lines_xy_ft")):
+            raise ValueError("The reviewed floor shape needs boundary_ft, interior_ft and split_lines_xy_ft.")
     return {"mode": kind, "plan": probe_input, "approved_input_sha256": input_digest(probe_input)}
 
 
