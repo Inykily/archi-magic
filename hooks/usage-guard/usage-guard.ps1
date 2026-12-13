@@ -13,6 +13,8 @@
                       -Source <tool name>
                     A percent is a number from 0 to 100. Leave out a reset time that the
                     usage tool does not give. A reset time needs its percent.
+                    A reset time is an ISO 8601 text or a Unix time in seconds (9 to 11
+                    digits). A time with no Z and no offset is UTC.
                     WEEKLY: the caller passes the highest weekly window (all models, or one
                     model) as -Weekly, with the reset time of that window. The core stores
                     what it is given.
@@ -22,7 +24,9 @@
                     adapter, cron (only for the in-session timer), and the RULES.md path for
                     the wrap-up steps. WRAPUP also marks the wrap-up as announced.
     -Status         Print one JSON line: enabled, action, readings, pausedUntil, resumeDue,
-                    overageApprovalValid, resumePlan. It writes nothing.
+                    overageApprovalValid, resumePlan, stateUnreadable. It writes nothing.
+                    A reading with no reset time is not current after 5 hours (five-hour
+                    window) or 7 days (weekly window): readings shows null for it.
     -ApproveOverage [-Window fiveHour|weekly]
                     Store a paid-extra-usage approval for one current limit window. Without
                     -Window it takes the one window that is over its limit (fiveHour when none
@@ -35,8 +39,13 @@
   -AdaptersDir <folder>, -TimeZoneId <Windows time zone id>.
   The adapter default comes from CLAUDE_CODE_ENTRYPOINT (a hint only).
 
-  Exit code: 0, except 1 for a bad argument or a state file write failure. Every error is
-  one message line. The script never prints a stack trace.
+  A state file that exists but cannot be read (not JSON, empty, white space only) is never
+  overwritten. -Record, -ApproveOverage, -Enable and -Disable print one error line (the state
+  file cannot be read, with its path) and exit 1 without a write. -Status still works and sets
+  stateUnreadable to true. A missing state file is normal: the first write creates it.
+
+  Exit code: 0, except 1 for a bad argument, an unreadable state file or a state file write
+  failure. Every error is one message line. The script never prints a stack trace.
 #>
 
 $script:Prefix = 'usage-guard: '
@@ -64,7 +73,7 @@ function Get-CliTime([string]$Name, [string]$Text) {
     # A UTC time, or null when the text is empty. A bad value stops the script.
     if ([string]::IsNullOrWhiteSpace($Text)) { return $null }
     $t = ConvertTo-UsageGuardTime $Text
-    if ($null -eq $t) { Stop-Cli "$Name must be a date and time, for example 2026-12-13T14:30:00Z" 1 }
+    if ($null -eq $t) { Stop-Cli "$Name must be a date and time (for example 2026-12-13T14:30:00Z) or Unix seconds" 1 }
     return $t
 }
 function Get-CliPercentText($Reading) {
@@ -146,9 +155,20 @@ try {
         }
     }
 
+    function Stop-CliUnreadable {
+        Stop-Cli "the state file cannot be read ($statePath). Fix it or delete it, then try again." 1
+    }
+    function Read-CliStateForWrite {
+        # The state for a mode that writes. An unreadable file stops the script: no write.
+        $s = Read-UsageGuardState $statePath
+        if ($s.Unreadable) { Stop-CliUnreadable }
+        return $s
+    }
     function Save-CliState($State) {
-        try { Save-UsageGuardState $statePath $State }
+        $wrote = $false
+        try { $wrote = Save-UsageGuardState $statePath $State }
         catch { Stop-Cli ('cannot write the state file: ' + $_.Exception.Message) 1 }
+        if (-not $wrote) { Stop-CliUnreadable }
     }
 
     # ---- -Record ----
@@ -178,7 +198,7 @@ try {
         if ($null -ne $planName) { $reading['PlanStatus'] = $planName }
         if (-not [string]::IsNullOrWhiteSpace($Source)) { $reading['Source'] = $Source.Trim() }
 
-        $new = Update-UsageGuardState (Read-UsageGuardState $statePath) $reading $now
+        $new = Update-UsageGuardState (Read-CliStateForWrite) $reading $now
         $paused = ($null -ne (ConvertTo-UsageGuardTime $new.pausedUntil)) -or ($new.resumeUnknown -eq $true)
         $word = 'OK'
         if ($planName -eq 'not_applicable') { $word = 'NOT_APPLICABLE' }
@@ -189,8 +209,8 @@ try {
 
         $five = 'n/a'; $week = 'n/a'
         if ($word -eq 'OK' -or $word -eq 'WRAPUP') {
-            $five = Get-CliPercentText (Get-EffectiveReading $new.readings.fiveHour $now)
-            $week = Get-CliPercentText (Get-EffectiveReading $new.readings.weekly $now)
+            $five = Get-CliPercentText (Get-EffectiveReading $new.readings.fiveHour $now 'fiveHour')
+            $week = Get-CliPercentText (Get-EffectiveReading $new.readings.weekly $now 'weekly')
         }
         Write-Output ($script:Prefix + "$word five-hour $five weekly $week")
         if ($word -eq 'WRAPUP') {
@@ -224,8 +244,8 @@ try {
             enabled              = [bool]$cfg['Enabled']
             action               = $decision.Action
             readings             = [ordered]@{
-                fiveHour = (Get-EffectiveReading $state.readings.fiveHour $now)
-                weekly   = (Get-EffectiveReading $state.readings.weekly $now)
+                fiveHour = (Get-EffectiveReading $state.readings.fiveHour $now 'fiveHour')
+                weekly   = (Get-EffectiveReading $state.readings.weekly $now 'weekly')
             }
             pausedUntil          = $state.pausedUntil
             resumeDue            = [bool](Test-UsageResumeDue $state $now)
@@ -236,6 +256,7 @@ try {
                 fireAtLocalIso = $plan.FireAtLocalIso
                 cron           = $plan.Cron
             }
+            stateUnreadable      = [bool]$state.Unreadable
         }
         Write-Output (Format-CliMessage ($result | ConvertTo-Json -Compress -Depth 6))
         exit 0
@@ -244,16 +265,16 @@ try {
     # ---- -ApproveOverage ----
     if ($ApproveOverage) {
         $win = $Window.Trim()
+        $state = Read-CliStateForWrite
         if (-not $cliOpt.ContainsKey('window')) {
             # No window named: approve the one window that is over its limit.
-            $overNow = @(Get-UsageOverWindows (Read-UsageGuardState $statePath) $now)
+            $overNow = @(Get-UsageOverWindows $state $now)
             if ($overNow.Count -eq 1) { $win = [string]$overNow[0] }
         }
         if ($win -ieq 'fiveHour') { $win = 'fiveHour' }
         elseif ($win -ieq 'weekly') { $win = 'weekly' }
         else { Stop-Cli '-Window must be fiveHour or weekly' 1 }
-        $state = Read-UsageGuardState $statePath
-        $reading = Get-EffectiveReading (Get-UsageGuardProp $state.readings $win) $now
+        $reading = Get-EffectiveReading (Get-UsageGuardProp $state.readings $win) $now $win
         if ($null -eq $reading) { Stop-Cli "no current reading for the $win window. Record usage first." 1 }
         $resets = ConvertTo-UsageGuardTime (Get-UsageGuardProp $reading 'resetsAt')
         if ($null -eq $resets) { Stop-Cli "the $win reading has no reset time. Record it again with its reset time." 1 }
@@ -268,7 +289,7 @@ try {
     }
 
     # ---- -Enable / -Disable ----
-    $state = ConvertTo-UsageGuardState (Read-UsageGuardState $statePath)
+    $state = ConvertTo-UsageGuardState (Read-CliStateForWrite)
     $state.enabled = [bool]$Enable
     Save-CliState $state
     if ($Enable) { Write-Output ($script:Prefix + 'enabled') } else { Write-Output ($script:Prefix + 'disabled') }

@@ -28,11 +28,16 @@
 
   Env ARCHI_MAGIC_NO_USAGE_GUARD=1: no output, exit 0.
 
+  A state file that exists but cannot be read (not JSON, empty, white space only) means
+  "quiet for this run": the script logs one warn line, prints nothing, writes nothing and
+  exits 0. It never overwrites that file, because the file can hold the user settings
+  (enabled flag, thresholds). The user fixes or deletes it. A missing state file is normal.
+
   Choices where the plan was not exact (simplest reading):
     - No state file path (no -StateFile and no LOCALAPPDATA): no output. A guard with no
       state file would nudge on every prompt.
-    - If the state file cannot be written, the script prints nothing (no nudge that
-      repeats on every prompt).
+    - If the state file cannot be written (or the save is skipped because the file
+      became unreadable), the script prints nothing (no nudge that repeats on every prompt).
     - An unparsable -NowUtc means the real UTC time.
     - The output is ASCII only: a character above 127 (for example in a user folder name)
       goes out as a \u escape, so the console code page cannot damage the path in the nudge.
@@ -119,6 +124,10 @@ try {
     $adapterName = Select-UsageGuardAdapterName $env:CLAUDE_CODE_ENTRYPOINT $adaptersFolder
     $adapter = Import-UsageGuardAdapter $adapterName $adaptersFolder
     $state = Read-UsageGuardState $statePath
+    if ($state.Unreadable) {
+        Write-Log 'warn' 'Usage guard state file cannot be read. Quiet for this run. Fix or delete the file.' @{ event = $hookEvent }
+        exit 0
+    }
 
     $decision = Get-UsageGuardDecision $state $now $adapter $hookEvent $sessionId
     if ($decision.Action -eq 'none') { exit 0 }
@@ -126,7 +135,10 @@ try {
     $nudge = New-UsageGuardNudge $decision $state $adapter $guardDir
     if (-not $nudge) { exit 0 }
     $newState = Set-UsageGuardNudged $state $decision $now $sessionId
-    Save-UsageGuardState $statePath $newState
+    if (-not (Save-UsageGuardState $statePath $newState)) {
+        Write-Log 'warn' 'Usage guard state file was not written (it cannot be read). No nudge.' @{ event = $hookEvent }
+        exit 0
+    }
 
     $out = [ordered]@{}
     if ($UserLines.ContainsKey($decision.Action)) { $out['systemMessage'] = $UserLines[$decision.Action] }

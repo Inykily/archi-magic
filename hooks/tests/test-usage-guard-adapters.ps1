@@ -342,6 +342,51 @@ try {
     Assert-Equal 'resumeUnknown with a window over the limit, not announced: wrapup' { Get-Act (New-State @{ readings = @{ fiveHour = (New-Reading 91 $null (Plus -2)) }; resumeUnknown = $true; lastCheck = (Iso (Plus -2)) }) $T0 $desk } 'wrapup'
     $unknownClear = New-State @{ lastCheck = (Iso (Plus -2)); readings = @{ fiveHour = (New-Reading 40 $null (Plus -2)) }; resumeUnknown = $true }
     Assert-Equal 'resumeUnknown but no window over the limit: not paused (none)' { Get-Act $unknownClear $T0 $desk } 'none'
+    # An unknown-reset pause (pausedUntil null, resumeUnknown true) reads usage again when a check is due and a usage source exists.
+    $unkDue = New-State @{
+        lastCheck = (Iso (Plus -11)); lastNudge = (Iso (Plus -11)); wrapupAnnouncedAt = (Iso (Plus -30))
+        readings = @{ fiveHour = (New-Reading 91 $null (Plus -11)) }
+        resumeUnknown = $true
+    }
+    Assert-Equal 'unknown-reset pause, check due, source: check on UserPromptSubmit' { Get-Act $unkDue $T0 $desk 'UserPromptSubmit' } 'check'
+    Assert-Equal 'unknown-reset pause, check due, source: check on PreToolUse' { Get-Act $unkDue $T0 $desk 'PreToolUse' } 'check'
+    Assert-True 'unknown-reset pause, check due: the reason says the reset time is unknown' { (Get-UsageGuardDecision $unkDue $T0 $desk 'UserPromptSubmit' 's1').Reason -match 'reset time unknown' } ''
+    $unkNudged3 = New-State @{
+        lastCheck = (Iso (Plus -60)); lastNudge = (Iso (Plus -3)); wrapupAnnouncedAt = (Iso (Plus -30))
+        readings = @{ fiveHour = (New-Reading 91 $null (Plus -60)) }
+        resumeUnknown = $true
+    }
+    Assert-Equal 'unknown-reset pause, last nudge 3 min ago (check not due): paused on PreToolUse' { Get-Act $unkNudged3 $T0 $desk 'PreToolUse' } 'paused'
+    Assert-Equal 'unknown-reset pause, last nudge 3 min ago (check not due): none on UserPromptSubmit' { Get-Act $unkNudged3 $T0 $desk 'UserPromptSubmit' } 'none'
+    Assert-Equal 'unknown-reset pause, check not due, inside the gate: none on UserPromptSubmit' { Get-Act $unknownPaused $T0 $desk 'UserPromptSubmit' } 'none'
+    Assert-Equal 'unknown-reset pause, check not due: paused on PreToolUse' { Get-Act $unknownPaused $T0 $desk 'PreToolUse' } 'paused'
+    $unkNoSource = New-State @{
+        lastCheck = (Iso (Plus -11)); lastNudge = (Iso (Plus -11)); wrapupAnnouncedAt = (Iso (Plus -30))
+        readings = @{ fiveHour = @{ percent = 91; resetsAt = $null; source = 'test'; recordedAt = $null } }
+        resumeUnknown = $true
+    }
+    Assert-Equal 'unknown-reset pause, check due, no usage source: paused (old behavior) on UserPromptSubmit' { Get-Act $unkNoSource $T0 $cli 'UserPromptSubmit' } 'paused'
+    Assert-Equal 'unknown-reset pause, check due, no usage source: paused (old behavior) on PreToolUse' { Get-Act $unkNoSource $T0 $cli 'PreToolUse' } 'paused'
+    Assert-Equal 'unknown-reset pause, check due, cli adapter with a recent reading as source: check' { Get-Act $unkDue $T0 $cli 'PreToolUse' } 'check'
+    $unkNotAnnounced = New-State @{
+        lastCheck = (Iso (Plus -11)); lastNudge = (Iso (Plus -11))
+        readings = @{ fiveHour = (New-Reading 91 $null (Plus -11)) }
+        resumeUnknown = $true
+    }
+    Assert-Equal 'unknown-reset pause, check due, wrap-up not announced: wrapup comes first' { Get-Act $unkNotAnnounced $T0 $desk 'UserPromptSubmit' } 'wrapup'
+    $knownDue = New-State @{
+        lastCheck = (Iso (Plus -12)); lastNudge = (Iso (Plus -11)); wrapupAnnouncedAt = (Iso (Plus -30))
+        readings = @{ fiveHour = (New-Reading 88 (Plus 58) (Plus -12)) }
+        pausedUntil = (Iso (Plus 60))
+    }
+    Assert-Equal 'known-reset pause, check due, source: still paused (no check)' { Get-Act $knownDue $T0 $desk 'UserPromptSubmit' } 'paused'
+    Assert-Equal 'known-reset pause, check due, source: still paused on PreToolUse' { Get-Act $knownDue $T0 $desk 'PreToolUse' } 'paused'
+    $staleUnknown = New-State @{
+        lastCheck = (Iso (Plus -11)); lastNudge = (Iso (Plus -11)); wrapupAnnouncedAt = (Iso (Plus -30))
+        readings = @{ fiveHour = (New-Reading 91 $null (Plus -300)) }
+        resumeUnknown = $true
+    }
+    Assert-Equal 'unknown-reset pause with a stale reading (5 h old): not paused, check due' { Get-Act $staleUnknown $T0 $desk 'UserPromptSubmit' } 'check'
     Assert-Equal 'decision has a Reason' { (Get-UsageGuardDecision (New-State @{}) $T0 $desk 'UserPromptSubmit' 's1').Reason.Length -gt 0 } 'True'
     Assert-Equal 'decision for none has a Reason too' { (Get-UsageGuardDecision (New-State @{ enabled = $false }) $T0 $desk 'UserPromptSubmit' 's1').Reason.Length -gt 0 } 'True'
 
@@ -382,6 +427,7 @@ try {
     Assert-True 'RULES.md is ASCII' { Test-Ascii $rules } 'non-ASCII character'
     Assert-True 'RULES.md names 85 and 90' { $rules -match '85%' -and $rules -match '90%' } ''
     Assert-True 'RULES.md names -ApproveOverage' { $rules.Contains('-ApproveOverage') } ''
+    Assert-True 'RULES.md says how a reset time is written (ISO 8601 or Unix seconds, no Z and no offset is UTC)' { $rules.Contains('A reset time is an ISO 8601 text or a Unix time in seconds. A time with no Z and no offset is UTC.') } ''
     Assert-True 'RULES.md has under 60 lines' { @($rules -split "\r?\n").Count -lt 60 } "lines $(@($rules -split "\r?\n").Count)"
     $defaults = Get-UsageGuardDefaults
     Assert-True 'core defaults equal 85 and 90, as RULES.md says' { $defaults['FiveHourPercent'] -eq 85 -and $defaults['WeeklyPercent'] -eq 90 } ''

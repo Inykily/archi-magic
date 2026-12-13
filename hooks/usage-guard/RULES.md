@@ -14,6 +14,7 @@ This file is the single source of the usage guard rules. Hooks and adapters poin
 - Weekly means the highest weekly window (all models, or one model).
 - Check usage before you start a subagent or a sub-session. During long work, check about every 10 minutes.
 - Record each reading with `usage-guard.ps1 -Record -FiveHour <percent> -FiveHourResetsAt <iso> -Weekly <percent> -WeeklyResetsAt <iso> -Overage <percent> -Source <tool>`. Leave out a reset time that the tool does not give.
+- A reset time is an ISO 8601 text or a Unix time in seconds. A time with no Z and no offset is UTC.
 - Plan status `not_applicable` (API key, Bedrock, Vertex, gateway): the guard does nothing. Record it with `-PlanStatus not_applicable`.
 - Plan status `unavailable`: record it with `-PlanStatus unavailable`. Do not wrap up. Check again at the next check.
 

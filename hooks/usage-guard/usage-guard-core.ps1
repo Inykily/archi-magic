@@ -34,6 +34,15 @@
   The caller picks the weekly reading. The core stores what it is given. The
   weekly percent is the highest weekly window.
 
+  A reading with no resetsAt goes stale. It is stale when recordedAt + max age is at or
+  before now. Max age: 5 hours for fiveHour (and for an unknown window name), 7 days for
+  weekly. A reading with no resetsAt and no recordedAt does not go stale. A stale reading is
+  not current: it is not over a threshold, so the next record clears an unknown-reset pause.
+
+  Save-UsageGuardState writes through a temp file in the same folder, then replaces the
+  state file (atomic). It does not overwrite a state file that exists but cannot be read
+  (Unreadable), unless -Force is given. The callers treat such a file as "quiet for this run".
+
   Callers: wrap a call to Get-UsageOverWindows in @() to get an array.
 #>
 
@@ -71,7 +80,13 @@ function ConvertTo-UsageGuardNumber($Value) {
 }
 
 function ConvertTo-UsageGuardTime($Value) {
-    # A UTC [datetime] or null. Accepts a [datetime] or a date text.
+    # A UTC [datetime] (Kind Utc) or null. Accepts:
+    #   - a [datetime] (Kind Local is converted, any other Kind is read as UTC) or a [DateTimeOffset];
+    #   - a Unix time in seconds: a number ([int], [long], [double], [decimal], [single]) or a text
+    #     of 9 to 11 digits with an optional decimal part. The decimal part is dropped. A number
+    #     or digit text outside 9 to 11 digits (for example 20261213) is not a time: it gives null;
+    #   - an ISO 8601 text. A text with Z or an offset is converted to UTC. A text with no Z and
+    #     no offset is UTC.
     # Windows PowerShell 5.1 gives date strings from ConvertFrom-Json, so parse them here.
     if ($null -eq $Value) { return $null }
     if ($Value -is [datetime]) {
@@ -79,10 +94,27 @@ function ConvertTo-UsageGuardTime($Value) {
         return [datetime]::SpecifyKind($Value, [DateTimeKind]::Utc)
     }
     if ($Value -is [DateTimeOffset]) { return $Value.UtcDateTime }
-    if ($Value -isnot [string]) { return $null }
-    if ([string]::IsNullOrWhiteSpace($Value)) { return $null }
+
+    $seconds = $null
+    $text = $null
+    if ($Value -is [int] -or $Value -is [long] -or $Value -is [double] -or $Value -is [decimal] -or $Value -is [single]) {
+        $d = [double]$Value
+        if ([double]::IsNaN($d) -or [double]::IsInfinity($d)) { return $null }
+        if ($d -lt 100000000 -or $d -ge 100000000000) { return $null }
+        $seconds = [long][Math]::Floor($d)
+    }
+    elseif ($Value -is [string]) {
+        $text = $Value.Trim()
+        if ($text -eq '') { return $null }
+        if ($text -match '^\d{9,11}(\.\d+)?$') { $seconds = [long]($text.Split('.')[0]) }
+        elseif ($text -match '^\d+(\.\d+)?$') { return $null }
+    }
+    else { return $null }
+
     try {
-        return [datetime]::Parse($Value.Trim(), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal)
+        if ($null -ne $seconds) { return [DateTimeOffset]::FromUnixTimeSeconds($seconds).UtcDateTime }
+        $styles = [Globalization.DateTimeStyles]::AssumeUniversal -bor [Globalization.DateTimeStyles]::AdjustToUniversal
+        return [datetime]::Parse($text, [Globalization.CultureInfo]::InvariantCulture, $styles)
     } catch { return $null }
 }
 
@@ -209,14 +241,37 @@ function Read-UsageGuardState([string]$Path) {
     return $state
 }
 
-function Save-UsageGuardState([string]$Path, $State) {
-    # UTF-8 without BOM. Creates the folder. An empty path does nothing.
-    # The caller catches write errors.
-    if (-not $Path) { return }
+function Save-UsageGuardState([string]$Path, $State, [switch]$Force) {
+    # Write the state file. Returns $true when it wrote the file, $false when it skipped.
+    # UTF-8 without BOM. Creates the folder.
+    #   - An empty path writes nothing and returns $false.
+    #   - The target exists but cannot be read (Unreadable: not JSON, empty, a folder, ...):
+    #     write nothing, leave the old bytes, return $false. -Force writes anyway. The skip
+    #     keeps the user settings (enabled, thresholds) of a file that was edited by hand.
+    #   - The write is atomic. The text goes to a temp file in the same folder
+    #     (<state>.tmp-<8 hex digits>), then File.Replace (no backup file) puts it over the target (File.Move
+    #     when the target does not exist). The temp file is deleted when anything fails.
+    #   - A write error is thrown. The caller catches it.
+    # Call it as [void](Save-UsageGuardState ...) when the result is not used, so no
+    # $true goes to the output.
+    if (-not $Path) { return $false }
+    if (-not $Force -and (Test-Path -LiteralPath $Path)) {
+        if ((Read-UsageGuardState $Path).Unreadable) { return $false }
+    }
     $dir = Split-Path -Parent $Path
     if ($dir) { [void][IO.Directory]::CreateDirectory($dir) }
     $clean = ConvertTo-UsageGuardState $State
-    [IO.File]::WriteAllText($Path, ($clean | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
+    $json = $clean | ConvertTo-Json -Depth 6
+    $temp = $Path + '.tmp-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+    try {
+        [IO.File]::WriteAllText($temp, $json, (New-Object Text.UTF8Encoding $false))
+        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp, $Path, [NullString]::Value) }
+        else { [IO.File]::Move($temp, $Path) }
+    } catch {
+        try { if ([IO.File]::Exists($temp)) { [IO.File]::Delete($temp) } } catch { }
+        throw
+    }
+    return $true
 }
 
 function Get-UsageGuardConfig($State) {
@@ -244,14 +299,29 @@ function Get-UsageGuardConfig($State) {
 # Decisions
 # ---------------------------------------------------------------------------
 
-function Get-EffectiveReading($Reading, [datetime]$Now) {
-    # The reading, or null when there is none or its window is over.
+function Get-EffectiveReading($Reading, [datetime]$Now, [string]$Window = '') {
+    # The reading, or null when there is none or it is not current.
     # A reading with resetsAt at or before $Now has expired: the window reset.
-    # A reading with no resetsAt stays valid.
+    # A reading with resetsAt after $Now is current, however old it is.
+    # A reading with no resetsAt and a recordedAt goes stale: it is null when
+    # recordedAt + max age is at or before $Now. Max age is 7 days for the window
+    # weekly, and 5 hours for fiveHour, for an empty name and for an unknown name.
+    # A reading with no resetsAt and no recordedAt stays current.
+    # Pass the window name (fiveHour or weekly) at every call.
     if ($null -eq $Reading) { return $null }
     if ($null -eq (ConvertTo-UsageGuardNumber (Get-UsageGuardProp $Reading 'percent'))) { return $null }
     $resets = ConvertTo-UsageGuardTime (Get-UsageGuardProp $Reading 'resetsAt')
-    if ($null -ne $resets -and $resets -le $Now) { return $null }
+    if ($null -ne $resets) {
+        if ($resets -le $Now) { return $null }
+        return $Reading
+    }
+    $recorded = ConvertTo-UsageGuardTime (Get-UsageGuardProp $Reading 'recordedAt')
+    if ($null -ne $recorded) {
+        $limits = Get-UsageGuardLimits
+        $maxAge = [TimeSpan]::FromHours($limits.NoResetFiveHourHours)
+        if ($Window.Trim() -ieq 'weekly') { $maxAge = [TimeSpan]::FromDays($limits.NoResetWeeklyDays) }
+        if ($recorded.Add($maxAge) -le $Now) { return $null }
+    }
     return $Reading
 }
 
@@ -275,7 +345,7 @@ function Get-UsageOverWindows($State, [datetime]$Now) {
     $readings = Get-UsageGuardProp $State 'readings'
     $limits = [ordered]@{ fiveHour = $cfg['FiveHourPercent']; weekly = $cfg['WeeklyPercent'] }
     foreach ($name in @($limits.Keys)) {
-        $r = Get-EffectiveReading (Get-UsageGuardProp $readings $name) $Now
+        $r = Get-EffectiveReading (Get-UsageGuardProp $readings $name) $Now $name
         if ($null -eq $r) { continue }
         $percent = ConvertTo-UsageGuardNumber (Get-UsageGuardProp $r 'percent')
         if ($percent -ge $limits[$name]) { $name }
@@ -302,7 +372,7 @@ function Test-OverageApprovalValid($State, [datetime]$Now) {
     $approvedEnd = ConvertTo-UsageGuardTime (Get-UsageGuardProp $approval 'windowResetsAt')
     if ($null -eq $approvedEnd) { return $false }
     if (-not ($Now -lt $approvedEnd)) { return $false }
-    $r = Get-EffectiveReading (Get-UsageGuardProp (Get-UsageGuardProp $State 'readings') $window) $Now
+    $r = Get-EffectiveReading (Get-UsageGuardProp (Get-UsageGuardProp $State 'readings') $window) $Now $window
     if ($null -eq $r) { return $false }
     $current = ConvertTo-UsageGuardTime (Get-UsageGuardProp $r 'resetsAt')
     if ($null -eq $current) { return $false }
@@ -317,7 +387,7 @@ function Test-OverageApprovalValid($State, [datetime]$Now) {
 function Update-UsageGuardState($State, [hashtable]$Reading, [datetime]$Now) {
     # Return a new state. The input state does not change.
     # $Reading keys, all optional: FiveHour, FiveHourResetsAt, Weekly, WeeklyResetsAt,
-    # Overage, PlanStatus, Source. Percents are numbers. A resetsAt is an ISO text or a [datetime].
+    # Overage, PlanStatus, Source. Percents are numbers. A resetsAt is an ISO text, Unix seconds or a [datetime].
     # The caller passes the highest weekly window as Weekly. The core stores what it is given.
     #
     # Plan reading:
@@ -389,7 +459,7 @@ function Update-UsageGuardState($State, [hashtable]$Reading, [datetime]$Now) {
         $latest = $null
         $unknown = $false
         foreach ($name in $over) {
-            $r = Get-EffectiveReading (Get-UsageGuardProp $s.readings $name) $Now
+            $r = Get-EffectiveReading (Get-UsageGuardProp $s.readings $name) $Now $name
             $resets = ConvertTo-UsageGuardTime (Get-UsageGuardProp $r 'resetsAt')
             if ($null -eq $resets) { $unknown = $true }
             elseif ($null -eq $latest -or $resets -gt $latest) { $latest = $resets }
@@ -465,7 +535,7 @@ function Get-ResumePlan($State, [datetime]$Now, $Adapter, [TimeZoneInfo]$TimeZon
 # A text has ASCII characters only.
 
 function Get-UsageGuardLimits {
-    return @{ TextWords = 50; NudgeWords = 60; FirstSentenceWords = 20; NoSourceDays = 7; NotApplicableHours = 24 }
+    return @{ TextWords = 50; NudgeWords = 60; FirstSentenceWords = 20; NoSourceDays = 7; NotApplicableHours = 24; NoResetFiveHourHours = 5; NoResetWeeklyDays = 7 }
 }
 
 function Get-UsageGuardWordCount([string]$Text, [switch]$QuotedAsOne) {
@@ -583,8 +653,10 @@ function Get-UsageGuardDecision($State, [datetime]$Now, $Adapter, [string]$HookE
     #   4. Resume is due: resume, but only when the nudge gate passed or the event is
     #      PreToolUse. Else none.
     #   5. Paused (pausedUntil is in the future, or resumeUnknown with a window over its limit):
-    #      no wrapupAnnouncedAt gives wrapup. Else paused on PreToolUse or when the gate passed.
-    #      Else none.
+    #      no wrapupAnnouncedAt gives wrapup. Then, when the pause has NO known reset time
+    #      (pausedUntil empty and resumeUnknown true), a check is due and a usage source exists:
+    #      check (read usage again; this is how an unknown-reset pause ends), on both events.
+    #      Else paused on PreToolUse or when the gate passed. Else none.
     #   6. A check is due: with a usage source, check. With none, nosource once per session id
     #      (needs a session id that differs from noSourceSession). Else none.
     #   7. Else none.
@@ -624,6 +696,9 @@ function Get-UsageGuardDecision($State, [datetime]$Now, $Adapter, [string]$HookE
     if ($paused) {
         if ($null -eq (ConvertTo-UsageGuardTime (Get-UsageGuardProp $State 'wrapupAnnouncedAt'))) {
             return (New-UsageGuardDecision 'wrapup' 'a limit is over and the wrap-up was not announced')
+        }
+        if ($null -eq $until -and (Get-UsageGuardProp $State 'resumeUnknown') -eq $true -and $hasSource -and (Test-UsageCheckDue $State $Now)) {
+            return (New-UsageGuardDecision 'check' 'reset time unknown, read usage again')
         }
         if ($HookEvent -eq 'PreToolUse' -or $gate) { return (New-UsageGuardDecision 'paused' 'a limit is over, work is paused') }
         return (New-UsageGuardDecision 'none' 'paused, the last nudge is recent')

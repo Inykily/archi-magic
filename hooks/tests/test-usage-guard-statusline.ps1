@@ -244,12 +244,24 @@ try {
         Assert-True 'env opt-out: old state bytes unchanged' ((Get-Hash $s) -ceq $before) (Get-Text $s)
     } finally { $env:ARCHI_MAGIC_NO_USAGE_GUARD = $null }
 
-    # 13. Bad state file: line printed, exit 0, one line.
-    $s = New-StatePath
-    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $s))
-    [IO.File]::WriteAllText($s, 'not json')
+    # 13. Unreadable state file (not JSON, empty, white space only): line printed, exit 0, one line,
+    # and the helper does not record. The exact bytes stay (the file keeps the user's settings).
+    $unreadableContents = [ordered]@{ 'not json' = 'not json'; 'empty' = ''; 'white space only' = "  `r`n " }
+    foreach ($label in $unreadableContents.Keys) {
+        $s = New-StatePath
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $s))
+        [IO.File]::WriteAllText($s, $unreadableContents[$label])
+        $before = Get-Hash $s
+        $r = Invoke-Helper $json $s $T0
+        Assert-True "bad state file ($label): exit 0, one line" ($r.Code -eq 0 -and $r.Out -ceq '5h 72% | 7d 17%' -and (Test-OneAsciiLine $r)) "exit $($r.Code) out '$($r.Out)'"
+        Assert-True "bad state file ($label): the exact bytes stay" ((Get-Hash $s) -ceq $before) (Get-Text $s)
+        Assert-True "bad state file ($label): no temp file is left" (@(Get-ChildItem -LiteralPath (Split-Path -Parent $s) -Filter '*.tmp-*' -Force).Count -eq 0) ''
+    }
+    # A state file that was fixed (valid JSON) records again. No temp file is left after a record.
+    [IO.File]::WriteAllText($s, '{}')
     $r = Invoke-Helper $json $s $T0
-    Assert-True 'bad state file: exit 0, one line' ($r.Code -eq 0 -and $r.Out -ceq '5h 72% | 7d 17%' -and (Test-OneAsciiLine $r)) "exit $($r.Code) out '$($r.Out)'"
+    Assert-True 'fixed state file: line printed and the reading is recorded' ($r.Code -eq 0 -and $r.Out -ceq '5h 72% | 7d 17%' -and (Get-State $s).readings.fiveHour.percent -eq 72) "exit $($r.Code) out '$($r.Out)'"
+    Assert-True 'fixed state file: no temp file is left' (@(Get-ChildItem -LiteralPath (Split-Path -Parent $s) -Filter '*.tmp-*' -Force).Count -eq 0) ''
 
     # 14. State file that cannot be written: line printed, exit 0, no other output.
     $blocker = Join-Path $Root 'blocker.txt'

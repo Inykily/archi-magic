@@ -22,6 +22,9 @@
   Update-UsageGuardState (source "statusline") and saves the state file. It does
   not write the state when:
     - env ARCHI_MAGIC_NO_USAGE_GUARD is 1, or the state says enabled = false;
+    - the state file exists but cannot be read (not JSON, empty, white space only). The
+      helper never overwrites such a file: it can hold the user settings. It prints its
+      line and records nothing, with no message;
     - the state already has a "statusline" reading that is less than 60 seconds old.
 
   Safety: the helper never changes a Claude Code setting. It does not use the
@@ -135,12 +138,12 @@ try {
             if ($age -ge 0 -and $age -lt 60) { $throttled = $true }
         }
 
-        if ($cfg['Enabled'] -and -not $throttled -and $path) {
+        if ($cfg['Enabled'] -and -not $throttled -and $path -and -not $state.Unreadable) {
             $reading = @{ Source = 'statusline' }
             if ($null -ne $five) { $reading['FiveHour'] = $five.Percent; $reading['FiveHourResetsAt'] = $five.ResetsAt }
             if ($null -ne $week) { $reading['Weekly'] = $week.Percent; $reading['WeeklyResetsAt'] = $week.ResetsAt }
             $updated = Update-UsageGuardState $state $reading $now
-            Save-UsageGuardState $path $updated
+            [void](Save-UsageGuardState $path $updated)
         }
     }
 } catch { }

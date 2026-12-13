@@ -46,7 +46,23 @@ function Invoke-Cli([string]$state, [string[]]$cliArgs, $now = $T0, [string]$ada
     $text = $out.Trim()
     return @{ Code = $code; Out = $text; Lines = @($text -split "\r?\n" | Where-Object { $_ -ne '' }) }
 }
-function Get-StateJson([string]$p) { return ([IO.File]::ReadAllText($p) | ConvertFrom-Json) }
+function Get-StateJson([string]$p) {
+    # The state file as an object, or null when the file is missing.
+    if (-not (Test-Path -LiteralPath $p)) { return $null }
+    return ([IO.File]::ReadAllText($p) | ConvertFrom-Json)
+}
+function Get-StateText([string]$p) {
+    # The state file text, or an empty text when the file is missing (for a failure detail).
+    if (-not (Test-Path -LiteralPath $p)) { return '' }
+    return [IO.File]::ReadAllText($p)
+}
+function Get-Hash([string]$p) {
+    # The bytes of a file as one text, or MISSING.
+    if (-not (Test-Path -LiteralPath $p)) { return 'MISSING' }
+    $b = [IO.File]::ReadAllBytes($p)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    return ("{0}:{1}" -f $b.Length, ([BitConverter]::ToString($sha.ComputeHash($b)).Replace("-", "")))
+}
 function Test-Ascii([string]$text) {
     foreach ($c in $text.ToCharArray()) { if ([int]$c -gt 127) { return $false } }
     return $true
@@ -159,6 +175,49 @@ try {
     $j = Get-StateJson $s
     Assert-True 'no reset time at 90: resumeUnknown set, no pausedUntil, announced' { $j.resumeUnknown -eq $true -and $null -eq $j.pausedUntil -and $null -ne $j.wrapupAnnouncedAt } ([IO.File]::ReadAllText($s))
 
+    # Reset time formats: -FiveHourResetsAt and -WeeklyResetsAt take an ISO 8601 text or Unix seconds.
+    # A time with no Z and no offset is UTC. All of them go through ConvertTo-UsageGuardTime.
+    $unixOf = { param($when) [DateTimeOffset]::new([datetime]::SpecifyKind($when, [DateTimeKind]::Utc)).ToUnixTimeSeconds() }
+    $unix120 = & $unixOf (Plus 120)
+    $s = New-StatePath
+    $r = Invoke-Cli $s @('-Record', '-FiveHour', '88', '-FiveHourResetsAt', "$unix120")
+    Assert-Equal 'reset time as Unix seconds: WRAPUP' { $r.Lines[0] } 'usage-guard: WRAPUP five-hour 88% weekly n/a'
+    Assert-Equal 'reset time as Unix seconds: resume-at is the reset + 2 min in local time' { $r.Lines[1] } 'resume-at 2026-12-13T07:02:00-05:00'
+    $j = Get-StateJson $s
+    Assert-True 'reset time as Unix seconds: stored as an ISO UTC time' { $j.readings.fiveHour.resetsAt -like '2026-12-13T12:00:00*' -and $j.pausedUntil -like '2026-12-13T12:02:00*' } (Get-StateText $s)
+    $s = New-StatePath
+    $r = Invoke-Cli $s @('-Record', '-Weekly', '91', '-WeeklyResetsAt', ("$(& $unixOf (Plus 90))" + '.5'))
+    Assert-Equal 'weekly reset time as Unix seconds with a decimal part: WRAPUP' { $r.Lines[0] } 'usage-guard: WRAPUP five-hour n/a weekly 91%'
+    Assert-True 'weekly reset time as Unix seconds with a decimal part: stored' { (Get-StateJson $s).readings.weekly.resetsAt -like '2026-12-13T11:30:00*' } (Get-StateText $s)
+    $s = New-StatePath
+    $r = Invoke-Cli $s @('-Record', '-FiveHour', '88', '-FiveHourResetsAt', '2026-12-13T12:00:00')
+    Assert-True 'reset time with no Z and no offset is UTC' { $r.Lines[0] -like 'usage-guard: WRAPUP*' -and (Get-StateJson $s).readings.fiveHour.resetsAt -like '2026-12-13T12:00:00*Z' } (Get-StateText $s)
+    $s = New-StatePath
+    $r = Invoke-Cli $s @('-Record', '-FiveHour', '88', '-FiveHourResetsAt', '2026-12-13T12:00:00-05:00')
+    Assert-True 'reset time with an offset is converted to UTC' { (Get-StateJson $s).readings.fiveHour.resetsAt -like '2026-12-13T17:00:00*' } (Get-StateText $s)
+    $s = New-StatePath
+    $r = Invoke-Cli $s @('-Record', '-FiveHour', '88', '-FiveHourResetsAt', '20261213')
+    Assert-True 'reset time with 8 digits is not a Unix time: exit 1, one line' { $r.Code -eq 1 -and $r.Lines.Count -eq 1 -and -not (Test-Path -LiteralPath $s) } "exit $($r.Code) out '$($r.Out)'"
+
+    # The window name goes to Get-EffectiveReading: a reading with no reset time goes stale
+    # after 5 hours (fiveHour) or 7 days (weekly). Status shows only the readings that are still current.
+    $s = New-StatePath
+    [IO.File]::WriteAllText($s, ('{"readings":{"fiveHour":{"percent":90,"resetsAt":null,"source":"test","recordedAt":"' + (Iso (Plus -300)) + '"},"weekly":{"percent":50,"resetsAt":null,"source":"test","recordedAt":"' + (Iso (Plus -300)) + '"}}}'))
+    $r = Invoke-Cli $s @('-Status')
+    $j = $r.Out | ConvertFrom-Json
+    Assert-True 'status: a fiveHour reading with no reset time recorded 5 h ago is stale, a weekly one is not' { $null -eq $j.readings.fiveHour -and $j.readings.weekly.percent -eq 50 } $r.Out
+    $s = New-StatePath
+    [IO.File]::WriteAllText($s, ('{"readings":{"fiveHour":{"percent":90,"resetsAt":null,"source":"test","recordedAt":"' + (Iso (Plus -299)) + '"},"weekly":{"percent":50,"resetsAt":null,"source":"test","recordedAt":"' + (Iso $T0.AddDays(-7)) + '"}}}'))
+    $r = Invoke-Cli $s @('-Status')
+    $j = $r.Out | ConvertFrom-Json
+    Assert-True 'status: a fiveHour reading recorded 4 h 59 min ago is current, a weekly one recorded 7 days ago is stale' { $j.readings.fiveHour.percent -eq 90 -and $null -eq $j.readings.weekly } $r.Out
+    $s = New-StatePath
+    [IO.File]::WriteAllText($s, ('{"readings":{"fiveHour":{"percent":90,"resetsAt":null,"source":"test","recordedAt":"' + (Iso (Plus -299)) + '"}},"resumeUnknown":true,"wrapupAnnouncedAt":"' + (Iso (Plus -200)) + '","lastCheck":"' + (Iso (Plus -20)) + '"}'))
+    $r = Invoke-Cli $s @('-Status')
+    Assert-Equal 'status: an unknown-reset pause with a current reading and a check due: action check' { ($r.Out | ConvertFrom-Json).action } 'check'
+    $r = Invoke-Cli $s @('-Record', '-FiveHour', '20')
+    Assert-Equal 'record at 20 percent after an unknown-reset pause: OK' { $r.Lines[0] } 'usage-guard: OK five-hour 20% weekly n/a'
+
     # default adapter from CLAUDE_CODE_ENTRYPOINT
     $s = New-StatePath
     $env:CLAUDE_CODE_ENTRYPOINT = 'claude-desktop'
@@ -207,12 +266,44 @@ try {
     $r = Invoke-Cli $s @('-Status') $T0 'claude-cli'
     Assert-Equal 'status, cli adapter, no session id: none (no nosource without a session)' { ($r.Out | ConvertFrom-Json).action } 'none'
 
+    # An unreadable state file (not JSON, empty, white space only): -Status still works and writes nothing.
+    # -Record, -ApproveOverage, -Enable and -Disable print one error line, exit 1 and keep the exact bytes.
+    $unreadableContents = [ordered]@{ 'not json' = 'not json'; 'empty' = ''; 'white space only' = "  `r`n " }
+    foreach ($label in $unreadableContents.Keys) {
+        $s = New-StatePath
+        [IO.File]::WriteAllText($s, $unreadableContents[$label])
+        $before = Get-Hash $s
+        $expected = 'usage-guard: error: the state file cannot be read (' + $s + '). Fix it or delete it, then try again.'
+        $r = Invoke-Cli $s @('-Status')
+        $j = $null; try { $j = $r.Out | ConvertFrom-Json } catch { }
+        Assert-True "status on an unreadable state file ($label): exit 0, one line, JSON" { $r.Code -eq 0 -and $r.Lines.Count -eq 1 -and $null -ne $j } $r.Out
+        Assert-Equal "status on an unreadable state file ($label): stateUnreadable is true" { $j.stateUnreadable } 'True'
+        Assert-Equal "status on an unreadable state file ($label): the bytes are unchanged" { Get-Hash $s } $before
+        foreach ($mode in @(@('-Record', '-FiveHour', '10'), @('-Record', '-PlanStatus', 'unavailable'), @('-ApproveOverage'), @('-ApproveOverage', '-Window', 'weekly'), @('-Enable'), @('-Disable'))) {
+            $r = Invoke-Cli $s $mode
+            $modeText = $mode -join ' '
+            Assert-True "unreadable state file ($label), $modeText : exit 1, one line" { $r.Code -eq 1 -and $r.Lines.Count -eq 1 } "exit $($r.Code) out '$($r.Out)'"
+            Assert-Equal "unreadable state file ($label), $modeText : the message" { $r.Out } $expected
+            Assert-Equal "unreadable state file ($label), $modeText : the bytes are unchanged" { Get-Hash $s } $before
+        }
+        Assert-Equal "unreadable state file ($label): no temp file is left" { @(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count } 0
+    }
+
+    # A valid state file and a missing one: stateUnreadable is false. A missing file is normal and -Record creates it.
     $s = New-StatePath
-    [IO.File]::WriteAllText($s, 'not json')
     $r = Invoke-Cli $s @('-Status')
-    Assert-True 'status on an unreadable state file: exit 0, JSON' { $r.Code -eq 0 -and $null -ne ($r.Out | ConvertFrom-Json) } $r.Out
+    Assert-Equal 'status on a missing state file: stateUnreadable is false' { ($r.Out | ConvertFrom-Json).stateUnreadable } 'False'
+    Assert-True 'status on a missing state file: the file is not created' { -not (Test-Path -LiteralPath $s) } ''
     $r = Invoke-Cli $s @('-Record', '-FiveHour', '10')
-    Assert-True 'record on an unreadable state file: rewrites it' { $r.Code -eq 0 -and (Get-StateJson $s).readings.fiveHour.percent -eq 10 } $r.Out
+    Assert-True 'record on a missing state file: exit 0 and the file is created' { $r.Code -eq 0 -and (Get-StateJson $s).readings.fiveHour.percent -eq 10 } "exit $($r.Code) out '$($r.Out)'"
+    Assert-Equal 'status on a valid state file: stateUnreadable is false' { ((Invoke-Cli $s @('-Status')).Out | ConvertFrom-Json).stateUnreadable } 'False'
+    Assert-Equal 'record: no temp file is left in the state folder' { @(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count } 0
+    $r = Invoke-Cli $s @('-Record', '-FiveHour', '11')
+    Assert-True 'record over a valid state file replaces it' { $r.Code -eq 0 -and (Get-StateJson $s).readings.fiveHour.percent -eq 11 } "exit $($r.Code) out '$($r.Out)'"
+    Assert-Equal 'record over a valid state file: no temp file is left' { @(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count } 0
+    $s = New-StatePath
+    $r = Invoke-Cli $s @('-Disable')
+    Assert-True 'disable on a missing state file: exit 0 and the file is created' { $r.Code -eq 0 -and (Get-StateJson $s).enabled -eq $false } "exit $($r.Code) out '$($r.Out)'"
 
     # ------------------------------------------------------------------
     # 6. Overage approval
@@ -329,6 +420,19 @@ try {
     # a state write failure: the state path is a folder
     $r = Invoke-Cli $Root @('-Record', '-FiveHour', '10')
     Assert-True 'state write failure: exit 1, one line, no stack trace' { $r.Code -eq 1 -and $r.Lines.Count -eq 1 -and $r.Out -notmatch 'At line|CategoryInfo' } "exit $($r.Code) out '$($r.Out)'"
+    Assert-True 'state path is a folder: the folder is not changed, no temp file' { (Test-Path -LiteralPath $Root -PathType Container) -and @(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count -eq 0 } ''
+    $folderState = Join-Path $Root 'state-is-a-folder.json'
+    New-Item -ItemType Directory -Force $folderState | Out-Null
+    foreach ($mode in @(@('-Record', '-FiveHour', '10'), @('-ApproveOverage'), @('-Enable'), @('-Disable'))) {
+        $r = Invoke-Cli $folderState $mode
+        Assert-True "state path is a folder, $($mode -join ' ') : exit 1, one line, no stack trace" { $r.Code -eq 1 -and $r.Lines.Count -eq 1 -and $r.Out -match '^usage-guard: error: ' -and $r.Out -notmatch 'At line|CategoryInfo' } "exit $($r.Code) out '$($r.Out)'"
+    }
+    Assert-True 'state path is a folder: still a folder, no temp file' { (Test-Path -LiteralPath $folderState -PathType Container) -and @(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count -eq 0 } ''
+    # a state write failure where the folder cannot be made (a file is in the way): one message line
+    $blocker = Join-Path $Root 'blocker.txt'
+    [IO.File]::WriteAllText($blocker, 'x')
+    $r = Invoke-Cli (Join-Path $blocker 'sub\usage-guard.json') @('-Record', '-FiveHour', '10')
+    Assert-True 'state folder cannot be made: exit 1, one line, cannot write message' { $r.Code -eq 1 -and $r.Lines.Count -eq 1 -and $r.Out -match '^usage-guard: error: cannot write the state file' -and $r.Out -notmatch 'At line|CategoryInfo' } "exit $($r.Code) out '$($r.Out)'"
 
     # ------------------------------------------------------------------
     # 9. Output bytes: no BOM, ASCII only

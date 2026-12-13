@@ -52,7 +52,33 @@ function New-Reading([double]$percent, $resetsAt) {
     if ($null -ne $resetsAt) { $r.resetsAt = (Iso $resetsAt) }
     return $r
 }
+function New-ReadingAt([double]$percent, $resetsAt, $recordedAt) {
+    # A reading with its own recordedAt. A null argument leaves that time out.
+    $r = @{ percent = $percent; resetsAt = $null; source = 'test'; recordedAt = $null }
+    if ($null -ne $resetsAt) { $r.resetsAt = (Iso $resetsAt) }
+    if ($null -ne $recordedAt) { $r.recordedAt = (Iso $recordedAt) }
+    return $r
+}
 function Over($state, $now) { return ((@(Get-UsageOverWindows $state $now)) -join ',') }
+function Save-Try([string]$path, $state, [switch]$Force) {
+    # Save and return the result. An error comes back as a text, so one failure does not stop the run.
+    try {
+        if ($Force) { return (Save-UsageGuardState $path $state -Force) }
+        return (Save-UsageGuardState $path $state)
+    } catch { return ('error: ' + $_.Exception.Message) }
+}
+function Get-Bytes([string]$p) {
+    # A short digest of the file bytes (length and SHA-256), so a failure line stays short.
+    $b = [IO.File]::ReadAllBytes($p)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    return ("{0}:{1}" -f $b.Length, ([BitConverter]::ToString($sha.ComputeHash($b)).Replace("-", "")))
+}
+function Get-TempFiles([string]$dir) { return @(Get-ChildItem -LiteralPath $dir -Filter '*.tmp-*' -Force -ErrorAction SilentlyContinue) }
+function UtcText($value) {
+    $t = ConvertTo-UsageGuardTime $value
+    if ($null -eq $t) { return '<null>' }
+    return $t.ToString('o', $Inv)
+}
 
 $origLocal = $env:LOCALAPPDATA
 $origOptOut = $env:ARCHI_MAGIC_NO_USAGE_GUARD
@@ -81,6 +107,46 @@ try {
     $env:LOCALAPPDATA = $null
     Assert-Equal 'path: no LOCALAPPDATA gives empty text' { Get-UsageGuardStatePath '' } ''
     $env:LOCALAPPDATA = $origLocal
+
+    # ---- Time parsing: ISO text, Unix seconds ----
+    # The expected value of a Unix time comes from FromUnixTimeSeconds, not from a hand calculation.
+    # These cases must hold in any machine time zone.
+    $unixSec = 1765627200
+    $unixIso = [DateTimeOffset]::FromUnixTimeSeconds($unixSec).UtcDateTime.ToString('o', $Inv)
+    Assert-Equal 'time: ISO text with Z is UTC' { UtcText '2026-12-13T10:00:00Z' } '2026-12-13T10:00:00.0000000Z'
+    Assert-Equal 'time: ISO text with no Z and no offset is read as UTC' { UtcText '2026-12-13T10:00:00' } '2026-12-13T10:00:00.0000000Z'
+    Assert-Equal 'time: ISO text with no Z and no offset has Kind Utc' { (ConvertTo-UsageGuardTime '2026-12-13T10:00:00').Kind } 'Utc'
+    Assert-Equal 'time: ISO text with a -05:00 offset is converted to UTC' { UtcText '2026-12-13T10:00:00-05:00' } '2026-12-13T15:00:00.0000000Z'
+    Assert-Equal 'time: ISO text with a +02:00 offset is converted to UTC' { UtcText '2026-12-13T10:00:00+02:00' } '2026-12-13T08:00:00.0000000Z'
+    Assert-Equal 'time: ISO text with a fraction and no Z is UTC' { UtcText '2026-12-13T10:00:00.5' } '2026-12-13T10:00:00.5000000Z'
+    Assert-Equal 'time: a date with no time is midnight UTC' { UtcText '2026-12-13' } '2026-12-13T00:00:00.0000000Z'
+    Assert-Equal 'time: a [datetime] with Kind Utc is kept' { UtcText ([datetime]::SpecifyKind($T0, [DateTimeKind]::Utc)) } (Iso $T0)
+    Assert-Equal 'time: a [datetime] with Kind Unspecified is read as UTC' { UtcText ([datetime]::SpecifyKind($T0, [DateTimeKind]::Unspecified)) } (Iso $T0)
+    Assert-Equal 'time: a [DateTimeOffset] is converted to UTC' { UtcText ([DateTimeOffset]::new(2026, 12, 13, 10, 0, 0, [TimeSpan]::FromHours(-5))) } '2026-12-13T15:00:00.0000000Z'
+    Assert-Equal 'time: Unix seconds as text' { UtcText '1765627200' } $unixIso
+    Assert-Equal 'time: Unix seconds as text with spaces around' { UtcText '  1765627200 ' } $unixIso
+    Assert-Equal 'time: Unix seconds as [int]' { UtcText ([int]1765627200) } $unixIso
+    Assert-Equal 'time: Unix seconds as [long]' { UtcText ([long]1765627200) } $unixIso
+    Assert-Equal 'time: Unix seconds as [double]' { UtcText ([double]1765627200) } $unixIso
+    Assert-Equal 'time: Unix seconds as text with a decimal part' { UtcText '1765627200.5' } $unixIso
+    Assert-Equal 'time: Unix seconds as text with a zero decimal part' { UtcText '1765627200.0' } $unixIso
+    Assert-Equal 'time: Unix seconds as [double] with a decimal part' { UtcText ([double]1765627200.5) } $unixIso
+    Assert-Equal 'time: Unix seconds result has Kind Utc' { (ConvertTo-UsageGuardTime '1765627200').Kind } 'Utc'
+    Assert-Equal 'time: 9 digits is a Unix time' { UtcText '100000000' } ([DateTimeOffset]::FromUnixTimeSeconds(100000000).UtcDateTime.ToString('o', $Inv))
+    Assert-Equal 'time: 11 digits is a Unix time' { UtcText '10000000000' } ([DateTimeOffset]::FromUnixTimeSeconds(10000000000).UtcDateTime.ToString('o', $Inv))
+    Assert-Equal 'time: 8 digits as text is not a Unix time' { UtcText '20261213' } '<null>'
+    Assert-Equal 'time: 8 digits as a number is not a Unix time' { UtcText ([int]20261213) } '<null>'
+    Assert-Equal 'time: 12 digits as text is not a Unix time' { UtcText '100000000000' } '<null>'
+    Assert-Equal 'time: 12 digits as a number is not a Unix time' { UtcText ([long]100000000000) } '<null>'
+    Assert-Equal 'time: a negative number is not a Unix time' { UtcText ([long]-1765627200) } '<null>'
+    Assert-Equal 'time: a negative number as text is not a Unix time' { UtcText '-1765627200' } '<null>'
+    Assert-Equal 'time: garbage text gives null' { UtcText 'tomorrow-ish' } '<null>'
+    Assert-Equal 'time: empty text gives null' { UtcText '' } '<null>'
+    Assert-Equal 'time: white space gives null' { UtcText '   ' } '<null>'
+    Assert-Equal 'time: null gives null' { UtcText $null } '<null>'
+    Assert-Equal 'time: a boolean gives null' { UtcText $true } '<null>'
+    Assert-Equal 'time: Format-UsageGuardTime of Unix seconds is an ISO text with Z' { Format-UsageGuardTime '1765627200' } $unixIso
+    Assert-Equal 'time: Format-UsageGuardTime of ISO text with no Z ends with Z' { Format-UsageGuardTime '2026-12-13T10:00:00' } '2026-12-13T10:00:00.0000000Z'
 
     # ---- Task 2: read state ----
     $keys = @('enabled', 'thresholds', 'checkIntervalMinutes', 'lastCheck', 'lastNudge', 'readings', 'overage',
@@ -132,7 +198,7 @@ try {
     $savePath = Join-Path $saveDir 'usage-guard.json'
     $src = New-TestState @{ enabled = $true; lastCheck = (Iso $T0); readings = @{ fiveHour = (New-Reading 72.5 (Plus 90)) }
         overageApproval = @{ window = 'fiveHour'; windowResetsAt = (Iso (Plus 90)); approvedAt = (Iso $T0) }; noSourceSession = 'sess-1' }
-    Save-UsageGuardState $savePath $src
+    [void](Save-UsageGuardState $savePath $src)
     Assert-True 'save: creates the folder and the file' { Test-Path -LiteralPath $savePath }
     $bytes = [IO.File]::ReadAllBytes($savePath)
     Assert-True 'save: no BOM' { $bytes[0] -eq [byte][char]'{' } ("first byte " + $bytes[0])
@@ -141,7 +207,73 @@ try {
     Assert-True 'save: round trip keeps readings and times' { $back.readings.fiveHour.percent -eq 72.5 -and $back.lastCheck -eq $src.lastCheck -and $back.readings.fiveHour.resetsAt -eq $src.readings.fiveHour.resetsAt }
     Assert-True 'save: round trip keeps approval and session' { $back.overageApproval.window -eq 'fiveHour' -and $back.noSourceSession -eq 'sess-1' }
     Assert-True 'save: Unreadable is not written' { -not ([IO.File]::ReadAllText($savePath) -match 'Unreadable') }
-    Assert-True 'save: empty path does nothing and does not throw' { Save-UsageGuardState '' $src; $true }
+    Assert-True 'save: empty path does nothing and does not throw' { [void](Save-UsageGuardState '' $src); $true }
+    Assert-Equal 'save: empty path returns false (wrote nothing)' { Save-UsageGuardState '' $src } $false
+
+    # ---- Save: atomic write, no temp file left, an unreadable file is not overwritten ----
+    $atomDir = Join-Path $Root 'atomic'
+    $atomPath = Join-Path $atomDir 'usage-guard.json'
+    $ret = Save-Try $atomPath $src
+    Assert-Equal 'save: a missing file is created, returns true' { $ret } $true
+    Assert-True 'save: the created file reads back' { (Read-UsageGuardState $atomPath).readings.fiveHour.percent -eq 72.5 }
+    Assert-Equal 'save: no temp file is left after a save' { (Get-TempFiles $atomDir).Count } 0
+    $newer = New-TestState @{ enabled = $true; lastCheck = (Iso (Plus 7)); readings = @{ fiveHour = (New-Reading 11 (Plus 90)) } }
+    $ret = Save-Try $atomPath $newer
+    Assert-Equal 'save: over a valid file returns true' { $ret } $true
+    $back = Read-UsageGuardState $atomPath
+    Assert-True 'save: over a valid file replaces its content' { $back.readings.fiveHour.percent -eq 11 -and $back.lastCheck -eq (Iso (Plus 7)) -and $null -eq $back.noSourceSession }
+    Assert-Equal 'save: no temp file is left after a replace' { (Get-TempFiles $atomDir).Count } 0
+    Assert-Equal 'save: the folder holds only the state file' { @(Get-ChildItem -LiteralPath $atomDir -Force).Count } 1
+    $bytes = [IO.File]::ReadAllBytes($atomPath)
+    Assert-True 'save: the replaced file has no BOM' { $bytes[0] -eq [byte][char]'{' }
+
+    $unreadableCases = [ordered]@{
+        'not JSON'           = 'not json {'
+        'empty'              = ''
+        'white space only'   = "  `r`n  "
+        'a JSON array'       = '[1,2,3]'
+        'a JSON number'      = '42'
+    }
+    $caseNo = 0
+    foreach ($label in $unreadableCases.Keys) {
+        $caseNo++
+        $uDir = Join-Path $Root ("unreadable-$caseNo")
+        New-Item -ItemType Directory -Force $uDir | Out-Null
+        $uPath = Join-Path $uDir 'usage-guard.json'
+        [IO.File]::WriteAllText($uPath, $unreadableCases[$label], (New-Object Text.UTF8Encoding $false))
+        $before = Get-Bytes $uPath
+        $ret = Save-Try $uPath $src
+        Assert-Equal "save: an unreadable file ($label) is skipped, returns false" { $ret } $false
+        Assert-Equal "save: an unreadable file ($label) keeps its exact bytes" { Get-Bytes $uPath } $before
+        Assert-Equal "save: an unreadable file ($label) leaves no temp file" { (Get-TempFiles $uDir).Count } 0
+        $ret = Save-Try $uPath $src -Force
+        Assert-Equal "save: -Force over an unreadable file ($label) returns true" { $ret } $true
+        Assert-True "save: -Force over an unreadable file ($label) writes a readable state" { $r2 = Read-UsageGuardState $uPath; $r2.Unreadable -eq $false -and $r2.readings.fiveHour.percent -eq 72.5 }
+        Assert-Equal "save: -Force over an unreadable file ($label) leaves no temp file" { (Get-TempFiles $uDir).Count } 0
+    }
+
+    $missDir = Join-Path $Root 'missing-with-force'
+    Assert-Equal 'save: -Force with a missing file creates it, returns true' { Save-UsageGuardState (Join-Path $missDir 'usage-guard.json') $src -Force } $true
+    Assert-True 'save: -Force with a missing file wrote a readable state' { (Read-UsageGuardState (Join-Path $missDir 'usage-guard.json')).readings.fiveHour.percent -eq 72.5 }
+
+    # A target that is a folder: without -Force it is skipped (false). With -Force the write fails and the error is thrown.
+    $dirHost = Join-Path $Root 'target-is-folder'
+    $dirTarget = Join-Path $dirHost 'usage-guard.json'
+    New-Item -ItemType Directory -Force $dirTarget | Out-Null
+    Assert-Equal 'save: a target that is a folder is skipped, returns false' { Save-UsageGuardState $dirTarget $src } $false
+    Assert-Equal 'save: a target that is a folder, no temp file left (no -Force)' { (Get-TempFiles $dirHost).Count } 0
+    $threw = $false
+    try { [void](Save-UsageGuardState $dirTarget $src -Force) } catch { $threw = ($_.FullyQualifiedErrorId -notmatch "ParameterNotFound|ParameterBinding") }
+    Assert-Equal 'save: -Force on a target that is a folder throws a catchable error' { $threw } $true
+    Assert-Equal 'save: a failed write leaves no temp file' { (Get-TempFiles $dirHost).Count } 0
+    Assert-True 'save: a failed write leaves the folder in place' { Test-Path -LiteralPath $dirTarget -PathType Container }
+    # A parent that cannot be created (a file is in the way): the error is thrown, nothing is left.
+    $blocker = Join-Path $Root 'blocker.txt'
+    [IO.File]::WriteAllText($blocker, 'x')
+    $threw = $false
+    try { [void](Save-UsageGuardState (Join-Path $blocker 'sub\usage-guard.json') $src) } catch { $threw = $true }
+    Assert-Equal 'save: a parent that cannot be created throws a catchable error' { $threw } $true
+    Assert-Equal 'save: the function returns only the boolean (no stray output)' { @(Save-UsageGuardState (Join-Path $Root 'one-output\usage-guard.json') $src).Count } 1
 
     # ---- Task 2: config ----
     $c = Get-UsageGuardConfig (New-TestState @{})
@@ -176,6 +308,23 @@ try {
     Assert-True 'effective: resetsAt 1 s ahead is kept' { $null -ne (Get-EffectiveReading (New-Reading 99 $T0.AddSeconds(1)) $T0) }
     Assert-True 'effective: no resetsAt is kept' { $null -ne (Get-EffectiveReading (New-Reading 90 $null) $T0) }
     Assert-True 'effective: reading with no percent gives null' { $null -eq (Get-EffectiveReading @{ percent = $null; resetsAt = $null } $T0) }
+    # A reading with no resetsAt goes stale: 5 hours for fiveHour (and for an empty or unknown window), 7 days for weekly.
+    Assert-True 'effective: fiveHour, no resetsAt, recorded 4 h 59 min ago is kept' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -299)) $T0 'fiveHour') }
+    Assert-True 'effective: fiveHour, no resetsAt, recorded 5 h ago is stale' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -300)) $T0 'fiveHour') }
+    Assert-True 'effective: fiveHour, no resetsAt, recorded 6 h ago is stale' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -360)) $T0 'fiveHour') }
+    Assert-True 'effective: no window name, no resetsAt, recorded 4 h 59 min ago is kept' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -299)) $T0) }
+    Assert-True 'effective: no window name, no resetsAt, recorded 5 h ago is stale' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -300)) $T0) }
+    Assert-True 'effective: empty window name, no resetsAt, recorded 5 h ago is stale' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -300)) $T0 '') }
+    Assert-True 'effective: unknown window name, no resetsAt, recorded 5 h ago is stale' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -300)) $T0 'daily') }
+    Assert-True 'effective: unknown window name, no resetsAt, recorded 4 h 59 min ago is kept' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -299)) $T0 'daily') }
+    Assert-True 'effective: weekly, no resetsAt, recorded 6 days ago is kept' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null $T0.AddDays(-6)) $T0 'weekly') }
+    Assert-True 'effective: weekly, no resetsAt, recorded 7 days less 1 min ago is kept' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null $T0.AddDays(-7).AddMinutes(1)) $T0 'weekly') }
+    Assert-True 'effective: weekly, no resetsAt, recorded 7 days ago is stale' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 $null $T0.AddDays(-7)) $T0 'weekly') }
+    Assert-True 'effective: weekly, no resetsAt, recorded 5 h ago is kept (the 5 h rule is for fiveHour only)' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null (Plus -300)) $T0 'weekly') }
+    Assert-True 'effective: no resetsAt and no recordedAt is kept, whatever the window' { ($null -ne (Get-EffectiveReading (New-ReadingAt 90 $null $null) $T0 'fiveHour')) -and ($null -ne (Get-EffectiveReading (New-ReadingAt 90 $null $null) $T0 'weekly')) -and ($null -ne (Get-EffectiveReading (New-ReadingAt 90 $null $null) $T0)) }
+    Assert-True 'effective: a known resetsAt in the future is kept, however old the reading' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 (Plus 60) $T0.AddDays(-30)) $T0 'fiveHour') }
+    Assert-True 'effective: a known resetsAt in the past is still expired' { $null -eq (Get-EffectiveReading (New-ReadingAt 90 (Plus -1) (Plus -2)) $T0 'weekly') }
+    Assert-True 'effective: a recordedAt in the future does not make a reading stale' { $null -ne (Get-EffectiveReading (New-ReadingAt 90 $null (Plus 30)) $T0 'fiveHour') }
 
     # ---- Task 2: check due ----
     Assert-Equal 'check due: first run with neither time is due' { Test-UsageCheckDue (New-TestState @{}) $T0 } $true
@@ -203,6 +352,12 @@ try {
     Assert-Equal 'over: expired window does not hide a live one' { Over (New-TestState @{ readings = @{ fiveHour = (New-Reading 100 (Plus -1)); weekly = (New-Reading 92 (Plus 600)) } }) $T0 } 'weekly'
     Assert-Equal 'over: reading with no resetsAt at 90 percent counts' { Over (New-TestState @{ readings = @{ fiveHour = (New-Reading 90 $null) } }) $T0 } 'fiveHour'
     Assert-Equal 'over: weekly with no resetsAt at 90 percent counts' { Over (New-TestState @{ readings = @{ weekly = (New-Reading 90 $null) } }) $T0 } 'weekly'
+    Assert-Equal 'over: fiveHour with no resetsAt recorded 4 h 59 min ago still counts' { Over (New-TestState @{ readings = @{ fiveHour = (New-ReadingAt 90 $null (Plus -299)) } }) $T0 } 'fiveHour'
+    Assert-Equal 'over: fiveHour with no resetsAt recorded 5 h ago is stale, not over' { Over (New-TestState @{ readings = @{ fiveHour = (New-ReadingAt 90 $null (Plus -300)) } }) $T0 } ''
+    Assert-Equal 'over: weekly with no resetsAt recorded 6 days ago still counts' { Over (New-TestState @{ readings = @{ weekly = (New-ReadingAt 95 $null $T0.AddDays(-6)) } }) $T0 } 'weekly'
+    Assert-Equal 'over: weekly with no resetsAt recorded 7 days ago is stale, not over' { Over (New-TestState @{ readings = @{ weekly = (New-ReadingAt 95 $null $T0.AddDays(-7)) } }) $T0 } ''
+    Assert-Equal 'over: a stale fiveHour reading does not hide a live weekly one' { Over (New-TestState @{ readings = @{ fiveHour = (New-ReadingAt 99 $null (Plus -400)); weekly = (New-ReadingAt 95 $null (Plus -400)) } }) $T0 } 'weekly'
+    Assert-Equal 'over: a known resetsAt keeps an old reading over' { Over (New-TestState @{ readings = @{ fiveHour = (New-ReadingAt 90 (Plus 60) $T0.AddDays(-3)) } }) $T0 } 'fiveHour'
     Assert-Equal 'over: state thresholds are used' { Over (New-TestState @{ thresholds = @{ fiveHour = 70; weekly = 50 }; readings = @{ fiveHour = (New-Reading 75 (Plus 60)); weekly = (New-Reading 55 (Plus 600)) } }) $T0 } 'fiveHour,weekly'
     Assert-Equal 'over: bad thresholds fall back to 85 and 90' { Over (New-TestState @{ thresholds = @{ fiveHour = 'abc'; weekly = 150 }; readings = @{ fiveHour = (New-Reading 84 (Plus 60)); weekly = (New-Reading 89 (Plus 600)) } }) $T0 } ''
     Assert-Equal 'over: unreadable state file has no windows over' { Over (Read-UsageGuardState $bad) $T0 } ''
@@ -329,6 +484,17 @@ try {
     Assert-Equal 'no resetsAt: the resume plan is notify' { (Get-ResumePlan $x $T0 @{ ResumeInSession = 'timer'; ResumeScheduled = 'task' } $null).Method } 'notify'
     $x = Rec (Rec $blank @{ FiveHour = 90 }) @{ FiveHour = 20 }
     Assert-Equal 'no resetsAt: a low reading clears resumeUnknown' { $x.resumeUnknown } $false
+    # An unknown-reset pause goes stale with its reading: the next Update clears it.
+    $unknownStale = New-TestState @{ resumeUnknown = $true; wrapupAnnouncedAt = (Iso (Plus -200)); readings = @{ fiveHour = (New-ReadingAt 90 $null (Plus -300)) } }
+    $x = Rec $unknownStale @{}
+    Assert-True 'stale: a fiveHour 90 percent reading with no resetsAt recorded 5 h ago clears the unknown pause' { $null -eq $x.pausedUntil -and $x.resumeUnknown -eq $false -and $null -eq $x.wrapupAnnouncedAt }
+    $unknownFresh = New-TestState @{ resumeUnknown = $true; wrapupAnnouncedAt = (Iso (Plus -200)); readings = @{ fiveHour = (New-ReadingAt 90 $null (Plus -299)) } }
+    $x = Rec $unknownFresh @{}
+    Assert-True 'stale: the same reading recorded 4 h 59 min ago keeps the unknown pause' { $null -eq $x.pausedUntil -and $x.resumeUnknown -eq $true -and $null -ne $x.wrapupAnnouncedAt }
+    $weeklyStale = New-TestState @{ resumeUnknown = $true; readings = @{ weekly = (New-ReadingAt 95 $null $T0.AddDays(-7)) } }
+    Assert-Equal 'stale: a weekly reading with no resetsAt recorded 7 days ago clears the unknown pause' { (Rec $weeklyStale @{}).resumeUnknown } $false
+    $weeklyFresh = New-TestState @{ resumeUnknown = $true; readings = @{ weekly = (New-ReadingAt 95 $null $T0.AddDays(-6)) } }
+    Assert-Equal 'stale: a weekly reading with no resetsAt recorded 6 days ago keeps the unknown pause' { (Rec $weeklyFresh @{}).resumeUnknown } $true
 
     # plan status
     $x = Rec $paused @{ PlanStatus = 'not_applicable'; FiveHour = 99; FiveHourResetsAt = (Iso (Plus 120)) }
@@ -345,7 +511,7 @@ try {
     # the result can be saved and read back
     $savePath2 = Join-Path $Root 'after-update.json'
     $p = Rec $blank @{ FiveHour = 88; FiveHourResetsAt = (Iso (Plus 120)); Weekly = 30; WeeklyResetsAt = (Iso (Plus 3000)); Source = 'statusline'; Overage = 5 }
-    Save-UsageGuardState $savePath2 $p
+    [void](Save-UsageGuardState $savePath2 $p)
     $back = Read-UsageGuardState $savePath2
     Assert-True 'save: a recorded state survives a file round trip' { $back.pausedUntil -eq $p.pausedUntil -and $back.readings.weekly.percent -eq 30 -and $back.readings.fiveHour.source -eq 'statusline' -and $back.overage.percent -eq 5 -and $back.Unreadable -eq $false }
 

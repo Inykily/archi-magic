@@ -328,10 +328,37 @@ try {
     # ------------------------------------------------------------------
     # 8. Bad state file, and a failure that goes to the log
     # ------------------------------------------------------------------
-    $s = Join-Path $Root 'bad-state.json'
-    [IO.File]::WriteAllText($s, 'not json')
+    # An unreadable state file (not JSON, empty, white space only) means: quiet for this run.
+    # No output, exit 0, the exact bytes stay, and a warn line goes to the log. The old file keeps
+    # the user's enabled flag and thresholds, so the hook never overwrites it.
+    function Get-LogText {
+        $t = ''
+        foreach ($f in @(Get-ChildItem -LiteralPath $env:ARCHI_MAGIC_LOG_DIR -Filter '*.jsonl' -ErrorAction SilentlyContinue)) { $t += [IO.File]::ReadAllText($f.FullName) }
+        return $t
+    }
+    $badStates = [ordered]@{ 'not json' = 'not json'; 'empty' = ''; 'white space only' = "  `r`n  " }
+    foreach ($label in $badStates.Keys) {
+        $s = Join-Path $Root ('bad-state-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.json')
+        [IO.File]::WriteAllText($s, $badStates[$label])
+        $before = [BitConverter]::ToString([IO.File]::ReadAllBytes($s))
+        $warnBefore = ([regex]::Matches((Get-LogText), '"level"\s*:\s*"warn"')).Count
+        foreach ($call in @(@('UserPromptSubmit', ''), @('PreToolUse', 'Agent'))) {
+            $r = Invoke-Hook (New-HookJson $call[0] 's1' $call[1]) $s (Iso $T0)
+            Assert-True "unreadable state file ($label), $($call[0]) : exit 0, no output" ($r.Code -eq 0 -and $r.Out -eq '') "exit $($r.Code) out '$($r.Out)' err '$($r.Err)'"
+            Assert-True "unreadable state file ($label), $($call[0]) : the exact bytes stay" (([BitConverter]::ToString([IO.File]::ReadAllBytes($s))) -ceq $before) 'the file changed'
+        }
+        $warnAfter = ([regex]::Matches((Get-LogText), '"level"\s*:\s*"warn"')).Count
+        Assert-True "unreadable state file ($label) : a warn line goes to the log (step usage-guard)" ($warnAfter -gt $warnBefore -and (Get-LogText) -match '"step"\s*:\s*"usage-guard"') "warn lines before $warnBefore after $warnAfter"
+        Assert-True "unreadable state file ($label) : no temp file is left" (@(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count -eq 0) ''
+    }
+    $s = Join-Path $Root 'bad-state-fixed.json'
+    [IO.File]::WriteAllText($s, '{}')
     $r = Invoke-Hook (New-HookJson 'UserPromptSubmit') $s (Iso $T0)
-    Assert-True 'bad state file: exit 0 and a valid nudge' ($r.Code -eq 0 -and (Has-Text (Get-Ctx $r) 'Usage check')) "exit $($r.Code) out '$($r.Out)'"
+    Assert-True 'a state file that was fixed (valid JSON): the hook works again' ($r.Code -eq 0 -and (Has-Text (Get-Ctx $r) 'Usage check')) "exit $($r.Code) out '$($r.Out)'"
+    $s = Join-Path $Root 'no-state-file-yet.json'
+    $r = Invoke-Hook (New-HookJson 'UserPromptSubmit') $s (Iso $T0)
+    Assert-True 'a missing state file is normal: nudge and the file is created' ($r.Code -eq 0 -and (Has-Text (Get-Ctx $r) 'Usage check') -and (Test-Path -LiteralPath $s)) "exit $($r.Code) out '$($r.Out)'"
+    Assert-True 'the created state file leaves no temp file' (@(Get-ChildItem -LiteralPath $Root -Filter '*.tmp-*' -Force).Count -eq 0) ''
 
     $emptyAdapters = Join-Path $Root 'no-adapters'
     New-Item -ItemType Directory -Force $emptyAdapters | Out-Null
