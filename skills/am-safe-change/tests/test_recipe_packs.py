@@ -155,3 +155,28 @@ def test_other_skills_link_to_existing_recipe_files():
             if not os.path.exists(resolved):
                 problems.append("%s -> %s" % (name, target))
     assert not problems, "\n".join(problems)
+
+
+def test_recipe_index_lists_every_recipe_and_links_exist():
+    index = os.path.join(SKILL, "references", "recipe-index.md")
+    text = _read(index)
+    expected = set(ROOT_PAGES)
+    for pack, names in _pack_recipes().items():
+        expected.update("%s/%s" % (pack, n) for n in names)
+    linked = set()
+    missing_files = []
+    for target in LINK.findall(text):
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", target):
+            continue
+        file_part = target.split("#")[0]
+        if not file_part:
+            continue
+        resolved = os.path.normpath(os.path.join(os.path.dirname(index), file_part))
+        if not os.path.exists(resolved):
+            missing_files.append(target)
+        rel = os.path.relpath(resolved, RECIPES).replace("\\", "/")
+        if not rel.startswith(".."):
+            linked.add(rel)
+    assert not missing_files, "recipe-index.md links to missing files: %s" % missing_files
+    assert not (expected - linked), \
+        "recipe-index.md misses: %s" % sorted(expected - linked)

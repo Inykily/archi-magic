@@ -3,7 +3,7 @@
 
 run_modify: dry run first, then the real run with the same inputs.
 The plan comes from am-modeling-helpers scripts/door_threshold_plan.py preview.
-See recipes/door-sill.md.
+See recipes/data-and-parameters/door-sill.md.
 
 inputs: {"preview_path": "C:/.../door-sill.preview.json"}   (forward slashes are fine)
     or  {"preview": {...preview dict...}}
