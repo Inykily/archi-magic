@@ -100,7 +100,7 @@ def apply_change(document, args):
         # The new views and markers must be in the added ids. Each extra must be owned by a new view, have no
         # category, or be one of the named helper categories, and there may be at most HELPERS_PER_VIEW of them
         # for each new view. Nothing may be modified or deleted.
-        view_ids = set(int(item[0].Id.Value) for item in held["created"])
+        view_ids = set(int(getattr(item[0], "Id", item[0]).Value) for item in held["created"])
 
         def describe(item):
             from System import Int64
@@ -112,11 +112,14 @@ def apply_change(document, args):
             return (None if category is None else int(category.Id.Value),
                     None if owner is None else int(owner.Value))
 
-        allowed = set(int(getattr(DB.BuiltInCategory, name)) for name in HELPER_CATEGORIES
-                      if hasattr(DB.BuiltInCategory, name))
+        def allowed():
+            return set(int(getattr(DB.BuiltInCategory, name)) for name in HELPER_CATEGORIES
+                       if hasattr(DB.BuiltInCategory, name))
+
         limit = HELPERS_PER_VIEW * len(view_ids)
         return {"added_includes": held["additions"], "modified": set(), "deleted": set(),
-                "added_extra_check": lambda extras: guard.extra_added_problems(extras, describe, view_ids, allowed, limit)}
+                "added_extra_check": lambda extras: (guard.extra_added_problems(
+                    extras, describe, view_ids, allowed(), limit) if extras else [])}
 
     outcome = guard.run_group(document, DB, TRANSACTION, recheck, apply, verify, effects,
                               exact=("modified", "deleted"))
