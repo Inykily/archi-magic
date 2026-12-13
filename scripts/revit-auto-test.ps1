@@ -163,6 +163,9 @@ $RunsDir = Join-Path $env:APPDATA 'pyRevit\agent\runs'
 if (-not $TestDir) { $TestDir = Join-Path $env:TEMP 'archi-magic-revit-test' }
 $TestDir = [System.IO.Path]::GetFullPath($TestDir)
 
+# Shared runner (ConvertTo-ArgString, Invoke-CliWatched): scripts/lib/am-run-watched.ps1.
+. (Join-Path $PSScriptRoot 'lib\am-run-watched.ps1')
+
 function Stop-Check([string]$Message) {
     Write-Host "CHECK FAILED: $Message" -ForegroundColor Red
     Write-Host 'Nothing was changed.'
@@ -365,35 +368,6 @@ function Write-NotRegistered([int]$ProcId) {
     Write-Host 'This script did not end it.'
 }
 
-# Builds one command-line string from an argument list (Windows rules of
-# CommandLineToArgvW). Pure function. An empty argument becomes "".
-function ConvertTo-ArgString([string[]]$Arguments) {
-    if ($null -eq $Arguments) { return '' }
-    $parts = @()
-    foreach ($a in @($Arguments)) {
-        if ($null -eq $a) { $a = '' }
-        if ($a.Length -gt 0 -and $a -notmatch '[\s"]') { $parts += $a; continue }
-        $sb = New-Object System.Text.StringBuilder
-        [void]$sb.Append('"')
-        $slashes = 0
-        foreach ($ch in $a.ToCharArray()) {
-            if ($ch -eq [char]'\') { $slashes++; continue }
-            if ($ch -eq [char]'"') {
-                [void]$sb.Append([char]'\', ($slashes * 2 + 1))
-                [void]$sb.Append('"')
-            } else {
-                if ($slashes -gt 0) { [void]$sb.Append([char]'\', $slashes) }
-                [void]$sb.Append($ch)
-            }
-            $slashes = 0
-        }
-        if ($slashes -gt 0) { [void]$sb.Append([char]'\', $slashes * 2) }
-        [void]$sb.Append('"')
-        $parts += $sb.ToString()
-    }
-    return ($parts -join ' ')
-}
-
 # Reads the Revit year from a Revit.exe path, for example
 # "C:\Program Files\Autodesk\Revit 2026\Revit.exe" gives "2026".
 # Returns $null when the path has no year. Pure function.
@@ -402,52 +376,6 @@ function Get-RevitYearFromPath([string]$Path) {
     $m = [regex]::Match($Path, 'Revit\s+(\d{4})(?!\d)', 'IgnoreCase')
     if ($m.Success) { return $m.Groups[1].Value }
     return $null
-}
-
-# Runs a program as a child process and waits at most $TimeoutSec. Reads stdout
-# and stderr asynchronously (no pipe deadlock). Every 2 s it calls $OnPoll (a
-# scriptblock, may be $null). When the time is over it ends ONLY that child
-# process and its own child processes. Returns ExitCode, Stdout, Stderr,
-# TimedOut and ProcId.
-function Invoke-CliWatched([string]$Exe, [string[]]$Arguments, [int]$TimeoutSec, [scriptblock]$OnPoll) {
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $Exe
-    $psi.Arguments = ConvertTo-ArgString $Arguments
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.RedirectStandardInput = $true
-    $psi.CreateNoWindow = $true
-    $proc = [System.Diagnostics.Process]::Start($psi)
-    $procId = $proc.Id
-    $proc.StandardInput.Close()
-    $outTask = $proc.StandardOutput.ReadToEndAsync()
-    $errTask = $proc.StandardError.ReadToEndAsync()
-    $deadline = (Get-Date).AddSeconds($TimeoutSec)
-    $timedOut = $false
-    while (-not $proc.WaitForExit(2000)) {
-        if ($OnPoll) { try { & $OnPoll } catch { } }
-        if ((Get-Date) -ge $deadline) { $timedOut = $true; break }
-    }
-    if ($timedOut) {
-        # Child tree only. Never Revit.
-        & taskkill.exe /PID $procId /T /F 2>&1 | Out-Null
-        [void]$proc.WaitForExit(5000)
-    }
-    $stdout = ''
-    $stderr = ''
-    if ($outTask.Wait(5000)) { $stdout = $outTask.Result }
-    if ($errTask.Wait(5000)) { $stderr = $errTask.Result }
-    $code = -1
-    if ($proc.HasExited) { $code = $proc.ExitCode }
-    $proc.Dispose()
-    return [pscustomobject]@{
-        ExitCode = $code
-        Stdout   = $stdout
-        Stderr   = $stderr
-        TimedOut = $timedOut
-        ProcId   = $procId
-    }
 }
 
 $script:Exe = Find-PyRevit
