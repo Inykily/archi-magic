@@ -296,6 +296,15 @@ def same_placement_batch(left, right, *, exact_ids=False):
     return True
 
 
+def modified_in_scope(plan, changes):
+    """Revit touches each destination sheet, each source view and internal tracking elements."""
+    rows = changes.get("modified")
+    if rows is None:
+        return changes["modified_count"] == 0 or changes.get("modified_ids") is not None
+    allowed = {str(step["sheet_id"]) for step in plan["steps"]} | {str(step["view_id"]) for step in plan["steps"]}
+    return all(str(row.get("id")) in allowed or row.get("class") == "Element" for row in rows)
+
+
 def check_receipt_record(plan, record, outcome):
     changes = checked_run(record, outcome, mode="dry_run" if outcome == "rolled_back" else "modify")
     receipt = read_payload(record, "receipt_json")
@@ -306,8 +315,10 @@ def check_receipt_record(plan, record, outcome):
     if (not isinstance(added, list) or any(type(item) not in (int, str) for item in added)
             or changes["added_count"] != len(added) or len(added) != len(ids)
             or {element_id(str(item)) for item in added} != ids
-            or changes["modified_count"] or changes["deleted_count"] or changes.get("modified")
-            or changes.get("deleted") or sum(changes["by_category"].values()) != len(ids)):
+            or changes["deleted_count"] or changes.get("deleted")
+            or changes["modified_count"] > 3 * len(plan["steps"]) + 3
+            or sum(changes["by_category"].values()) != len(ids) + changes["modified_count"]
+            or not modified_in_scope(plan, changes)):
         raise ValueError("The runtime changes differ from the exact approved placement additions.")
     return receipt
 

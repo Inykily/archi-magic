@@ -298,7 +298,7 @@ def placement_host(monkeypatch):
         def Commit(self):
             doc = self.doc
             additions = IdList(item.Id for key, item in doc.items.items() if key not in doc.before)
-            modified = IdList([identifier(10)] if doc.modified else [])
+            modified = IdList([identifier(60)] if doc.modified else [identifier(10)] if getattr(doc, "touch", False) else [])
             if doc.late_anchor:
                 next(item for item in doc.items.values() if isinstance(item, Viewport)).center.X += 0.1
             event = Record(GetDocument=lambda: doc, GetTransactionNames=lambda: [self.label],
@@ -453,3 +453,11 @@ def test_real_placement_rolls_back_if_geometry_differs_from_approved_dry_run(pla
     assert real["status"] == "ok"
     assert preview.receipt_ids(plan, kept) != ids
     assert preview.same_placement_batch(kept["placements"], receipt["placements"])
+
+
+def test_native_placement_accepts_the_destination_sheet_as_a_modified_element(placement_host):
+    doc, main, request = placement_host
+    baseline = json.loads(main(doc, {"request": request})["snapshot_json"])
+    doc.touch = True  # Revit also modifies each destination sheet when it places a viewport
+    outcome = main(doc, {"mode": "dry-run", "plan": preview.compute(baseline)})
+    assert outcome["status"] == "ok", outcome
