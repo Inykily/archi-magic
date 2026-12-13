@@ -48,3 +48,39 @@ def test_housekeeping_elements_are_not_reported_as_modified():
     recorder = apply_guard.EffectRecorder(document)
     recorder.on_changed(None, Event(document, [1, 2, 3, 4, 5, 6]))
     assert recorder.committed()["modified"] == {"1", "4", "6"}
+
+
+# Bounded check for extra added ids (room views, issue #160).
+WALL, SUN_PATH, GRID = -2000011, -2000300, -2000400
+
+
+def run_extras(extras, facts, limit=24):
+    return apply_guard.extra_added_problems(
+        set(extras), lambda item: facts.get(item), {100, 101}, {SUN_PATH, GRID}, limit)
+
+
+def test_live_seen_helpers_pass():
+    facts = {"1": (None, None), "2": (SUN_PATH, None), "3": (GRID, None), "4": (WALL, 100), "5": (None, 101)}
+    assert run_extras(facts, facts) == []
+
+
+def test_an_unexpected_model_element_fails():
+    facts = {"1": (SUN_PATH, None), "2": (WALL, None)}
+    assert run_extras(facts, facts)
+
+
+def test_a_missing_element_fails():
+    assert run_extras(["9"], {})
+
+
+def test_more_extras_than_the_limit_fail():
+    facts = dict((str(i), (None, None)) for i in range(5))
+    assert run_extras(facts, facts, limit=4)
+    assert run_extras(facts, facts, limit=5) == []
+
+
+def test_effect_problems_calls_the_extra_check():
+    expected = {"added_includes": {"1"}, "modified": set(), "deleted": set(),
+                "added_extra_check": lambda extras: ["bad %s" % sorted(extras)]}
+    actual = {"added": {"1", "2"}, "modified": set(), "deleted": set()}
+    assert apply_guard.effect_problems(actual, expected, exact=("modified", "deleted")) == ["bad ['2']"]
