@@ -115,7 +115,8 @@ def close_points(actual, expected):
 def note_fits_row(bounds, row, text_size):
     return (bounds is not None and bounds[0] > row["swatch_bounds_ft"][2]
             and bounds[1] > row["label_origin_ft"][1] - 4 * text_size
-            and bounds[3] <= row["label_origin_ft"][1] + POSITION_TOLERANCE)
+            # Revit 2026 live check: the note box reaches about 0.85 text sizes above the insertion point.
+            and bounds[3] <= row["label_origin_ft"][1] + text_size + POSITION_TOLERANCE)
 
 
 def frame_point(frame, x, y):
@@ -125,10 +126,11 @@ def frame_point(frame, x, y):
 
 def existing_legend_matches(preflight, rows):
     existing, resources = preflight["existing"], preflight["resources"]
-    if not existing.get("frame") or existing["scale"] != 1 or len(existing["contents"]) != 2 * len(rows):
+    owned = [item for item in existing["contents"] if not item.get("derived")]
+    if not existing.get("frame") or existing["scale"] != 1 or len(owned) != 2 * len(rows):
         return None
-    contents = {item["id"]: item for item in existing["contents"]}
-    if (len(contents) != len(existing["contents"])
+    contents = {item["id"]: item for item in owned}
+    if (len(contents) != len(owned)
             or len({item["uid"] for item in contents.values()}) != len(contents)
             or any(item["owner_id"] != existing["id"] or not item.get("visible") for item in contents.values())):
         return None
