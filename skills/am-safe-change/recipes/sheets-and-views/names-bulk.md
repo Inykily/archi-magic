@@ -70,7 +70,7 @@ Do step 4 of the skill. The preview lists the edited ids in `ownership_ids`.
 1. `run_modify` with `dry_run: true`, the loader for `scripts/apply_names.py` (\"Script loader\" in SKILL.md) and `inputs: {"preview_path": "<full path to names.preview.json>"}`. Save the whole run record as `dryrun.json`.
 2. Compare: `python "<skill dir>\scripts\names_preview.py" compare --preview names.preview.json --actual dryrun.json`. It must print `MATCHES PREVIEW`.
 3. Show the side-effect counts: `python "<skill dir>\scripts\names_preview.py" side-effects --preview names.preview.json --dryrun dryrun.json`. A rename of a view also changes the viewport titles that show it.
-4. Do sections 1 to 3 of [check-and-verify.md](check-and-verify.md). Then run the same script without dry run. The user clicks Keep or Discard.
+4. Do sections 1 to 3 of [check-and-verify.md](../check-and-verify.md). Then run the same script without dry run. The user clicks Keep or Discard.
 
 The script checks that every element still has the name in the preview. It stops with no change if one differs. It replays the steps in order, in one transaction.
 
