@@ -28,7 +28,7 @@ filter stack of the plan, and a fresh plan must have no steps left.
 
 result = {"status": "applied" | "no_changes" | "stopped", ...}
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
-Not verified live: written and tested with a fake Revit only.
+Verified live in Revit 2026 (pyRevit 7.0.0, IronPython, template copy): apply, verify, no_changes.
 """
 from pyrevit.api import DB
 

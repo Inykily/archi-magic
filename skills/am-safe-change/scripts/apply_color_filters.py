@@ -27,7 +27,8 @@ Another user must not borrow the view. A view that nobody owns needs
 "allow_borrowing": true.
 result = {"status": "applied" | "no_changes" | "stopped" | "transaction_unresolved", ...}
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
-Not verified live: written and tested with a fake Revit only.
+Verified live in Revit 2026 (pyRevit 7.0.0, IronPython, template copy): apply, no_changes on re-run.
+A 4th value stops on the existing legend (see the recipe).
 """
 from pyrevit.api import DB
 
