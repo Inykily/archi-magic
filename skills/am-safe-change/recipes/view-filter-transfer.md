@@ -2,7 +2,7 @@
 
 Example request: "Copy the filters and their overrides from view A to these 12 views and the template."
 
-This recipe is for issue #142. The read, the preview and the rollback probe are older ([plan](../../../docs/plans/2026-11-12-view-filter-transfer.md)). The apply script is new. It is not verified live. Tell the user this before the real run.
+This recipe is for issue #142. The read, the preview and the rollback probe are older ([plan](../../../docs/plans/2026-11-12-view-filter-transfer.md)). The apply script was run live in Revit 2026 (build 26.5.10.38) with pyRevit 7.0.0 and the IronPython engine, in a copy of the default template. See "Live check result" below.
 
 Files:
 
@@ -39,12 +39,12 @@ Run the same inputs without `dry_run`. Ask the user to Keep or Discard in Revit.
 
 After Keep, run the script with `run_query` and `inputs: {"mode": "verify", "plan": <plan>}`. It reads the views again. Each changed view must show the filter stack of the plan, and a fresh preview must have no steps left. `status: "verified"` means the overrides in the targets match the source. Open one target view and compare it to the source by eye. Report the check.
 
-## Live check to run (not done yet)
+## Live check result
 
-Use a copy of the Revit template, never the template itself.
+Checked in a copy of the Revit template (Revit 2026, pyRevit 7.0.0, IronPython). View A had 3 filters with different overrides, order and visibility (one hidden). The targets were one plan that already had one of the filters with other overrides, and one view template.
 
-1. In the copy, make view A with three filters that have different overrides, visibility and order. Make two target plans, one with a filter that A has (with other overrides), and one view template that controls filters.
-2. Run steps 1 to 3 and a real run, then Keep. Check `verify` returns `verified`.
-3. Run steps 1 and 3 again. The preview must show only `Already matches` and the script must return `no_changes`.
-4. Run a dry run, then Discard. Read the views and check that nothing changed.
-5. Open a target view and compare the overrides to view A.
+- Preview: `Update` for the shared filter, `Add` for the others, no warnings. The dry run changed nothing after the rollback.
+- Real run and Keep: `verify` returned `verified` for both targets. The overrides, visibility and order matched view A.
+- Re-read and preview: all 6 rows said `Already matches` and the plan had no steps. The apply script returned `no_changes`.
+- Change check events: the 2 target views were modified, and 1 unnamed element (the same one in every run). No element was added or deleted.
+

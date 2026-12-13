@@ -10,7 +10,14 @@ from read_view_filter_graphics import color, graphics, native_number, pattern_de
 
 
 def name_of(item):
-    return str(DB.Element.Name.GetValue(item))
+    try:
+        return str(DB.Element.Name.GetValue(item))
+    except AttributeError:
+        # IronPython: Element.Name is a getset_descriptor for some types (found in a Revit 2026 live check).
+        parameter = item.get_Parameter(DB.BuiltInParameter.SYMBOL_NAME_PARAM)
+        if parameter is not None and parameter.AsString():
+            return str(parameter.AsString())
+        return str(item.Name)
 
 
 def identity(item):
@@ -39,14 +46,20 @@ def note_bounds(view, note):
     return [min(xs), min(ys), max(xs), max(ys)]
 
 
+def paragraph_text(text):
+    """Revit 2026 live check: TextNote.Text ends with one paragraph mark. Drop that one mark."""
+    text = str(text)
+    return text[:-1] if text.endswith("\r") else text
+
+
 def plain_note(note):
     formatted = note.GetFormattedText()
     try:
-        text = formatted.GetPlainText()
+        text = paragraph_text(formatted.GetPlainText())
         span = formatted.AsTextRange()
         flags = ("GetBoldStatus", "GetItalicStatus", "GetUnderlineStatus", "GetAllCapsStatus",
                  "GetSuperscriptStatus", "GetSubscriptStatus")
-        return (text == note.Text and bool(text) and not any(item in text for item in ("\r", "\n", "\v", "\t"))
+        return (text == paragraph_text(note.Text) and bool(text) and not any(item in text for item in ("\r", "\n", "\v", "\t"))
                 and all(str(getattr(formatted, method)()) == "None" for method in flags)
                 and str(formatted.GetListType(span)) == "None" and formatted.GetIndentLevel(span) == 0
                 and str(note.HorizontalAlignment) == "Left")
@@ -69,7 +82,7 @@ def boundary_lines(region, clock):
 def read_contents(document, view, clock):
     solid = key(DB.LinePatternElement.GetSolidPatternId())
     collector = DB.FilteredElementCollector(document)
-    contents = []
+    contents, derived = [], set()
     try:
         owned = collector.OwnedByView(view.Id).WhereElementIsNotElementType()
         for item in bounded(owned, 128, "legend detail", clock):
@@ -86,15 +99,37 @@ def read_contents(document, view, clock):
                 finally:
                     settings.Dispose()
             elif isinstance(item, DB.TextNote):
-                row.update(kind="note", text=str(item.Text), position=point(item.Coord),
+                row.update(kind="note", text=paragraph_text(item.Text), position=point(item.Coord),
                            leaders=len(list(bounded(item.GetLeaders(), 16, "legend leader", clock))),
                            plain=plain_note(item), bounds_ft=note_bounds(view, item))
             else:
                 row["kind"] = "other"
+            if isinstance(item, DB.FilledRegion):
+                derived.update(key(item_id) for item_id in item.GetDependentElements(None))
             contents.append(row)
     finally:
         collector.Dispose()
+    mark_derived(contents, derived)
     return sorted(contents, key=lambda row: int(row["id"]))
+
+
+# Revit 2026 live check: a new drafting view owns 2 Element rows and 1 SketchPlane of its own, and each
+# filled region adds its sketch plane, sketch, 4 detail lines and 2 dimensions (its dependents).
+VIEW_BASE_KINDS = ("Element", "SketchPlane")
+VIEW_BASE_LIMIT = 3
+
+
+def mark_derived(contents, derived):
+    """Set row["derived"] on the bounded, named set of elements that Revit makes by itself."""
+    base = [row for row in contents if row["kind"] == "other" and row["id"] not in derived
+            and row["native_kind"] in VIEW_BASE_KINDS]
+    for row in contents:
+        if row["kind"] != "other":
+            continue
+        if row["id"] in derived:
+            row["derived"] = "region_dependent"
+        elif row in base and len(base) <= VIEW_BASE_LIMIT:
+            row["derived"] = "view_base"
 
 
 def legend_resources(document, proposed_name, request, clock):
