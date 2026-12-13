@@ -61,7 +61,8 @@ The skills also work in AI tools other than Claude Code. `providers/README.md` e
 - Cursor: `providers/cursor/`
 - VS Code with GitHub Copilot: `providers/vscode-copilot/`
 - OpenCode: `providers/opencode/`
-- Gemini CLI (now Antigravity CLI): `providers/gemini/`
+- Google Antigravity (IDE and CLI): `providers/antigravity/`
+- Gemini CLI (replaced by Antigravity CLI): `providers/gemini/`
 
 ---
 
