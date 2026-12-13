@@ -28,7 +28,7 @@ Call `get_context` before the first Revit call. If Revit answers `revit_busy`, s
 
 Use `scripts/read_opening_types.py` with `run_query` in a saved host project. Decode `snapshot_json`. It lists each placed door or window type once, with its placement count, type mark, and nominal width and height. Unused types and linked documents are outside this inventory.
 
-Review missing nominal sizes and any measured variation before choosing a label. A repeated type mark does not combine two types. This query prepares the type list for a legend.
+Live check (Revit 2026 build 26.5.10.38, pyRevit 7.0.0, IronPython 2.7, throwaway template copy): the inventory listed each of four placed types once and left unused types out. The legend writer is not verified in Revit, because the template had no legend view and the API cannot create one. Review missing nominal sizes and any measured variation before choosing a label. A repeated type mark does not combine two types. This query prepares the type list for a legend.
 
 Pass `{"legend_id":"123"}` to compare the inventory with an existing legend. The query reads components and text notes owned by that view. In Revit 2026, `coverage` lists missing and duplicate elevations, elevations of unplaced types, and unresolved directions. For other versions, the report gives raw direction values. Check the direction in Revit before drawing conclusions about coverage.
 
