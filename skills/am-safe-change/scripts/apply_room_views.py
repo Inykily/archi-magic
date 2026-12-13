@@ -1,4 +1,4 @@
-"""EXECUTE step for room interior elevations and sections (issue #160). Not run in Revit yet.
+"""EXECUTE step for room interior elevations and sections (issue #160).
 
 Run it with the CPython bridge, like probe_room_views.py. It keeps the views; the probe rolls them back.
 
@@ -17,7 +17,7 @@ Steps:
        elevation (or the section), set the view template, the name, the crop box (the room side plus the
        padding of the preview), the far clip, the scale and the phase.
     3. After the commit, measure each view: name, type, template, direction, crop, far clip, marker slot.
-       Revit must report exactly the new views and markers as added, nothing modified, nothing deleted.
+       Revit must report the new views and markers as added (it may add its own helper elements), nothing modified, nothing deleted.
     4. Any difference: the group rolls back and the script raises. No difference: one undo step.
 
 result = {"status": "applied", "views": [{"name", "view": {"id", "uid"}, "kind", "room_id", ...}], "added_ids": [...]}
@@ -31,6 +31,9 @@ import probe_room_views as probe
 import read_room_finish_boundaries as reader
 
 TRANSACTION = "Agent: Room interior views"
+# Helper element kinds that Revit adds for an elevation (seen live, Revit 2026).
+HELPER_CATEGORIES = ("OST_SunPath", "OST_WorkPlaneGrid", "OST_Viewports", "OST_Views", "OST_Elev")
+HELPERS_PER_VIEW = 12  # 8 seen live, with a margin
 KEYS = {"room_views", "room_view_preflight", "approved_proposal_sha256", "settings"}
 
 
@@ -75,8 +78,9 @@ def apply_change(document, args):
             template = probe.resolve(document, spec["template"])
             view, marker, slot = probe.create_view(document, spec, host, room, scale, additions)
             probe.configure_view(document, view, spec, template, scale, phase, clip_mode)
-            created.append((view, marker, slot, spec, room, template, scale, phase, clip_mode))
+            created.append((view, marker, slot, spec, room, template, scale, phase, clip_mode, host))
         held["additions"] = additions
+        held["created"] = created
         return created
 
     def verify(created):
@@ -91,9 +95,34 @@ def apply_change(document, args):
         return problems
 
     def effects():
-        return {"added": held["additions"], "modified": set(), "deleted": set()}
+        # Revit adds helper elements for each elevation. Seen live on Revit 2026 for one elevation: 8 extra
+        # (no category x2, Views, Sun Path x2, Viewports, Work Plane Grid, and one more no-category element).
+        # The new views and markers must be in the added ids. Each extra must be owned by a new view, have no
+        # category, or be one of the named helper categories, and there may be at most HELPERS_PER_VIEW of them
+        # for each new view. Nothing may be modified or deleted.
+        view_ids = set(int(getattr(item[0], "Id", item[0]).Value) for item in held["created"])
 
-    outcome = guard.run_group(document, DB, TRANSACTION, recheck, apply, verify, effects)
+        def describe(item):
+            from System import Int64
+            element = document.GetElement(DB.ElementId(Int64(int(item))))
+            if element is None:
+                return None
+            category = element.Category
+            owner = element.OwnerViewId
+            return (None if category is None else int(category.Id.Value),
+                    None if owner is None else int(owner.Value))
+
+        def allowed():
+            return set(int(getattr(DB.BuiltInCategory, name)) for name in HELPER_CATEGORIES
+                       if hasattr(DB.BuiltInCategory, name))
+
+        limit = HELPERS_PER_VIEW * len(view_ids)
+        return {"added_includes": held["additions"], "modified": set(), "deleted": set(),
+                "added_extra_check": lambda extras: (guard.extra_added_problems(
+                    extras, describe, view_ids, allowed(), limit) if extras else [])}
+
+    outcome = guard.run_group(document, DB, TRANSACTION, recheck, apply, verify, effects,
+                              exact=("modified", "deleted"))
     guard.raise_unless_applied(outcome)
     return {"status": "applied", "views": held["measured"], "added_ids": sorted(held["additions"], key=int)}
 

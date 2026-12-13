@@ -63,7 +63,8 @@ class View:
         self.flags = {201: (True, False), 202: (True, False), 203: (False, False)}
         self.controls = set()
         self.dependents = []
-        self.TemporaryViewModes = NS(IsModeAvailable=lambda mode: True, IsModeEnabled=lambda mode: False)
+        self.TemporaryViewModes = NS(IsModeAvailable=lambda mode: True, IsModeEnabled=lambda mode: True,
+                                      IsModeActive=lambda mode: False)
 
     def AreGraphicsOverridesAllowed(self):
         return True
@@ -272,7 +273,7 @@ def test_stale_state_stops_before_transaction(host, change):
     elif change == "dependent":
         view.dependents = [Id(91)]
     else:
-        view.TemporaryViewModes.IsModeEnabled = lambda mode: mode == 1
+        view.TemporaryViewModes.IsModeActive = lambda mode: mode == 1
     assert run({"mode": "apply", "plan": plan})["status"] == "stopped"
     assert doc.transactions == []
 
