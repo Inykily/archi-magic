@@ -41,3 +41,5 @@ Use Revit 2026 with the CPython engine and a saved project. Work on a disposable
    ```
 
 7. After Discard, repeat the original read and use `--decision discarded` with the real run and fresh read. Follow the am-safe-change worksharing hand-off for any kept sheets and title blocks.
+
+Verified in Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython 3.12: a first batch of three sheets with a Drawn By value, then a second batch with two requested numbers that already existed (one differed in case) and one new number. Existing sheets stayed unchanged and the report named each conflict. A title block that brings its own revision schedule adds about 15 elements per sheet and touches one more. The script and the check accept this. Dry-run record, Keep and readback all passed. Not verified: Excel input and project or shared parameters.

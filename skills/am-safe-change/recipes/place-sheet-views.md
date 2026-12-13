@@ -47,3 +47,5 @@ Use Revit 2026 with CPython and a saved project. Qualify the native placement an
 7. After Discard, repeat the original query and use `--decision discarded --dry-run dry.json` with the full Discard record. Check for borrowing after dry run or Discard. Report kept placement IDs and complete the am-safe-change worksharing hand-off.
 
 The workflow preserves existing placements. It supports one placement per ordinary view and repeats legends and whole schedules on different sheets. Views with a Saved Position, split schedules and schedules filtered by sheet require a separate workflow.
+
+Verified in Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython 3.12, on a copy of the default template: one schedule placed on three sheets at the same insertion point (identical sheet coordinates), and two plan views on two sheets. The dry run, the Keep and the verify step passed; the measured rectangles stayed inside the usable area. Revit also modifies each destination sheet, each source view and a few internal elements. The script and the check accept this. Not verified: a legend (the template has none), views with a Saved Position, and a second paper size.

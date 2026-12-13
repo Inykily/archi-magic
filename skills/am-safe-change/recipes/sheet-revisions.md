@@ -24,3 +24,5 @@ The list of sheets can be a pasted column of sheet numbers or a spreadsheet colu
 Do not read the revision's own number property. Revit throws `InvalidOperationException` for it when revision numbering is per sheet. The scripts read the sequence number and the number on each sheet. See "Most frequent script failures" in `am-revit-api-docs`.
 
 To check the cloud report in Revit, use three test sheets. Include a sheet with a manual revision only, one with a visible scheduled cloud, and one with a cloud Revit associates with the sheet but does not schedule. Compare the report with each sheet's Revision Schedule, Revisions on Sheet settings, and the cloud's Comments property.
+
+Verified in Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython 3.12 and IronPython 2.7.12, on a copy of the default template: add and remove of one revision on three sheets, the cloud report (manual revision, scheduled cloud), the dry-run side-effect check, the baseline check and the Keep readback. After the removal, the read matched the first read byte for byte. Not verified: a model with per-sheet revision numbering, and borrowed sheets (the template has no worksharing).
