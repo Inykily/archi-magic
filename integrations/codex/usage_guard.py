@@ -124,6 +124,7 @@ def handle(data, now):
     if event not in ("UserPromptSubmit", "PostToolUse"):
         return {}
     session_id = data.get("session_id") or "unknown"
+    provider_id = str(data.get("provider", "codex")).lower()
     snapshot = normalized_snapshot(data, now)
     left = snapshot.get("remaining_percent") if snapshot else None
     reset_at = snapshot.get("reset_at") if snapshot else None
@@ -138,7 +139,7 @@ def handle(data, now):
         write_state(session_id, {"override": True, "reset_at": reset_at})
         try:
             import resume_queue
-            resume_queue.cancel("codex", session_id)
+            resume_queue.cancel(provider_id, session_id)
         except (ImportError, AttributeError, OSError, ValueError, TypeError):
             pass
         return {"systemMessage": "Usage guard override enabled for this session until quota reset."}
@@ -166,7 +167,7 @@ def handle(data, now):
     )
     try:
         import resume_queue
-        resume_queue.enqueue("codex", session_id, reset_at, data.get("cwd"))
+        resume_queue.enqueue(provider_id, session_id, reset_at, data.get("cwd"))
     except (ImportError, AttributeError, OSError, ValueError, TypeError):
         pass
     return {"systemMessage": msg + " Wrap up and pause until reset.",
