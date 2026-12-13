@@ -19,14 +19,19 @@ MODES = ("grid", "overall", "opening")
 COLUMNS = ["String", "Mode", "Status", "References", "Segments ft"]
 
 
+def printable(value):
+    # The Python 3 string printable check is missing in IronPython 2.7.
+    return all(ord(char) >= 32 and ord(char) != 127 for char in value)
+
+
 def label(value, length=240):
-    if not isinstance(value, str) or not 0 < len(value) <= length or not value.strip() or not value.isprintable():
+    if not isinstance(value, str) or not 0 < len(value) <= length or not value.strip() or not printable(value):
         raise ValueError("Expected a bounded printable identity.")
     return value
 
 
 def element_id(value):
-    if not isinstance(value, str) or not re.fullmatch(r"[1-9][0-9]{0,18}", value) or int(value) > 2**63 - 1:
+    if not isinstance(value, str) or not re.match(r"[1-9][0-9]{0,18}\Z", value) or int(value) > 2**63 - 1:
         raise ValueError("Use a positive decimal Revit element ID.")
     return value
 
@@ -109,7 +114,7 @@ def proposal(row, context):
         try:
             position = station(witness, start, axis, length, origin, axes, mode)
         except (KeyError, TypeError, ValueError) as error:
-            raise ValueError("{}: {}".format(id_value, error)) from error
+            raise ValueError("{}: {}".format(id_value, error))
         ordered.append((position, id_value, label(witness["source_uid"]), stable))
     ordered.sort()
     positions = [item[0] for item in ordered]
@@ -128,7 +133,19 @@ def proposal(row, context):
     }
 
 
+SURFACE_SUFFIX = ":0:SURFACE"
+
+
+def canonical_ref(ref):
+    """Revit 2026 live check: a grid reference reads back from a dimension as <uid>:0:SURFACE.
+    Only that exact suffix on a plain UniqueId is dropped, on both sides of every comparison."""
+    if ref.endswith(SURFACE_SUFFIX) and ":" not in ref[:-len(SURFACE_SUFFIX)]:
+        return ref[:-len(SURFACE_SUFFIX)]
+    return ref
+
+
 def signature(refs, values, start, direction, extent, type_id):
+    refs = [canonical_ref(ref) for ref in refs]
     if tuple(refs[::-1]) < tuple(refs):
         refs, values = refs[::-1], values[::-1]
     return refs, values, start, direction, extent, type_id
@@ -194,7 +211,7 @@ def compute(snapshot):
         raise ValueError("Supply a complete reviewed dimension snapshot.")
     project, view = snapshot["project"], snapshot["view"]
     label(project["project_uid"])
-    if not re.fullmatch(r"[0-9a-f]{64}", project["path_sha256"]):
+    if not re.match(r"[0-9a-f]{64}\Z", project["path_sha256"]):
         raise ValueError("The reviewed project path digest is invalid.")
     view_id = element_id(view["id"])
     label(view["uid"])
@@ -232,7 +249,7 @@ def compute(snapshot):
                 proposals[row_key] = item
             result = [row_key, mode, status, refs, segments]
             if status == "Already exists":
-                before.append(result.copy())
+                before.append(list(result))  # list.copy is Python 3 only
         except (KeyError, TypeError, ValueError) as error:
             warnings.append({"row": row_key, "type": "unresolved_dimension", "text": str(error), "blocking": True})
             result = [row_key, mode, "Blocked", None, None]
@@ -299,7 +316,7 @@ def main():
         else:
             preview = probe_plan(snapshot) if args.probe_plan else compute(snapshot)[0]
     except (AttributeError, KeyError, OSError, TypeError, ValueError, RecursionError) as error:
-        print(str(error), file=sys.stderr)
+        sys.stderr.write(str(error) + "\n")
         return 2
     print(json.dumps(preview, indent=2, allow_nan=False))
     return 1 if preview.get("blocked") else 0
