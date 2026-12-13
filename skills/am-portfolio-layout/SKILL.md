@@ -1,6 +1,13 @@
 ---
 name: am-portfolio-layout
 description: Plan and build a fixed-page portfolio, or an award or competition board from an official template, in this order - read the template, make a page-by-page storyboard, check the images, build an HTML mockup, run a review loop, and place the content in InDesign only after the user approves. A script checks images before use (resolution at a target DPI, cut-short or unreadable files, a flat grey band from a half-broken image). A browser snippet finds text blocks that end with one word. It never writes to InDesign before approval. It never opens Revit or Rhino. Use when the user asks "lay out the portfolio", "award board layout", "make a page storyboard", "mock up the competition pages in HTML", "check these images before the layout", "template page size and fonts". NOT for combining sheet PDFs (use am-pdf-set-compile), NOT for reading review markups (use am-markup-intake), and NOT for changing the Revit model (use am-safe-change).
+metadata:
+  layer: "L4"
+  app: "adobe"
+  mode: "write"
+  consumes: "image-set"
+  produces: ""
+  next: ""
 ---
 
 # am-portfolio-layout
