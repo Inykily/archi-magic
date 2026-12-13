@@ -14,7 +14,11 @@ reports a reset time, the hook schedules a one-shot trusted CLI resume for 90
 seconds after reset. It accepts only the fixed Codex executable lookup and
 fixed resume prompt in `resume_queue.py`; it does not accept commands from hook
 input or bypass provider permissions. Only Codex CLI sessions with a UUID
-session ID and a valid working directory can be resumed automatically.
+session ID and a valid working directory can be resumed automatically. If the
+provider reports that the same session already has an active writer, the helper
+keeps the pending record and retries after 2, 5, and 10 minutes. A per-session
+OS lock prevents two helpers from starting concurrent writers. After the retry
+limit, the pending record remains for recovery on a later hook event.
 
 ## Install on Windows
 
