@@ -14,6 +14,8 @@ A "markup" is one reviewer mark: a cloud, a callout, a text box, a strike-out, a
 | `scripts/inventory.ps1` | User's computer | Lists the markup files: type, size, PDF page count, files to convert first. Converts TIFF pages to PNG. |
 | `scripts/render-pdf-pages.ps1` | User's computer (Windows PowerShell 5.1) | Renders PDF pages to PNG with the PDF engine in Windows. Needs no Python and no poppler. |
 | `scripts/pdf_annots.py` | User's computer (Python) | Reads the PDF annotation layer: author, date, page, type, verbatim text, region. |
+| `scripts/bluebeam_summary.py` | User's computer (Python) | Reads a Bluebeam Markup Summary (CSV or XML) or a ScriptEngine dump. Same output as `pdf_annots.py`. |
+| `scripts/bluebeam-summary.ps1` | User's computer (Windows PowerShell 5.1) | Optional. Runs Bluebeam's `ScriptEngine.exe` on a copy of one PDF and saves the markup properties. Needs a Revu licence with scripting. |
 | `scripts/consolidate.py` | User's computer (Python) | Merges records: removes duplicates, finds conflicts, sets priority and next step, writes the tracker. |
 | `scripts/read_model_index.py` | Inside Revit, `run_query` only | Lists sheets (with placed views), rooms, door marks and window marks. |
 | `..\am-schedule-view\scripts\render-table.ps1` | User's computer | Shows the tracker as an interactive table page. |
@@ -45,6 +47,10 @@ Use this section for a narrated screen recording. Run the commands in a terminal
    ```
 
    The result lists the accepted and edited tasks with their evidence. An all-rejected review produces an empty list. Keep recording reports out of the still-markup consolidator. Use the separate `am-safe-change` preview, dry run and Keep/Discard before any later change to the model.
+
+## Bluebeam markups
+
+Use this when the user has a Bluebeam PDF, or a Markup Summary export (CSV or XML) from Revu. Read [references/bluebeam.md](references/bluebeam.md) first. It shows three routes: the annotation layer (`pdf_annots.py`), a summary that the user exports by hand (`bluebeam_summary.py`), and an optional ScriptEngine export (`bluebeam-summary.ps1`). Give the output files `annots-<n>.json` to `consolidate.py` as usual. Never run the ScriptEngine route on a PDF that the user did not name.
 
 ## Steps for still markups
 

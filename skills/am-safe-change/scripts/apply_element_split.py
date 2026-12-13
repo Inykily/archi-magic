@@ -1,4 +1,4 @@
-"""EXECUTE step for splitting walls and columns at levels (issue #151). Not run in Revit yet.
+"""EXECUTE step for splitting walls and columns at levels (issue #151). Live status: see references/element-splits.md.
 
 Run it with the CPython bridge, like probe_element_split.py. It keeps the change; the probe rolls it back.
 

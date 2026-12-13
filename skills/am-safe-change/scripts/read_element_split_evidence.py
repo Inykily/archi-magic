@@ -259,7 +259,7 @@ def read_cut(document, row, floor, budget):
     return dict(identity(element), kind="grid" if grid else "line", start_xy_ft=start[:2], end_xy_ft=end[:2])
 
 
-def column_point_axis(element, geometry):
+def column_point_axis(element, geometry, anchored=True):
     location = xyz(element.Location.Point)
     transform = element.GetTransform()
     origin, direction = xyz(transform.Origin), xyz(transform.BasisZ)
@@ -268,7 +268,9 @@ def column_point_axis(element, geometry):
         raise ValueError("The point-located column has no verified vertical insertion frame.")
     start, end = (geometry["base_ft"], geometry["top_ft"]) if direction[2] > 0 else (
         geometry["top_ft"], geometry["base_ft"])
-    if abs(origin[2] - start) > TOLERANCE_FT:
+    # A split piece keeps the insertion point of the source (live check, Revit 2026), so only the
+    # source column can be checked against its measured base or top.
+    if anchored and abs(origin[2] - start) > TOLERANCE_FT:
         raise ValueError("The column insertion point does not anchor its candidate split direction.")
     return {"first_ft": origin[:2] + [start], "last_ft": origin[:2] + [end],
             "basis": [xyz(transform.BasisX), xyz(transform.BasisY), direction]}
@@ -298,7 +300,9 @@ def read_source(document, row, budget, require_split_eligible=True):
     if element_type is None:
         raise ValueError("The native element type could not be read.")
     source, type_info = identity(element), identity(element_type)
-    dependencies = dependency_rows(document, element.GetDependentElements(None), budget)
+    # Revit 2026 lists the element itself among its dependents. It is not a dependency.
+    dependents = [item for item in element.GetDependentElements(None) if item.Value != element.Id.Value]
+    dependencies = dependency_rows(document, dependents, budget)
     joins = dependency_rows(document, DB.JoinGeometryUtils.GetJoinedElements(document, element), budget)
     wall_ends = []
     if wall and isinstance(element.Location, DB.LocationCurve):
@@ -313,7 +317,7 @@ def read_source(document, row, budget, require_split_eligible=True):
         geometry, footprint = floor_geometry(document, element, budget), None
     else:
         geometry, footprint = vertical_geometry(document, element, wall, budget, require_split_eligible)
-    point_axis = (column_point_axis(element, geometry)
+    point_axis = (column_point_axis(element, geometry, anchored=require_split_eligible)
                   if not floor and not wall and isinstance(element.Location, DB.LocationPoint) else None)
     return dict(source, type_id=type_info["id"], type_uid=type_info["uid"], category=category, geometry=geometry,
                 cuts=cuts), dict(source, parameters=read_parameters(element, budget), dependencies=dependencies,
