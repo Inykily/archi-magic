@@ -19,6 +19,7 @@ flowchart TB
   subgraph L1["L1 Connectors"]
     am_adobe_scripting["am-adobe-scripting"]
     am_autocad_draw["am-autocad-draw"]
+    am_autocad_scripting["am-autocad-scripting"]
     am_doctor["am-doctor"]
     am_excel_vba["am-excel-vba"]
     am_ifc_check["am-ifc-check"]
@@ -68,6 +69,7 @@ flowchart TB
   am_accessibility_plan -->|findings| am_safe_change
   am_accessibility_plan --> am_pdf_set_compile
   am_adobe_scripting -->|image-set| am_portfolio_layout
+  am_autocad_scripting --> am_model_health
   am_family_tools --> am_safe_change
   am_fill_standards -->|findings| am_safe_change
   am_grill_me --> am_grilling
@@ -97,6 +99,7 @@ flowchart TB
 | `am-adobe-scripting` | L1 | adobe | write | - | image-set | am-portfolio-layout |
 | `am-area-report` | L2 | revit | read | - | findings | - |
 | `am-autocad-draw` | L1 | files | write | - | geometry | - |
+| `am-autocad-scripting` | L1 | autocad | write | - | geometry | am-model-health |
 | `am-backlog` | L0 | none | meta | - | - | - |
 | `am-bep-docs` | L4 | office | write | - | - | - |
 | `am-corner-guard` | L3 | revit | write | - | - | - |
