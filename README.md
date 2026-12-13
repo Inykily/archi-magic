@@ -182,7 +182,7 @@ Optional add-ons, installed only when the user needs them:
 | "confirm dimensions from this product PDF" | `am-markup-intake` | Review mapped PDF values and record their source pages before family authoring |
 | "compare room data from Excel", "check a local project document" | `am-markup-intake` | Extract a local XLSX, DOCX, or PDF table and compare selected values against an itemized Revit schedule snapshot |
 | "turn this narrated screen recording into tasks" | `am-markup-intake` | Transcribe a local MP4, sample frames, and review the numbered proposals locally |
-| markups, redlines, review comments (PDF, photos) | `am-markup-intake` | Inventory the files; data warning; extract in parallel |
+| markups, redlines, review comments (PDF, Bluebeam summary, photos) | `am-markup-intake` | Inventory the files; data warning; extract in parallel; read a Bluebeam Markup Summary CSV or XML |
 | "set up Rhino", Rhino questions | `am-rhino-setup` | Run `-Verify`, then the setup |
 | "check my Rhino model", Rhino tolerance, bad objects | `am-rhino-model-health` | Read-only script via `run_python` |
 | Rhino areas by layer, area takeoff, CSV | `am-rhino-area-report` | Read-only script; ask before narrowing layers or keys |
