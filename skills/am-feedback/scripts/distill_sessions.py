@@ -2,8 +2,9 @@
 """Bulk distill helper for past session transcripts (issue #431).
 
 It prepares the work for worker agents and merges their results. It does not
-read or write the decision store, except that `merge` reads it (read only) to
-drop candidates that the store already holds.
+write the decision store. `merge` reads all store files (read only): it drops
+candidates that the store already holds, and it lists candidates that are close
+to an old active record (consolidate, do not duplicate).
 
 Commands:
   plan    read the transcripts, write one text extract for each session,
@@ -12,7 +13,15 @@ Commands:
           (exit 0 when all are DONE, 3 otherwise)
   merge   read the DONE outputs, check each candidate with decisions.py,
           drop duplicates and candidates that the store holds,
-          write candidates.json
+          write candidates.json with these lists:
+            candidates          the new candidates
+            invalid             candidates that failed the checks
+            similar_existing    candidates that are close to old active records
+                                of ANY store file (office and every project):
+                                {candidate, rule, old: [{id, score, suggest, ...}]}
+            similar_candidates  pairs of candidates of this run that are close
+                                to each other: {candidates: [i, j], score}
+          The indexes point into `candidates`.
 
 Work folder layout:
   extracts/<folder>_<sid8>.txt   one extract for each session
@@ -346,11 +355,34 @@ def norm(rec: Dict[str, Any]) -> tuple:
     return (n(rec.get("scope")), n(rec.get("project")), n(rec.get("rule")))
 
 
+def find_similar_lists(cands: List[Dict[str, Any]], old_active: List[Dict[str, Any]]):
+    """Near-duplicates by meaning, not by wording only (see decisions.find_similar).
+
+    Returns (similar_existing, similar_candidates). The first holds one entry
+    for each candidate that is close to old active records of any store file.
+    The second holds each pair of candidates that are close to each other.
+    """
+    existing: List[Dict[str, Any]] = []
+    for i, c in enumerate(cands):
+        hits = decisions.find_similar(c.get("rule"), c.get("trigger"), old_active)
+        if hits:
+            existing.append({"candidate": i, "rule": c.get("rule"), "old": hits})
+    pairs: List[Dict[str, Any]] = []
+    for i, c in enumerate(cands):
+        for j in range(i + 1, len(cands)):
+            score, _hint = decisions.similarity(c.get("rule"), c.get("trigger"),
+                                                cands[j].get("rule"), cands[j].get("trigger"))
+            if score >= decisions.SIMILAR_MIN:
+                pairs.append({"candidates": [i, j], "score": round(score, 2)})
+    return existing, pairs
+
+
 def cmd_merge(args: argparse.Namespace) -> int:
     out = os.path.abspath(args.out)
     plan = _load_plan(out)
     store = args.store or decisions.store_dir()
     existing = set()
+    old_active: List[Dict[str, Any]] = []
     for path in decisions.all_files(store):
         try:
             recs = decisions.load(path)
@@ -359,6 +391,7 @@ def cmd_merge(args: argparse.Namespace) -> int:
         for r in recs:
             if isinstance(r, dict) and r.get("status") == "active":
                 existing.add(norm(r))
+                old_active.append(r)
     seen = set()
     cands: List[Dict[str, Any]] = []
     invalid: List[Dict[str, Any]] = []
@@ -390,8 +423,11 @@ def cmd_merge(args: argparse.Namespace) -> int:
             item = dict(c)
             item["batch"] = b["batch"]
             cands.append(item)
+    similar_existing, similar_candidates = find_similar_lists(cands, old_active)
     result = {"candidates": cands, "invalid": invalid,
-              "dropped_duplicates": dup, "dropped_existing": ex}
+              "dropped_duplicates": dup, "dropped_existing": ex,
+              "similar_existing": similar_existing,
+              "similar_candidates": similar_candidates}
     with io.open(os.path.join(out, "candidates.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(result, fh, ensure_ascii=False, indent=2)
     by: Dict[str, int] = {}
@@ -404,6 +440,8 @@ def cmd_merge(args: argparse.Namespace) -> int:
     _out("Invalid: %d" % len(invalid))
     _out("Dropped duplicates: %d" % dup)
     _out("Dropped existing: %d" % ex)
+    _out("Similar to old records: %d" % len(similar_existing))
+    _out("Similar candidates: %d" % len(similar_candidates))
     _out("Written: " + os.path.join(out, "candidates.json"))
     return 0
 
