@@ -47,7 +47,7 @@ def modes(view):
     result = []
     for name in ("RevealHiddenElements", "TemporaryHideIsolate", "TemporaryViewProperties"):
         mode = getattr(DB.TemporaryViewMode, name)
-        if manager.IsModeAvailable(mode) and manager.IsModeEnabled(mode):
+        if manager.IsModeAvailable(mode) and manager.IsModeActive(mode):
             result.append(name)
     return result
 

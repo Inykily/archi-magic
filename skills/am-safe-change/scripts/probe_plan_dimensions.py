@@ -73,17 +73,16 @@ def trial(document, view, args):
     name = TRANSACTION_NAME + " " + uuid4().hex
     created, provisional_ids, events = {}, set(), []
     closing = False
-    invalid = False
+    invalid = []  # a list, not a flag: IronPython 2.7 has no nonlocal
 
     def record(sender, event):
-        nonlocal invalid
         try:
             if not event.GetDocument().Equals(document):
-                invalid = True
+                invalid.append(True)
                 return
             added, modified, deleted = event.GetAddedElementIds(), event.GetModifiedElementIds(), event.GetDeletedElementIds()
             if max(added.Count, modified.Count, deleted.Count) > 64:
-                invalid = True
+                invalid.append(True)
                 return
             adds, modifies, deletes = ({key(item) for item in values} for values in (added, modified, deleted))
             operation = str(event.Operation)
@@ -91,14 +90,14 @@ def trial(document, view, args):
             if closing:
                 if (operation not in ("TransactionRolledBack", "TransactionGroupRolledBack")
                         or adds or modifies or not deletes.issubset(provisional_ids)):
-                    invalid = True
+                    invalid.append(True)
             elif (events or operation != "TransactionCommitted" or list(event.GetTransactionNames()) != [name]
                   or modifies or deletes):
-                invalid = True
+                invalid.append(True)
             else:
                 events.append(adds)
         except Exception:
-            invalid = True
+            invalid.append(True)
 
     status = DB.TransactionStatus
     group = DB.TransactionGroup(document, name)
