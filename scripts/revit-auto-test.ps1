@@ -452,6 +452,34 @@ if ($Stop) {
     }
 }
 
+# ---- Warning only (read only, never blocks): add-in security dialog ---------
+# Revit shows "Security - Unsigned Add-In" or "Security - Signed Add-In" while it loads add-ins, and
+# waits for a click. The Revit API cannot see it. The helper reads the Revit journal and the .addin
+# files only. It never writes the registry, never moves a file and never touches a certificate.
+try {
+    . (Join-Path $PSScriptRoot 'lib\revit-addin-trust.ps1')
+    $secTexts = @()
+    if ($sessions[0].PSObject.Properties['revit_version']) { $secTexts += [string]$sessions[0].revit_version }
+    try { $secTexts += [string](Get-Process -Id $RevitPid -ErrorAction Stop).Path } catch { }
+    $secYear = ''
+    foreach ($secText in $secTexts) { $secYear = ConvertTo-RevitYear $secText; if ($secYear) { break } }
+    if (-not $secYear) {
+        Write-Host 'Add-in security check skipped: the Revit year is not known.'
+    } else {
+        $sec = Get-RevitAddinSecurity -Year $secYear
+        if ($sec.Blockers.Count -gt 0 -or $sec.Journal.DialogCount -gt 0) {
+            Write-RevitAddinSecurity $sec
+            if ($sec.WillPrompt) {
+                Write-Host 'WARNING: a Security dialog can block Revit. The test goes on. If the dialog is open now, answer it in Revit first.' -ForegroundColor Yellow
+            }
+        } else {
+            Write-Host "Add-in security check: no add-in should show the Security dialog (Revit $secYear)."
+        }
+    }
+} catch {
+    Write-Host "Add-in security check skipped: $($_.Exception.Message)" -ForegroundColor DarkYellow
+}
+
 if (-not $OutDir) { $OutDir = Join-Path $env:TEMP ('revit-auto-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 
 if (-not $Stop -and (Test-Path -LiteralPath $MarkerFile)) {

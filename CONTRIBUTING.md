@@ -56,6 +56,20 @@ Use pyRevit to automate testing when a change needs a live Revit check. User con
 - One Revit, one tester. Subagents never run pyRevit tests at the same time against the same Revit.
 - Record the result under "Verified": Revit version, pyRevit version, engine (IronPython or CPython), what ran, and the result. Then change the "not verified" text in the skill to what you verified. Never copy model names, file paths, element ids or project data from the user's model into the PR, an issue or a skill.
 
+#### Revit add-in security dialog
+
+At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-In" for an add-in that it does not trust. Revit then waits for a click. A live test that attaches to this Revit can hang or fail.
+
+- Revit has no switch that turns this dialog off.
+- The Revit API event `DialogBoxShowing` cannot catch it. The dialog opens while Revit loads its add-ins.
+- pyRevit does not suppress the dialogs of other add-ins. `pyrevit run` adds its own runner manifest, and it answers only error dialogs by itself.
+- Do not set `DisableUserAddinsAndMacros=1` in the `[API]` section of `Revit.ini`. It also stops the per-user pyRevit 7 loader, so the archi-magic tests could not run.
+- "Do Not Load" is the default button, and Revit does not remember it. The dialog comes back at every start, and the add-in ends with `LoadCancelled` in the journal.
+- To find the add-in, run `scripts/revit-addin-security.ps1 -RevitYear <year>`. The script only reads. It reads the newest Revit journal, the `.addin` files, the `CodeSigning` registry key and the Trusted Publishers store. It never writes any of them.
+- `scripts/revit-auto-test.ps1` prints the same result as a warning before the run, and `am-doctor -Only addins` shows it as a finding. Neither one blocks.
+- To fix it: start Revit. Click "Always Load" for each add-in that you need. For an add-in that you do not need, rename its per-user `.addin` file to end in `.addin.disabled`. A machine-wide file in `%ProgramData%` needs IT.
+- The journal is the fact. It names the add-in that ended `LoadCancelled`. The scan is only a prediction. It expects a dialog for an unsigned add-in that has no Always Load value (a DWORD named by its AddInId). It also expects a dialog for an add-in that is signed by a publisher who is not in `Cert:\CurrentUser\TrustedPublisher`. Autodesk does not document these rules. So the check says "predicted", and it lists a weak prediction as `info`.
+
 ### Python skill tests on Windows
 
 - **Get a Python with pip.** The CPython inside the pyRevit folder (`bin\cengines`) has no pip and no pytest, so it cannot run the tests. A per-user install needs no admin (about 1 minute):
