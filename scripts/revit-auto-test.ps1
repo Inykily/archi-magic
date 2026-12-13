@@ -300,7 +300,8 @@ function Select-LiveRevitSessions([object[]]$Sessions, [scriptblock]$GetProcName
 function Test-RevitMainWindow([long]$Handle, [string]$Title) {
     if ($Handle -eq 0) { return $false }
     if (-not $Title) { return $false }
-    return [bool]($Title -match '(?i)^\s*Autodesk Revit\s+\d{4}\s+-\s+\[')
+    # The year can carry a point release: "Autodesk Revit 2026.5 - [...]".
+    return [bool]($Title -match '(?i)^\s*Autodesk Revit\s+\d{4}(?:\.\d+)*\s+-\s+\[')
 }
 
 # Minimizes the main window of ONE Revit process (SW_SHOWMINNOACTIVE, never
@@ -723,6 +724,23 @@ if ($Start) {
         Write-Host $ctx
         Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
         exit 1
+    }
+    # "agent context" can answer before the main window has its document title. Seen live: the one try in the loop
+    # above found no main window yet, the loop ended, and -Minimized left Revit open. Try again for up to 30 s.
+    if (-not $minDone) {
+        $minUntil = (Get-Date).AddSeconds(30)
+        while (-not $minDone -and (Get-Date) -lt $minUntil) {
+            $m = Invoke-MinimizeRevitWindow $newPid
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            } else {
+                Wait-WithPrompts 1
+            }
+        }
+        if (-not $minDone) {
+            Write-Host 'Note: the Revit main window was not found within 30 s, so it was not minimized. Continuing.' -ForegroundColor Yellow
+        }
     }
     Update-AddinPrompts
     Write-Host "RevitPid=$newPid"

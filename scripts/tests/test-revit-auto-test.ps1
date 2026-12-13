@@ -51,6 +51,10 @@ Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Project A - Floor Plan: 
 Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Home]') 'window: home title is ready'
 Check (-not (Test-RevitMainWindow 123 'Security - Unsigned Add-In')) 'window: a dialog title is never the main window'
 Check (-not (Test-RevitMainWindow 123 'Revit')) 'window: a bare Revit title is not ready'
+# Seen live on Revit 2026.5: the main window title carries the point release. Without it, -Minimized never minimized.
+Check (Test-RevitMainWindow 123 'Autodesk Revit 2026.5 - [Project A - Floor Plan: Level 1]') 'window: point release title (2026.5) is ready'
+Check (Test-RevitMainWindow 123 'Autodesk Revit 2027.0.1 - [Home]') 'window: point release title with two dots is ready'
+Check (-not (Test-RevitMainWindow 123 'Autodesk Revit 2026.5')) 'window: product name with point release only is not ready'
 Set-StrictMode -Off
 $base = Join-Path $env:TEMP ('am-journal-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $oldLocal = $env:LOCALAPPDATA
@@ -174,6 +178,12 @@ try {
 
     $src = Get-Content -LiteralPath $helper -Raw
     Check ($src -match '\$running = Get-AgentSessions') 'static: -Start checks running Revits through Get-AgentSessions (so the filter applies)'
+    # Seen live: "agent context" answered before the main window had its title, so the one minimize try in the wait
+    # loop found nothing. -Start must try again after the ready check and before it prints RevitPid=.
+    $iReady = $src.IndexOf('if (-not $ready) {')
+    $iRetry = $src.IndexOf('$minUntil = (Get-Date).AddSeconds(30)')
+    $iOut = $src.IndexOf('Write-Host "RevitPid=$newPid"')
+    Check ($iReady -gt 0 -and $iRetry -gt $iReady -and $iOut -gt $iRetry) "static: -Minimized retries the minimize after the ready check, before RevitPid= ($iReady < $iRetry < $iOut)"
 }
 finally {
     Set-StrictMode -Off
