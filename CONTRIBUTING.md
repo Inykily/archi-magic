@@ -56,6 +56,18 @@ Use pyRevit to automate testing when a change needs a live Revit check. User con
 - One Revit, one tester. Subagents never run pyRevit tests at the same time against the same Revit.
 - Record the result under "Verified": Revit version, pyRevit version, engine (IronPython or CPython), what ran, and the result. Then change the "not verified" text in the skill to what you verified. Never copy model names, file paths, element ids or project data from the user's model into the PR, an issue or a skill.
 
+### Headless and unattended runs
+
+"Headless" means Revit runs with no window. Desktop Revit cannot do this. Use these facts to plan an unattended test.
+
+- Desktop Revit 2026 has no headless or no-UI mode. The Revit 2026 folder has no `RevitCoreConsole.exe`. The Revit 2027 SDK notes list no such mode. This is a negative finding: https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/
+- Design Automation for Revit (APS) is headless, but it runs in the cloud: https://aps.autodesk.com/en/docs/design-automation/v3/developers_guide/overview/ . Never upload a client model. `scripts/revit-auto-test.ps1` does not use it.
+- Revit Batch Processor and the DynamoDS RevitTestFramework are not used. The first needs a download and its author no longer supports it. The README of the second covers Revit 2017 to 2019.
+- To keep the screen free, start the test Revit with `scripts/revit-auto-test.ps1 -Start -RevitYear <year> -Minimized`. The window is minimized, never hidden, so a dialog stays visible in the task bar.
+- Each run has a watchdog: `-RunTimeoutSec <seconds>` (default 1800). The script reads the Revit journal while the run waits. It prints each new TaskDialog once. The run waits, and the user can answer the dialog in Revit. After the time, the script ends only its own `pyrevit` child process, never Revit. It records the run as TIMEOUT, skips the remaining scripts, restores the policy and exits with code 4. `pyrevit agent run` has its own `--timeout=<seconds>` (default 300, maximum 3600) for the script inside Revit. The helper does not set it.
+- The unsigned add-in dialog (`TaskDialog_Security_Unsigned_File_Loading`) must never be answered by a tool. The user chooses "Always Load" once. `UIApplication.DialogBoxShowing` can set a result by dialog id, but it cannot catch dialogs shown before add-ins load. So the helper has no dialog-answering code.
+- Possible later option: `pyrevit run <script> <model> --revit=<year> [--purge] [--allowdialogs]`. It starts Revit with a temporary journal and a temporary add-in manifest for `pyRevitRunner.dll`. It quits Revit without saving. The window still shows. It does not use the agent host, the policy or Keep/Discard, and the script output goes to a log file. Risks: it is untested with pyRevit 7 and Revit 2026, and the temporary manifest can raise the unsigned add-in dialog. Source: https://raw.githubusercontent.com/pyrevitlabs/pyRevit/develop/dev/pyRevitLabs/pyRevitLabs.PyRevit/PyRevitRunner.cs
+
 ### Python skill tests on Windows
 
 - **Get a Python with pip.** The CPython inside the pyRevit folder (`bin\cengines`) has no pip and no pytest, so it cannot run the tests. A per-user install needs no admin (about 1 minute):
