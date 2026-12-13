@@ -52,10 +52,17 @@ def section_box(spec):
     return box
 
 
-def marker_position(marker, origin, room):
-    if not isinstance(marker.Location, DB.LocationPoint):
-        raise ValueError("The elevation marker has no verifiable native point.")
-    actual = marker.Location.Point
+def marker_position(marker, origin, room, host=None):
+    if isinstance(marker.Location, DB.LocationPoint):
+        actual = marker.Location.Point
+    else:
+        # Revit 2026: an ElevationMarker has a plain Location with no Point, and no owner view. Its bounding
+        # box in the host plan is the only native position evidence. The box must contain the reviewed point.
+        box = marker.get_BoundingBox(host) if host is not None else None
+        if (box is None or not box.Min.X - TOLERANCE <= origin.X <= box.Max.X + TOLERANCE
+                or not box.Min.Y - TOLERANCE <= origin.Y <= box.Max.Y + TOLERANCE):
+            raise ValueError("The elevation marker has no verifiable native point.")
+        actual = DB.XYZ(origin.X, origin.Y, origin.Z)
     witness = DB.XYZ(actual.X, actual.Y, origin.Z)
     if witness.DistanceTo(origin) > TOLERANCE or not room.IsPointInRoom(witness):
         raise ValueError("The native elevation marker moved off the reviewed point.")
@@ -82,7 +89,7 @@ def create_view(document, spec, host, room, scale, additions):
     view = marker.CreateElevation(document, host.Id, slot)
     additions.add(str(view.Id.Value))
     document.Regenerate()
-    marker_position(marker, origin, room)
+    marker_position(marker, origin, room, host)
     angle = horizontal_angle(view.ViewDirection, look.Negate())
     if abs(angle) > TOLERANCE:
         axis = DB.Line.CreateBound(origin, origin.Add(DB.XYZ.BasisZ))
@@ -91,7 +98,7 @@ def create_view(document, spec, host, room, scale, additions):
         finally:
             axis.Dispose()
         document.Regenerate()
-    marker_position(marker, origin, room)
+    marker_position(marker, origin, room, host)
     return view, marker, slot
 
 
@@ -136,6 +143,7 @@ def frame_bounds(view, spec):
 
 def read_crop(view, lower, upper):
     manager = view.GetCropRegionShapeManager()
+    to_crop = view.CropBox.Transform.Inverse
     try:
         if manager.Split or manager.ShapeSet:
             raise ValueError("The view has a split or shaped crop.")
@@ -148,7 +156,8 @@ def read_crop(view, lower, upper):
             for curve in loops[0]:
                 if len(points) >= 4 or not isinstance(curve, DB.Line):
                     raise ValueError("The native model crop is not a rectangle.")
-                first, second = curve.GetEndPoint(0), curve.GetEndPoint(1)
+                # Revit 2026: GetCropShape returns world coordinates. The reviewed crop is in crop-box coordinates.
+                first, second = (to_crop.OfPoint(curve.GetEndPoint(index)) for index in (0, 1))
                 dx, dy = abs(first.X - second.X), abs(first.Y - second.Y)
                 if (dx <= TOLERANCE) == (dy <= TOLERANCE):
                     raise ValueError("The native model crop edges do not match the view axes.")
@@ -214,7 +223,7 @@ def configure_view(document, view, spec, template, scale, phase, clip_mode):
             raise ValueError("Revit refused the reviewed far clip distance.")
 
 
-def verify_view(view, marker, slot, spec, room, template, scale, phase, clip_mode):
+def verify_view(view, marker, slot, spec, room, template, scale, phase, clip_mode, host=None):
     origin, look, right = reader.view_frame(spec)
     if (view.Name != spec["name"] or view.ViewTemplateId.Value != template.Id.Value
             or str(view.GetTypeId().Value) != spec["type"]["id"] or view.Scale != scale
@@ -243,7 +252,7 @@ def verify_view(view, marker, slot, spec, room, template, scale, phase, clip_mod
         if marker.CurrentViewCount != 1 or marker.GetViewId(slot).Value != view.Id.Value:
             raise ValueError("The created elevation is not alone in its reviewed marker slot.")
         result.update(marker=reader.element_identity(marker), slot=slot,
-                      marker_point=reader.xyz(marker_position(marker, origin, room)))
+                      marker_point=reader.xyz(marker_position(marker, origin, room, host)))
     return result
 
 
@@ -324,7 +333,7 @@ def trial(document, args):
             template = resolve(document, spec["template"])
             view, marker, slot = create_view(document, spec, host, room, scale, additions)
             configure_view(document, view, spec, template, scale, phase, clip_mode)
-            created.append((view, marker, slot, spec, room, template, scale, phase, clip_mode))
+            created.append((view, marker, slot, spec, room, template, scale, phase, clip_mode, host))
         if transaction.Commit() != status.Committed or transaction.GetStatus() != status.Committed:
             raise ValueError("Revit did not finish the provisional room view transaction.")
         committed = True

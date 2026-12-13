@@ -20,7 +20,7 @@ The probe rolls back its transaction group after checking exact change events. A
 
 ## Apply the change (issue #168)
 
-Status: **not run in Revit.** The apply logic has tests with fake objects. Tell the user this before the first real run. Issue #168 stays open until the live check below passes.
+Status: **verified live** for `rotation`, `offset` and `nearest_level` on point-based one-level instances. Live check on a copy of the default template: Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython engine. The old level-elevation conversion added the base point height and was wrong after a base point move. The reader now uses `Level.ProjectElevation`, which equals the Z that `Location.Point` shows. A second run of the same plan stops with "stale". Not verified: other categories, and a base point that is moved with the Move tool.
 
 Do the review first: the snapshot, the preview and, for `offset` and `nearest_level`, the frame check with two measured levels. Then:
 

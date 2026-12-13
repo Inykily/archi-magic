@@ -433,16 +433,24 @@ try {
     Assert-Run 'C(g): -Only addins,config is accepted and both groups run' (Invoke-Doctor $l (@('-Only', 'addins,config') + $cfg)) 0 @('(?m)^ADDIN_SECURITY \| ok \|', '(?m)^CONFIG \| info \|') @('Unknown -Only')
 
     # ================================================================ D. revit-auto-test -WhatIf with a stub pyrevit
+    # revit-auto-test.ps1 keeps only agent sessions whose pid is a running process named Revit (#519: Windows reuses
+    # pids). So the stub names the pid of a renamed copy of cmd.exe that plays Revit.exe and waits.
+    $fakeDir = Join-Path $Root 'fakeRevit'
+    New-Item -ItemType Directory -Path $fakeDir -Force | Out-Null
+    $fakeExe = Join-Path $fakeDir 'Revit.exe'
+    Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\cmd.exe') -Destination $fakeExe
+    $script:FakeRevit = Start-Process -FilePath $fakeExe -ArgumentList '/c', 'ping -n 120 127.0.0.1 >nul' -WindowStyle Hidden -PassThru
+    $fakePid = $script:FakeRevit.Id
     $stub = Join-Path $Root 'Stub.cmd'
     $stubLines = '@echo off', 'if "%1"=="agent" goto agent', 'if "%1"=="configs" goto configs', 'echo unexpected stub call %*', 'exit /b 9',
-        ':agent', 'echo [{"pid":4242,"revit_version":"2026"}]', 'exit /b 0', ':configs', 'echo Agent policy: ask', 'exit /b 0'
+        ':agent', ('echo [{"pid":' + $fakePid + ',"revit_version":"2026"}]'), 'exit /b 0', ':configs', 'echo Agent policy: ask', 'exit /b 0'
     [IO.File]::WriteAllText($stub, (($stubLines -join "`r`n") + "`r`n"), [Text.Encoding]::ASCII)
     $py = Join-Path $Root 't.py'; Write-Text $py 'result = 1'
     $dOut = Join-Path $Root 'dOut'
-    $want = @('WhatIf plan', 'pid 4242, version 2026')
-    $rb = Invoke-Child $AutoTest @('-WhatIf', '-RevitPid', '4242', '-Script', $py, '-PyRevit', $stub, '-OutDir', $dOut) (Get-LayoutEnv $lb)
+    $want = @('WhatIf plan', "pid $fakePid, version 2026")
+    $rb = Invoke-Child $AutoTest @('-WhatIf', '-RevitPid', "$fakePid", '-Script', $py, '-PyRevit', $stub, '-OutDir', $dOut) (Get-LayoutEnv $lb)
     Assert-Run 'D: blocked fixture -> warning printed, run NOT blocked (WhatIf plan, exit 0)' $rb 0 ($want + @('WARNING: a Security dialog', 'Example\.addin')) @('CHECK FAILED', 'Add-in security check skipped')
-    $rc = Invoke-Child $AutoTest @('-WhatIf', '-RevitPid', '4242', '-Script', $py, '-PyRevit', $stub, '-OutDir', $dOut) (Get-LayoutEnv $lc)
+    $rc = Invoke-Child $AutoTest @('-WhatIf', '-RevitPid', "$fakePid", '-Script', $py, '-PyRevit', $stub, '-OutDir', $dOut) (Get-LayoutEnv $lc)
     Assert-Run 'D: clean fixture -> "no add-in should show the Security dialog", exit 0' $rc 0 ($want + @('no add-in should show the Security dialog')) @('WARNING', 'CHECK FAILED', 'Add-in security check skipped')
     Assert-True 'D: nothing was created (WhatIf): no Out folder, no policy marker' (-not (Test-Path -LiteralPath $dOut) -and -not (Test-Path -LiteralPath "$($lb.Local)\archi-magic\auto-test-policy.json")) $null
     $src = [IO.File]::ReadAllText($AutoTest)
@@ -450,6 +458,12 @@ try {
     Assert-True 'D: static: the script dot-sources the helper before it prints "WhatIf plan"' ($iLib -gt 0 -and $iPlan -gt $iLib -and $src -match '\.\s+\(Join-Path \$PSScriptRoot ''lib\\revit-addin-trust\.ps1''\)') "lib at $iLib, plan at $iPlan"
 } finally {
     if ($savedFixtureEnv) { $env:ARCHI_MAGIC_ADDIN_TRUST_FIXTURE = $savedFixtureEnv }
+    if ((Test-Path variable:script:FakeRevit) -and $script:FakeRevit -and -not $script:FakeRevit.HasExited) {
+        Get-CimInstance Win32_Process -Filter "ParentProcessId=$($script:FakeRevit.Id)" -ErrorAction SilentlyContinue |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Stop-Process -Id $script:FakeRevit.Id -Force -ErrorAction SilentlyContinue
+        $script:FakeRevit.WaitForExit(5000) | Out-Null
+    }
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Root
 }
 

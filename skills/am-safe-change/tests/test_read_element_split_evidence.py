@@ -78,6 +78,13 @@ def point(x, y, z):
     return NS(X=x, Y=y, Z=z)
 
 
+def strict_point(x, y, z):
+    """pythonnet (CPython) refuses a decimal.Decimal for System.Double (live check, issue #151)."""
+    if any(not isinstance(value, (int, float)) for value in (x, y, z)):
+        raise TypeError("No method matches given arguments for XYZ..ctor")
+    return point(x, y, z)
+
+
 def loop(vertices, z):
     return [Line((*a, z), (*b, z)) for a, b in zip(vertices, vertices[1:] + vertices[:1])]
 
@@ -168,6 +175,29 @@ def request(document):
 
     return {"host_identity": host, "scope": [{"source": item(i), "cuts": [item(2), item(3)]} for i in (10, 11, 12)]
             + [{"source": item(13), "cuts": [item(21), item(22)]}]}
+
+
+def test_a_split_piece_keeps_the_source_insertion_point(model):
+    """Live check (issue #151): the upper piece of a split column keeps the source insertion height."""
+    module = runpy.run_path(str(SCRIPTS / "read_element_split_evidence.py"))
+    piece = NS(Location=NS(Point=point(0, 0, 0)),
+               GetTransform=lambda: NS(Origin=point(0, 0, 0), BasisX=point(1, 0, 0), BasisY=point(0, 1, 0),
+                                       BasisZ=point(0, 0, 1)))
+    geometry = {"base_ft": 10, "top_ft": 20}
+    with pytest.raises(ValueError):
+        module["column_point_axis"](piece, geometry)
+    axis = module["column_point_axis"](piece, geometry, anchored=False)
+    assert axis["first_ft"] == [0, 0, 10] and axis["last_ft"] == [0, 0, 20]
+
+
+def test_the_element_itself_is_not_listed_as_its_own_dependency(model):
+    """Live check (issue #151): Revit 2026 returns the element itself from GetDependentElements."""
+    document, _, _ = model
+    wall = document.GetElement(Id(10))
+    wall.GetDependentElements = lambda _: [wall.Id]
+    result = invoke(document, request(document))
+    assert result["status"] == "ok", result
+    assert json.loads(result["inventory_json"])["elements"][0]["dependencies"] == []
 
 
 def test_query_produces_bound_typed_source_inventory_and_geometry_preview(model, tmp_path):
@@ -527,7 +557,7 @@ def test_column_trial_checks_normalization_effects_and_terminal_rollback(model, 
     document.Application.DocumentChanged = changes
     document.Equals = lambda other: document is other
     document.Regenerate = lambda: None
-    db.XYZ = point
+    db.XYZ = strict_point
     status = db.TransactionStatus = NS(Uninitialized="new", Started="started", Committed="committed",
                                        RolledBack="rolled_back")
     original_parameters = elements[12].Parameters
@@ -636,7 +666,7 @@ def test_wall_trial_preserves_level_orientation_type_and_parameters(model, monke
     db.WallLocationLine = NS(WallCenterline=0)
     db.WallUtils.IsWallJoinAllowedAtEnd = lambda wall, end: wall.join_allowed[end]
     db.WallUtils.DisallowWallJoinAtEnd = lambda wall, end: wall.join_allowed.__setitem__(end, False)
-    db.XYZ = point
+    db.XYZ = strict_point
     db.ShellLayerType = NS(Exterior="exterior", Interior="interior")
     db.HostObjectUtils.GetSideFaces = lambda wall, layer: [layer]
     db.Options = lambda: NS(Dispose=lambda: None)
@@ -876,7 +906,7 @@ def test_floor_replacement_rechecks_cascade_and_rolls_back_every_piece(model, mo
     document.Application.DocumentChanged = changes
     document.Equals = lambda other: document is other
     document.Regenerate = lambda: None
-    db.XYZ = point
+    db.XYZ = strict_point
     db.Options = lambda: NS(Dispose=lambda: None)
     db.Solid = type("Solid", (NS,), {})
     db.CurveElement = ModelLine
