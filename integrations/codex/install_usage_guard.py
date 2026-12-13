@@ -29,6 +29,9 @@ def install(home=None, source=None):
     hooks_dir.mkdir(parents=True, exist_ok=True)
     script = hooks_dir / HOOK_FILE
     shutil.copy2(source, script)
+    resume_source = source.with_name("resume_queue.py")
+    if resume_source.is_file():
+        shutil.copy2(resume_source, hooks_dir / "resume_queue.py")
 
     config_path = home / "hooks.json"
     if config_path.exists():

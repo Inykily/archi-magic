@@ -26,11 +26,32 @@ class UsageGuardTests(unittest.TestCase):
                     "primary": {"used_percent": 84}}}}) + "\n")
             result = usage_guard.handle({"hook_event_name": "PostToolUse",
                                          "transcript_path": str(transcript)}, 1000)
-        self.assertIn("push task branches", result["systemMessage"])
+        self.assertIn("pause", result["systemMessage"])
         self.assertIn("Never force push", result["hookSpecificOutput"]["additionalContext"])
 
     def test_missing_data_fails_open(self):
         self.assertEqual(usage_guard.handle({"hook_event_name": "UserPromptSubmit"}, 1000), {})
+
+    def test_pause_is_durable_and_override_is_explicit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            usage_guard.codex_home = lambda: Path(temp)
+            transcript = Path(temp) / "session.jsonl"
+            transcript.write_text(json.dumps({"type": "event_msg", "payload": {
+                "type": "token_count", "rate_limits": {"primary": {
+                    "used_percent": 85, "resets_at": 9000}}}}) + "\n")
+            payload = {"hook_event_name": "UserPromptSubmit", "session_id": "12345678-1234-4234-8234-123456789012",
+                       "transcript_path": str(transcript)}
+            self.assertEqual(usage_guard.handle(payload, 1000)["decision"], "block")
+            self.assertEqual(usage_guard.handle({**payload, "transcript_path": ""}, 1001)["decision"], "block")
+            allowed = usage_guard.handle({**payload, "prompt": "override usage guard: continue deployment"}, 1002)
+            self.assertIn("override enabled", allowed["systemMessage"])
+            self.assertEqual(usage_guard.handle({**payload, "transcript_path": ""}, 1003), {})
+
+    def test_normalized_provider_adapter(self):
+        result = usage_guard.handle({"hook_event_name": "UserPromptSubmit", "provider": "other",
+                                     "session_id": "provider-session",
+                                     "quota_snapshot": {"remaining_percent": 19, "reset_at": 5000}}, 1000)
+        self.assertEqual(result["decision"], "block")
 
     def test_installer_merges_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temp:
