@@ -7,6 +7,7 @@ Read this list, pick the skill that matches the request, then open only that
 | Skill | What it does | Path |
 |---|---|---|
 | `am-accessibility-plan` | Use to prepare an accessibility plan from the open Revit model. Read only - it reads the rooms, doors, room boundaries and ramps of one or more levels, check... | `skills/am-accessibility-plan/SKILL.md` |
+| `am-adobe-scripting` | Read and safely script Adobe Illustrator 2026 and Adobe Photoshop 2026 on Windows through COM and ExtendScript. Read-only inventory first (documents, artboar... | `skills/am-adobe-scripting/SKILL.md` |
 | `am-area-report` | Make a read-only room and area report from the open Revit model through the pyRevit Agent Runtime MCP tools. It totals room areas by level and by department... | `skills/am-area-report/SKILL.md` |
 | `am-autocad-draw` | Draw a simple dimensioned room plan as a new DXF file without AutoCAD, from a short room spec (room size, wall thickness, doors, windows). Triggers on "draw... | `skills/am-autocad-draw/SKILL.md` |
 | `am-backlog` | Work the archi-magic repository backlog on GitHub. List the open issues, open pull requests and branches, read the comments of each item before you judge it,... | `skills/am-backlog/SKILL.md` |
