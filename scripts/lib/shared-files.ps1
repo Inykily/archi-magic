@@ -41,5 +41,10 @@ $AmSharedFiles = @(
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-model-health/tests/test_script_loader.py' },
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-param-qa/tests/test_script_loader.py' },
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-safe-change/tests/test_script_loader.py' },
-    @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-workset-audit/tests/test_script_loader.py' }
+    @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-workset-audit/tests/test_script_loader.py' },
+    # Hand-off files (docs/plans/2026-12-13-skill-family-tree.md, section 3). One writer and reader; the
+    # scripts/lib file is the source. Each skill that writes or reads a hand-off holds a copy.
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-markup-intake/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-model-health/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-safe-change/scripts/handoff.py' }
 )
