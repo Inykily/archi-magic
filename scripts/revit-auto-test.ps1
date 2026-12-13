@@ -269,15 +269,14 @@ function Select-LiveRevitSessions([object[]]$Sessions, [scriptblock]$GetProcName
     return $kept
 }
 
-# Pure: true when a Revit window looks like the main window (not the splash).
-# $Handle is MainWindowHandle (0 = no window yet). The splash has no title or a
-# title with "splash", or only the product name with no document part.
+# Pure: true only when a window title is the Revit main window with a document
+# or the Home page, for example "Autodesk Revit 2026 - [Home]". Any other title
+# (splash, product name only, or a dialog such as a security prompt) is not the
+# main window, so the helper never minimizes a dialog. $Handle 0 = no window yet.
 function Test-RevitMainWindow([long]$Handle, [string]$Title) {
     if ($Handle -eq 0) { return $false }
-    if (-not $Title -or -not $Title.Trim()) { return $false }
-    if ($Title -match '(?i)splash') { return $false }
-    if ($Title.Trim() -match '(?i)^(Autodesk\s+)?Revit(\s+\d{4})?$') { return $false }
-    return $true
+    if (-not $Title) { return $false }
+    return [bool]($Title -match '(?i)^\s*Autodesk Revit\s+\d{4}\s+-\s+\[')
 }
 
 # Minimizes the main window of ONE Revit process (SW_SHOWMINNOACTIVE, never

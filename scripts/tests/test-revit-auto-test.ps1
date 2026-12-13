@@ -49,6 +49,8 @@ Check (-not (Test-RevitMainWindow 123 'Autodesk Revit 2026')) 'window: product n
 Check (-not (Test-RevitMainWindow 123 'Revit Splash')) 'window: splash title is not ready'
 Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Project A - Floor Plan: Level 1]') 'window: main window title is ready'
 Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Home]') 'window: home title is ready'
+Check (-not (Test-RevitMainWindow 123 'Security - Unsigned Add-In')) 'window: a dialog title is never the main window'
+Check (-not (Test-RevitMainWindow 123 'Revit')) 'window: a bare Revit title is not ready'
 Set-StrictMode -Off
 $base = Join-Path $env:TEMP ('am-journal-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $oldLocal = $env:LOCALAPPDATA
