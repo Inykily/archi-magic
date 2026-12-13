@@ -9,6 +9,8 @@ Draw one rectangular room as a dimensioned plan. The plan is a new DXF file.
 No AutoCAD is needed. The script uses ezdxf, a Python library that writes DXF
 files. It runs on your computer, without admin rights.
 
+For batch work with a real AutoCAD on existing DWGs (audit, purge, DXF, plot), use `am-autocad-scripting`.
+
 ## The rule
 
 - The script writes a NEW file. It never overwrites a file.
