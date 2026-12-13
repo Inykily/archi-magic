@@ -245,6 +245,14 @@ Do steps 2 to 4 of the multi-session list by hand or in PowerShell, with the sam
   Include archived sessions. Skip a session that was last active on another day, unless the hand-off brief names it (match it by title when the brief ID is wrong). Scan the titles for private data too (step 5).
 - **Same-day posts:** compare the titles and the `signature` lines of your themes with the issues and comments posted that day. Ignore upper and lower case. Drop a theme that is already posted.
 
+## Where to run
+
+- Feedback is archi-magic's own work. It does not mix into the architect's primary task.
+- When the main session works on the architect's task, run this skill in a sub-session (`start_session`) or in a background subagent. Keep the main session on the architect's task. Tell the user the result in one line.
+- The feedback scout already runs in the background. Keep it that way.
+- A post still needs the user's "Post" in the session that runs it. Do not relay a yes from another session.
+- When the user starts this skill on purpose in a session of its own, run it there.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).

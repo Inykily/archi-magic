@@ -160,6 +160,12 @@ Manage the local Revit turn-holder file (`%LOCALAPPDATA%\archi-magic\state\revit
 - **Release the turn when done or while waiting for the user**:
   `python skills/am-doctor/scripts/revit_turn.py release --session "<name>"`
 
+## Where to run
+
+- Fixing the architect's own connection to Revit is the architect's task. Run the doctor in the current session.
+- Filing an archi-magic issue (`-Report -OpenIssue`), fixing archi-magic, or updating the plugin is archi-magic's own work. It does not mix into the architect's primary task. Run it in a sub-session (`start_session`) or in a background subagent. Tell the user the result in one line.
+- An issue post, a push or a merge still needs the user's yes in the session that runs it. Do not relay a yes from another session.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).
