@@ -6,6 +6,17 @@ Read `providers/README.md` and `providers/shared/ARCHI-MAGIC.md` first. This fil
 
 Facts come from geminicli.com docs (read directly) and `providers-research.md` (2026-12-12).
 
+## Gemini desktop app (Mac and Windows): not usable with Revit or Rhino today
+
+Checked 2026-12-13. This can change. Check it again before you rely on it.
+
+- The Gemini app has native desktop apps: Mac (April 2026, `https://blog.google/innovation-and-ai/products/gemini-app/gemini-app-now-on-mac-os/`) and Windows 10 and 11 (September 2026, `https://workspaceupdates.googleblog.com/2026/09/the-gemini-desktop-app-is-now-available-for-Windows.html`).
+- archi-magic reaches Revit through the pyRevit MCP server. It runs over stdio (`pyrevit mcp`). `pyrevit mcp install` supports only claude, codex, cursor, vscode and opencode (`pyrevit mcp --help`, pyRevit 7.0.0). Rhino uses McNeel's rhino-mcp, also a local server.
+- The custom connectors of the Gemini app accept remote HTTPS MCP servers. Users report that the desktop app has no local (stdio) option. This is reported by users and not confirmed by Google (`https://github.com/realweng/gemini-use/issues/1`, `https://discuss.ai.google.dev/t/feature-request-native-local-mcp-support-in-gemini-web-desktop-app-revit-sketchup/211458`). Custom MCP for "Spark" on Mac is rolling out (Google release note). It was not checked for local servers.
+- So the Gemini desktop app cannot use the Revit or Rhino tools today.
+- Community projects show a local MCP server to the app through a public HTTPS tunnel with OAuth. Do not do this. It opens a path from the internet to the open model. Client models must stay on the office computer.
+- To use Gemini models with Revit and Rhino, use Antigravity. It reads local MCP servers from `.agents/mcp_config.json` or `~/.gemini/config/mcp_config.json`. See `providers/antigravity/README.md`.
+
 ## What works and what does not
 
 | Item | Status |
