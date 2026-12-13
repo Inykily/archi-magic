@@ -1,6 +1,6 @@
 """Tests for scripts/build-skill-index.py (metadata parser and --check rules).
 
-Run: py -3 -m pytest -q scripts/tests/test_build_skill_index.py
+Run: py -3 -m pytest -q scripts/tests/test_skill_metadata.py
 """
 import importlib.util
 from pathlib import Path
@@ -185,3 +185,7 @@ def test_tree_edge_without_label_when_target_does_not_consume(tmp_path):
     write_skill(tmp_path, "am-two", meta_block())
     text = bsi.build_tree(bsi.find_skills(tmp_path))
     assert "am_one --> am_two" in text
+
+
+def test_build_accepts_root_path_or_skill_list(repo):
+    assert bsi.build(repo) == bsi.build(str(repo)) == bsi.build(bsi.find_skills(repo))

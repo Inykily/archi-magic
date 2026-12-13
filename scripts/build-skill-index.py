@@ -132,8 +132,12 @@ def words(value):
     return (value or "").split()
 
 
-def build(skills):
-    """Return the text of the skills index."""
+def build(source):
+    """Return the text of the skills index.
+
+    `source` is the repo root (a path) or the list that find_skills() returns.
+    """
+    skills = find_skills(Path(source)) if isinstance(source, (str, Path)) else source
     lines = [HEADER]
     for s in skills:
         meta = s["meta"] or {}
