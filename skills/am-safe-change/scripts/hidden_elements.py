@@ -78,8 +78,9 @@ def controlled_ids(view, template):
         return []
     if template is None or not template.IsTemplate:
         return None
-    return available(lambda: sorted(set(p.Value for p in template.GetTemplateParameterIds())
-                                    - set(p.Value for p in template.GetNonControlledTemplateParameterIds())))
+    # int(): Revit 2026 ElementId.Value is a .NET long, which json.dumps cannot write (live check, #159).
+    return available(lambda: sorted(set(int(p.Value) for p in template.GetTemplateParameterIds())
+                                    - set(int(p.Value) for p in template.GetNonControlledTemplateParameterIds())))
 
 
 def origin(controls, group, current, template_value):

@@ -72,3 +72,7 @@ Run each of the two recipes as its own approved change.
 
 - Crop regions, scope boxes and view range. The new view uses the defaults of the view type and the template. Check these in the dry run capture.
 - Area plans and 3D views.
+
+## Live check of `duplicate_views.py`
+
+Revit 2026 build 26.5.10.38, pyRevit 7.0.0, IronPython 2.7, throwaway template copy. Two plain duplicates with a pattern and a view template gave the approved names (no "(1)" copies) and the template. The read stops for a template that controls any setting outside the list in `template_state` (for example a standard architectural plan template). Use a template that controls only scale, detail level and the other listed settings. The `detailing` and `dependent` modes are not verified in Revit.
