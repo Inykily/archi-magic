@@ -9,11 +9,12 @@
        name that already exists is never changed: the script skips it and says so.
     b) Instructions: adds a managed block between the markers
        <!-- archi-magic:begin --> and <!-- archi-magic:end --> to AGENTS.md (GEMINI.md for gemini).
+       Antigravity (CLI and IDE) reads AGENTS.md.
        The block holds the absolute path of providers\shared\ARCHI-MAGIC.md.
        Running the script again replaces only the text between the markers.
        Text outside the markers is never changed.
     c) MCP: runs "pyrevit mcp install <client>" (with --project for project scope where the
-       client supports it). For gemini the script prints a settings.json snippet and edits nothing.
+       client supports it). For gemini and antigravity the script prints a JSON snippet and edits nothing.
 
   -Remove undoes exactly what the script added: the junctions that point into this repository,
   the managed block, and the MCP entry ("pyrevit mcp uninstall <client>").
@@ -21,7 +22,7 @@
   Provider notes (what is unconfirmed) are in providers\<tool>\README.md.
 
 .PARAMETER Provider
-  codex, cursor, vscode-copilot, opencode or gemini.
+  codex, cursor, vscode-copilot, opencode, gemini or antigravity.
 
 .PARAMETER Workspace
   Your project folder. Required for -Scope project.
@@ -46,7 +47,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('codex', 'cursor', 'vscode-copilot', 'opencode', 'gemini')]
+    [ValidateSet('codex', 'cursor', 'vscode-copilot', 'opencode', 'gemini', 'antigravity')]
     [string]$Provider,
     [string]$Workspace,
     [ValidateSet('project', 'user')]
@@ -87,6 +88,9 @@ $cfg = @{
                           Client = 'opencode'; HasProject = $true }
     'gemini'         = @{ SkillsProject = '.gemini\skills'; SkillsUser = (Join-Path $home1 '.gemini\skills');
                           InstrName = 'GEMINI.md'; InstrUser = (Join-Path $home1 '.gemini\GEMINI.md');
+                          Client = $null; HasProject = $false }
+    'antigravity'    = @{ SkillsProject = '.agents\skills'; SkillsUser = (Join-Path $home1 '.gemini\config\skills');
+                          InstrName = 'AGENTS.md'; InstrUser = (Join-Path $home1 '.gemini\AGENTS.md');
                           Client = $null; HasProject = $false }
 }
 $c = $cfg[$Provider]
@@ -242,11 +246,22 @@ function Remove-Instructions {
 function Invoke-PyRevitMcp([string]$verb) {
     $clientName = $c.Client
     if (-not $clientName) {
+        $exe = $PyRevit.Replace('\', '\\')
+        if ($Provider -eq 'antigravity') {
+            if ($Scope -eq 'project') { $mcpFile = '.agents\mcp_config.json' } else { $mcpFile = '~\.gemini\config\mcp_config.json' }
+            if ($verb -eq 'install') {
+                Say 'MCP: "pyrevit mcp install" has no antigravity client. Add this to the MCP config file by hand'
+                Say "     ($mcpFile). The script does not edit that file."
+                Say ('  { "mcpServers": { "pyrevit": { "command": "' + $exe + '", "args": ["mcp"], "timeoutSeconds": 3600 } } }')
+            } else {
+                Say "MCP: the antigravity entry was added by hand. Remove the pyrevit key from $mcpFile by hand."
+            }
+            return
+        }
         if ($verb -eq 'install') {
             Say 'MCP: gemini has no "pyrevit mcp install" client. Add this to settings.json by hand'
             Say '     (project: .gemini\settings.json, user: ~\.gemini\settings.json). The script does not edit that file.'
-            $exe = $PyRevit.Replace('\', '\\')
-            Say '  { "mcpServers": { "pyrevit": { "command": "' + $exe + '", "args": ["mcp"], "timeout": 600000, "trust": false } } }'
+            Say ('  { "mcpServers": { "pyrevit": { "command": "' + $exe + '", "args": ["mcp"], "timeout": 600000, "trust": false } } }')
         } else {
             Say 'MCP: gemini entry was added by hand. Remove the "pyrevit" key from settings.json by hand.'
         }

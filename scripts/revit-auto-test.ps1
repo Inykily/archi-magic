@@ -225,11 +225,11 @@ function Get-JournalDialogs([string]$Year, [datetime]$Since) {
     $found = @()
     try {
         $dir = Join-Path $env:LOCALAPPDATA "Autodesk\Revit\Autodesk Revit $Year\Journals"
-        if (-not (Test-Path -LiteralPath $dir)) { return ,$found }
+        if (-not (Test-Path -LiteralPath $dir)) { return $found }
         $j = Get-ChildItem -LiteralPath $dir -Filter 'journal.*.txt' -File |
             Where-Object { $_.CreationTime -ge $Since.AddMinutes(-1) } |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
-        if (-not $j) { return ,$found }
+        if (-not $j) { return $found }
         $fs = [System.IO.File]::Open($j.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
         try {
             $sr = New-Object System.IO.StreamReader($fs)
@@ -245,7 +245,7 @@ function Get-JournalDialogs([string]$Year, [datetime]$Since) {
             }
         } finally { $fs.Dispose() }
     } catch { }
-    return ,$found
+    return $found
 }
 
 # Prints each start-up dialog from the journal once. Never clicks anything.
