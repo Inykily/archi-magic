@@ -18,12 +18,22 @@
     keeps waiting: ask the user to close it. While it waits (and on timeout)
     it also reads the newest Revit journal of that year (read only) and prints
     each start-up TaskDialog id and title once, for example the add-in
-    "publisher could not be verified" dialog. It never clicks a dialog. On
-    timeout, when the started process never registered with the agent host, it
-    prints the exact Stop-Process command for that one pid and does not run it.
+    "publisher could not be verified" dialog. The only dialog it answers is the
+    add-in security dialog ("Security - Unsigned Add-In" or "Security - Signed
+    Add-In") of the test Revit that it started: it presses Do Not Load (see
+    scripts\lib\revit-addin-prompt.ps1) and prints SkippedAddin=<name> for each
+    one. Revit does not store a Do Not Load answer, so the user's own Revit
+    does not change, and a Revit that was already running is never touched.
+    -KeepAddinPrompts turns the answering off. If the dialog is about pyRevit,
+    it presses nothing and stops with exit 1: the agent host cannot load
+    without pyRevit, so the user must start Revit once by hand and choose
+    Always Load for pyRevit. On timeout, when the started process never
+    registered with the agent host, it prints the exact Stop-Process command
+    for that one pid and does not run it.
     With -Minimized the Revit window starts minimized, and the helper minimizes
-    the main window once more after the splash (never hidden, so a dialog
-    stays visible in the task bar).
+    the main window once more after the splash (never hidden, and never a
+    dialog). The dialog poll still runs: it finds the dialog by process id,
+    not by the foreground window.
 
   (default) -RevitPid <pid> -Script <file.py>[,<file.py>...]
     1. finds pyrevit.exe (pyRevit 7) and checks that exactly one Revit runs
@@ -38,9 +48,10 @@
     4. each run has a watchdog (-RunTimeoutSec). The CLI runs as a child
        process. Every 2 s the script reads the Revit journal and prints each NEW
        TaskDialog once. The run then waits: the user can answer the dialog in
-       Revit. The script never answers a dialog. When the time is over, it ends
-       ONLY the CLI child process (never Revit), records the run as TIMEOUT,
-       skips the remaining scripts and restores the policy.
+       Revit. In this mode the script never answers a dialog (only -Start
+       does). When the time is over, it ends ONLY the CLI child process
+       (never Revit), records the run as TIMEOUT, skips the remaining
+       scripts and restores the policy.
 
   -Stop -RevitPid <pid>
     Runs the preflight. Stops the Revit only when its active document is a file
@@ -86,6 +97,12 @@
   C:\ProgramData\Autodesk\RVT <year>\Templates, else the first Default_*.rte
   there.
 
+.PARAMETER KeepAddinPrompts
+  With -Start: do not answer the add-in security dialog. Without this switch,
+  -Start answers it with Do Not Load in the test Revit it started (only that
+  process; never Always Load, never Load Once). Attach mode (-RevitPid) never
+  answers a dialog.
+
 .PARAMETER Minimized
   With -Start: starts the Revit window minimized (Start-Process -WindowStyle
   Minimized). Revit restores its own window after the splash, so the helper
@@ -129,8 +146,9 @@
 
 .NOTES
   Exit codes: 0 all runs ok (or Start/Stop done). 1 a check failed or Start
-  timed out (nothing changed). 2 a test run failed (policy restored). 3 the
-  policy could not be restored. 4 a run hit -RunTimeoutSec (policy restored).
+  timed out, or Start found a Security dialog about pyRevit (nothing changed,
+  nothing closed). 2 a test run failed (policy restored). 3 the policy could
+  not be restored. 4 a run hit -RunTimeoutSec (policy restored).
 #>
 [CmdletBinding()]
 param(
@@ -147,6 +165,7 @@ param(
     [ValidatePattern('^\d{4}$')]
     [string]$RevitYear,
     [string]$Template,
+    [switch]$KeepAddinPrompts,
     [switch]$Stop,
     [switch]$Restore,
     [Alias('WhatIf')]
@@ -218,6 +237,11 @@ function Write-RestoreFailure([string]$Wanted) {
 
 # Reads "agent status --json". In Windows PowerShell 5.1 a JSON array can come
 # back as ONE element that is itself the array, so flatten it by hand.
+# "agent status" keeps an entry while its pid is alive, but Windows reuses pids:
+# after a Revit closes, another program can get the same pid, and the stale
+# entry then blocks -Start ("A Revit with the agent host already runs") or gives
+# the wrong RevitPid. Select-LiveRevitSessions keeps only the entries whose pid
+# is a running Revit.exe.
 # Returns an array (possibly empty). Throws when the command fails.
 function Get-AgentSessions {
     $text = (& $script:Exe agent status --json) -join "`n"
@@ -279,7 +303,8 @@ function Select-LiveRevitSessions([object[]]$Sessions, [scriptblock]$GetProcName
 function Test-RevitMainWindow([long]$Handle, [string]$Title) {
     if ($Handle -eq 0) { return $false }
     if (-not $Title) { return $false }
-    return [bool]($Title -match '(?i)^\s*Autodesk Revit\s+\d{4}\s+-\s+\[')
+    # The year can carry a point release: "Autodesk Revit 2026.5 - [...]".
+    return [bool]($Title -match '(?i)^\s*Autodesk Revit\s+\d{4}(?:\.\d+)*\s+-\s+\[')
 }
 
 # Minimizes the main window of ONE Revit process (SW_SHOWMINNOACTIVE, never
@@ -354,10 +379,12 @@ function Get-JournalDialogs([string]$Year, [datetime]$Since) {
 }
 
 # Prints each start-up dialog from the journal once. Never clicks anything.
-function Write-JournalDialogs([string]$Year, [datetime]$Since, [hashtable]$Told) {
+function Write-JournalDialogs([string]$Year, [datetime]$Since, [hashtable]$Told, [bool]$SkipSecurity = $false) {
     foreach ($d in @(Get-JournalDialogs $Year $Since)) {
         if ($Told.ContainsKey($d.Id)) { continue }
         $Told[$d.Id] = $true
+        # The add-in security dialog is answered by this script (see Update-AddinPrompts): do not ask the user.
+        if ($SkipSecurity -and $d.Id -match '^TaskDialog_Security_') { continue }
         Write-Host "Revit shows a dialog (journal): $($d.Id) - ""$($d.Title)"". Ask the user to answer it in Revit. Still waiting (nothing is clicked by this script)." -ForegroundColor Yellow
     }
 }
@@ -366,6 +393,70 @@ function Write-NotRegistered([int]$ProcId) {
     Write-Host "The Revit process I started (pid $ProcId) never registered with the agent host. A dialog or a failed pyRevit load may be the cause." -ForegroundColor Yellow
     Write-Host "To end ONLY that process, run: Stop-Process -Id $ProcId" -ForegroundColor Yellow
     Write-Host 'This script did not end it.'
+}
+
+# ---- Add-in security dialog ------------------------------------------------
+# Revit shows "Security - Unsigned Add-In" or "Security - Signed Add-In" while it loads add-ins and waits for a
+# click. The Revit API cannot see it. Two helpers (both in scripts\lib):
+#   revit-addin-trust.ps1  : READ ONLY. Reads the journal and the .addin files and says which add-in asks.
+#   revit-addin-prompt.ps1 : -Start only. Presses Do Not Load in the test Revit that -Start started.
+$script:AddinLibOk = $true
+try {
+    . (Join-Path $PSScriptRoot 'lib\revit-addin-trust.ps1')
+    . (Join-Path $PSScriptRoot 'lib\revit-addin-prompt.ps1')
+} catch {
+    $script:AddinLibOk = $false
+    Write-Host "Add-in security helpers not loaded: $($_.Exception.Message)" -ForegroundColor DarkYellow
+}
+$script:PromptState = $null
+
+# Read only. Prints the report, and $WhenAsk when an add-in will ask. Never blocks and never throws.
+function Write-AddinSecurityReport([string]$Year, [string]$WhenAsk) {
+    if (-not $script:AddinLibOk) { return }
+    try {
+        $sec = Get-RevitAddinSecurity -Year $Year
+        if ($sec.Blockers.Count -gt 0 -or $sec.Journal.DialogCount -gt 0) {
+            Write-RevitAddinSecurity $sec
+            if ($sec.WillPrompt) { Write-Host $WhenAsk -ForegroundColor Yellow }
+        } else {
+            Write-Host "Add-in security check: no add-in should show the Security dialog (Revit $Year)."
+        }
+    } catch {
+        Write-Host "Add-in security check skipped: $($_.Exception.Message)" -ForegroundColor DarkYellow
+    }
+}
+
+# One poll: answers the add-in security dialog of the test Revit with Do Not Load (the lib decides which processes
+# may be answered: only the one that -Start started, see Get-TestRevitPids). Does nothing with -KeepAddinPrompts, or
+# before the test Revit was started.
+function Update-AddinPrompts {
+    if ($KeepAddinPrompts -or -not $script:AddinLibOk -or $null -eq $script:PromptState) { return }
+    foreach ($ev in @(Update-AddinPromptState $script:PromptState)) {
+        if ($ev.Kind -eq 'Answered') {
+            Write-Host "Add-in security dialog answered with Do Not Load ($($ev.Method)) in the test Revit (pid $($ev.Pid)). Path: $($ev.AddinPath)"
+            Write-Host "SkippedAddin=$($ev.AddinName)"
+        } elseif ($ev.Kind -eq 'PyRevit') {
+            Write-Host "The Security dialog is about pyRevit (add-in: $($ev.AddinName)). Nothing was pressed." -ForegroundColor Red
+            Write-Host 'The agent host cannot load without pyRevit. Start Revit once by hand, choose Always Load for pyRevit, close that Revit, then run -Start again.' -ForegroundColor Red
+            Write-Host "The Revit I started (pid $($ev.Pid)) is still open at the dialog. This script closed nothing."
+            exit 1
+        } else {
+            Write-Host "WARNING: $($ev.Message) Ask the user to answer it in Revit. Still waiting." -ForegroundColor Yellow
+        }
+    }
+}
+
+# True when this script has answered an add-in security dialog in the test Revit (then Write-JournalDialogs does not ask the user for it).
+function Test-AddinPromptAnswered {
+    return ((-not $KeepAddinPrompts) -and ($null -ne $script:PromptState) -and ($script:PromptState.Skipped.Count -gt 0))
+}
+
+# Sleeps $Seconds in steps of one second and polls the add-in security dialog at each step.
+function Wait-WithPrompts([int]$Seconds) {
+    for ($i = 0; $i -lt $Seconds; $i++) {
+        Start-Sleep -Seconds 1
+        Update-AddinPrompts
+    }
 }
 
 # Reads the Revit year from a Revit.exe path, for example
@@ -447,11 +538,20 @@ if ($Start) {
     }
 
     $copy = Join-Path $TestDir ('test-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.rte')
+    # Read only: which add-in will show the Security dialog at the start of this Revit.
+    $askMsg = 'WARNING: a Security dialog can block Revit. -KeepAddinPrompts is set: this script will NOT answer it. Answer it in the test Revit by hand.'
+    if (-not $KeepAddinPrompts) { $askMsg = 'The test Revit will show the Security dialog for these add-ins. This script answers it with Do Not Load, so they are skipped in the test Revit only.' }
+    Write-AddinSecurityReport $RevitYear $askMsg
     if ($DryRun) {
         Write-Host 'WhatIf plan (nothing is changed, no Revit starts):'
         Write-Host "  Template : $tplFile"
         Write-Host "  Copy to  : $copy"
         Write-Host "  Revit    : $revitExe"
+        if ($KeepAddinPrompts) {
+            Write-Host '  Security dialog: not answered (-KeepAddinPrompts)'
+        } else {
+            Write-Host '  Security dialog: answered with Do Not Load in the test Revit only (-KeepAddinPrompts turns this off)'
+        }
         if ($Minimized) { Write-Host '  Window   : minimized (not hidden)' }
         exit 0
     }
@@ -459,9 +559,11 @@ if ($Start) {
     Copy-Item -LiteralPath $tplFile -Destination $copy
     Write-Host "Starting Revit $RevitYear with the copy: $copy"
     $startedAt = Get-Date
+    $pidsBefore = @(Get-Process -Name Revit -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     $style = 'Normal'
     if ($Minimized) { $style = 'Minimized' }   # never Hidden: a dialog must stay visible
     $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -WindowStyle $style -PassThru
+    if ($script:AddinLibOk) { $script:PromptState = New-AddinPromptState -StartedPid $proc.Id -PidsBefore $pidsBefore -CopyName ([System.IO.Path]::GetFileName($copy)) }
     $jTold = @{}
     $minDone = -not $Minimized   # one try after the main window is ready
 
@@ -469,10 +571,11 @@ if ($Start) {
     $newPid = $null
     $deadline = (Get-Date).AddMinutes(5)
     while ((Get-Date) -lt $deadline -and -not $newPid) {
-        Start-Sleep -Seconds 5
+        # The security dialog blocks here: pyRevit cannot load while it is open. Poll it every second.
+        Wait-WithPrompts 5
         try {
             $now = Get-AgentSessions
-            if ($now.Count -gt 0) { $newPid = [int]$now[0].pid }
+            if ($now.Count -gt 0) { $newPid = [int]$now[0].pid; if ($null -ne $script:PromptState) { $script:PromptState.AgentPid = $newPid } }
         } catch { }
         if (-not $minDone) {
             $m = Invoke-MinimizeRevitWindow $(if ($newPid) { $newPid } else { $proc.Id })
@@ -481,11 +584,12 @@ if ($Start) {
                 Write-Host "Minimize the Revit main window: IsIconic=$m"
             }
         }
-        if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold }
+        if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered) }
     }
     if (-not $newPid) {
+        Update-AddinPrompts
         Write-Host 'TIMEOUT: the agent host did not list the new Revit within 5 minutes. The Revit may still start; nothing was closed.' -ForegroundColor Red
-        Write-JournalDialogs $RevitYear $startedAt $jTold
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
         Write-NotRegistered $proc.Id
         exit 1
     }
@@ -539,17 +643,39 @@ if ($Start) {
                 }
             }
         }
-        Write-JournalDialogs $RevitYear $startedAt $jTold
-        Start-Sleep -Seconds 15
+        Update-AddinPrompts
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
+        Wait-WithPrompts 15
     }
     if (-not $ready) {
         Write-Host 'TIMEOUT: Revit did not answer within 10 minutes. Last answer:' -ForegroundColor Red
         Write-Host $ctx
-        Write-JournalDialogs $RevitYear $startedAt $jTold
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
         exit 1
     }
+    # "agent context" can answer before the main window has its document title. Seen live: the one try in the loop
+    # above found no main window yet, the loop ended, and -Minimized left Revit open. Try again for up to 30 s.
+    if (-not $minDone) {
+        $minUntil = (Get-Date).AddSeconds(30)
+        while (-not $minDone -and (Get-Date) -lt $minUntil) {
+            $m = Invoke-MinimizeRevitWindow $newPid
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            } else {
+                Wait-WithPrompts 1
+            }
+        }
+        if (-not $minDone) {
+            Write-Host 'Note: the Revit main window was not found within 30 s, so it was not minimized. Continuing.' -ForegroundColor Yellow
+        }
+    }
+    Update-AddinPrompts
     Write-Host "RevitPid=$newPid"
     Write-Host "TestModel=$copy"
+    if ($null -ne $script:PromptState -and $script:PromptState.Skipped.Count -gt 0) {
+        Write-Host ('SkippedAddins={0}: {1}' -f $script:PromptState.Skipped.Count, ($script:PromptState.Skipped.ToArray() -join '; '))
+    }
     exit 0
 }
 
@@ -583,6 +709,21 @@ if ($Stop) {
     }
     if ([int]$sessions[0].pid -ne $RevitPid) {
         Stop-Check "The running Revit has pid $($sessions[0].pid), not $RevitPid."
+    }
+}
+
+# ---- Warning only (read only, never blocks): add-in security dialog ---------
+# Attach mode clicks nothing. It only says which add-in can show the dialog, so the user can answer it first.
+if (-not $Stop -and $script:AddinLibOk) {
+    $secTexts = @()
+    if ($sessions[0].PSObject.Properties['revit_version']) { $secTexts += [string]$sessions[0].revit_version }
+    try { $secTexts += [string](Get-Process -Id $RevitPid -ErrorAction Stop).Path } catch { }
+    $secYear = ''
+    foreach ($secText in $secTexts) { $secYear = ConvertTo-RevitYear $secText; if ($secYear) { break } }
+    if (-not $secYear) {
+        Write-Host 'Add-in security check skipped: the Revit year is not known.'
+    } else {
+        Write-AddinSecurityReport $secYear 'WARNING: a Security dialog can block Revit. The test goes on. If the dialog is open now, answer it in Revit first.'
     }
 }
 

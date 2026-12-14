@@ -32,12 +32,17 @@
   The Claude Code files follow CLAUDE_CONFIG_DIR when it is set, else %USERPROFILE%\.claude.
 
   Groups for -Only: py7, repoint, install, agent, revit, mcp, docs, deps,
+    addins (Revit add-in security dialog: which add-in makes Revit ask "Always Load / Load Once /
+            Do Not Load" at start; read only; helper scripts\lib\revit-addin-trust.ps1),
     config (Claude Code JSON files with a byte-order mark or bad JSON, personal skill copies that
             shadow a plugin skill; issue #253),
     tools  (git, gh sign-in, a real Python and not only the Microsoft Store alias; issue #254).
   -GitExe / -GhExe / -PythonExe / -PyExe: a path to use instead of the PATH search; 'none' = not
     installed. -PyExe is the Python Launcher (run as 'py -3'). With -PythonExe or -PyExe, the doctor
     tests only those two and does not look for pyRevit's own CPython.
+  -JournalRoot (the folder that holds the "Autodesk Revit <year>\Journals" folders) and -AddinTrustFixture
+    (a JSON file that replaces the registry, certificate store and signature reads) are the test parameters
+    of the addins group.
   -Fix CONFIG_BOM copies each Claude Code JSON file that starts with a byte-order mark to
     %LOCALAPPDATA%\archi-magic\backups\am-doctor\<timestamp>\ (-DoctorBackupRoot), then writes it
     again as UTF-8 without a byte-order mark. Ask the user first.
@@ -51,7 +56,7 @@
 param(
     [ValidateSet('', 'PY7_MISSING', 'PY7_UPDATE', 'REPOINT_NEEDED', 'YEAR_NOT_ATTACHED', 'INSTALL_CRASH', 'AGENT_DISABLED', 'AGENT_NOT_RESPONDING',
         'AGENT_BLOCKED_DIALOG', 'AGENT_BUSY_SESSION', 'NO_MODEL_OPEN', 'MCP_MISSING', 'MCP_WRONG_PATH', 'POLICY_AUTO', 'DOCS_OFFLINE', 'DEPS_MISSING', 'HEADLESS_OLD_PYREVIT',
-        'ADDIN_NAME_CLASH', 'ADDIN_DUPLICATE', 'ADDIN_OTHER_ID', 'ADDIN_SHARED_ID',
+        'ADDIN_NAME_CLASH', 'ADDIN_DUPLICATE', 'ADDIN_OTHER_ID', 'ADDIN_SHARED_ID', 'ADDIN_SECURITY_DIALOG',
         'CONFIG_BOM', 'CONFIG_BAD_JSON', 'SKILL_SHADOW', 'GIT_MISSING', 'GH_MISSING', 'GH_SIGNED_OUT', 'PYTHON_MISSING', 'PYTHON_PYREVIT_ONLY', 'PYTEST_MISSING')]
     [string]$Fix = '',
     [switch]$Report,
@@ -89,12 +94,15 @@ param(
     # Test parameters for the pyRevit update check: a file with the GitHub 'releases/latest' answer
     # ('offline' = no network), and the installed version to use instead of pyrevit.exe's file version.
     [string]$ReleaseJson = '',
-    [string]$Py7Version = ''
+    [string]$Py7Version = '',
+    # Test parameters for the addins group: the folder that holds the Revit journal folders, and a fixture file.
+    [string]$JournalRoot = $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Autodesk\Revit' } else { '' }),
+    [string]$AddinTrustFixture = ''
 )
 # -Only accepts 'a,b' as one string too (powershell -File passes it that way).
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
-$badOnly = @($Only | Where-Object { $_ -notin 'py7', 'repoint', 'install', 'agent', 'revit', 'mcp', 'docs', 'deps', 'config', 'tools' })
-if ($badOnly.Count) { Write-Host "[am-doctor] Unknown -Only value(s): $($badOnly -join ', '). Use: py7, repoint, install, agent, revit, mcp, docs, deps, config, tools."; exit 2 }
+$badOnly = @($Only | Where-Object { $_ -notin 'py7', 'repoint', 'install', 'agent', 'revit', 'mcp', 'docs', 'deps', 'addins', 'config', 'tools' })
+if ($badOnly.Count) { Write-Host "[am-doctor] Unknown -Only value(s): $($badOnly -join ', '). Use: py7, repoint, install, agent, revit, mcp, docs, deps, addins, config, tools."; exit 2 }
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -378,6 +386,8 @@ $FixMap = @{
     ADDIN_DUPLICATE      = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify (keeps one per-user pyRevit manifest; the undo journal keeps a copy of the others), then restart Revit.' }
     ADDIN_OTHER_ID       = @{ Kind = 'setup'; Args = @('-Repoint', '-Verify'); Text = 'am-pyrevit7-setup -Repoint -Verify (copies the machine-wide AddInId, so Revit loads only one pyRevit), then restart Revit.' }
     ADDIN_SHARED_ID      = @{ Kind = 'manual'; Text = 'Expected. Close the "Duplicated AddInId" dialog at Revit start. pyRevit > About must show 7.x. If it shows 6.x or no pyRevit tab shows, run the doctor again and send IT-REQUEST.md (am-pyrevit7-setup) to IT.' }
+    # Revit shows "Security - Unsigned Add-In" or "Security - Signed Add-In" at start and waits for a click.
+    ADDIN_SECURITY_DIALOG = @{ Kind = 'manual'; Text = 'User: start Revit and click Always Load at the dialog for each add-in that is needed. For an add-in that is not needed, rename its per-user .addin file to end in .addin.disabled; a machine-wide file needs IT. Do Not Load is not remembered, so the dialog comes back at every start. Revit has no switch that turns it off.' }
     # Issue #253: Claude Code JSON files and personal skill copies.
     CONFIG_BOM           = @{ Kind = 'config'; Text = 'doctor -Fix CONFIG_BOM (copies the file to a backup folder, then writes it again as UTF-8 without the byte-order mark). Then type /reload-plugins or restart the Claude app.' }
     CONFIG_BAD_JSON      = @{ Kind = 'manual'; Text = 'Do not edit files under ~/.claude/plugins by hand. For a plugins file: rename it (keep it as a backup), then add the marketplace again with /plugin marketplace add zsenarchitect/archi-magic. For settings.json: show the user the file and fix the JSON with their approval. To see the error: Get-Content -Raw <file> | ConvertFrom-Json' }
@@ -603,6 +613,51 @@ if (Test-Want 'repoint') {
             Add-Finding 'HEADLESS_OLD_PYREVIT' 'info' "pyrevit run (headless) uses the machine-wide manifest for Revit $(($old[$k] | Sort-Object) -join ', '), which loads the install at $k, not your pyRevit 7" $FixMap.HEADLESS_OLD_PYREVIT.Text
         }
     } catch { Add-Finding 'REPOINT' 'unchecked' "could not read manifests: $($_.Exception.Message)" 'Run: am-pyrevit7-setup -Verify' }
+}
+
+# Revit add-in security dialog (read only): the helper reads the newest Revit journal, the .addin manifests,
+# the CodeSigning registry key and the Trusted Publishers store. It never writes any of them.
+if (Test-Want 'addins') {
+    $trustLib = Join-Path $PluginRoot 'scripts\lib\revit-addin-trust.ps1'
+    if (-not (Test-Path -LiteralPath $trustLib)) {
+        Add-Finding 'ADDIN_SECURITY' 'unchecked' 'scripts\lib\revit-addin-trust.ps1 not found in this copy' 'Update archi-magic, then run the doctor again.'
+    } else {
+        try {
+            . $trustLib
+            $secYears = @(Get-InstalledRevitYears $RevitInstallRoot)
+            if ($secYears.Count -eq 0) {
+                Add-Finding 'ADDIN_SECURITY' 'info' "no Revit year found under $(Redact $RevitInstallRoot); the add-in security check did not run" '-'
+            }
+            foreach ($secYear in $secYears) {
+                $secArgs = @{ Year = $secYear; UserAddinsDir = (Join-Path $UserAddinsRoot $secYear); MachineAddinsDir = (Join-Path $AddinsRoot $secYear) }
+                if ($JournalRoot) { $secArgs.JournalDir = Join-Path $JournalRoot "Autodesk Revit $secYear\Journals" }
+                if ($AddinTrustFixture) { $secArgs.FixturePath = $AddinTrustFixture }
+                $sec = Get-RevitAddinSecurity @secArgs
+                $jn = $(if ($sec.Journal.Found) { " (journal $($sec.Journal.Name): $($sec.Journal.DialogCount) security dialog(s))" } else { ' (no journal found)' })
+                $resultLine = (@(Format-RevitAddinSecurity -Result $sec) | Where-Object { $_ -like 'Result:*' } | Select-Object -First 1)
+                if (-not $sec.Checked) {
+                    Add-Finding 'ADDIN_SECURITY' 'info' "Revit ${secYear}: no journal and no .addin file found; nothing to check" '-'
+                    continue
+                }
+                if (-not $sec.Journal.Found) {
+                    # Revit of this year never ran here: only the scan can speak, so it stays info and prints one line for the year.
+                    $pred = @($sec.Blockers | Where-Object { $_.Level -eq 'warn' })
+                    if ($pred.Count -gt 0) {
+                        Add-Finding 'ADDIN_SECURITY' 'info' "Revit ${secYear}: no Revit journal, so this year did not start here. If you start it, $($pred.Count) add-in(s) will probably show the security dialog: $((($pred | ForEach-Object { $_.File } | Select-Object -Unique) -join ', '))" "Only if you use Revit ${secYear}: run scripts\revit-addin-security.ps1 -RevitYear $secYear for the fix of each add-in."
+                    }
+                    continue
+                }
+                if ($sec.Blockers.Count -eq 0) {
+                    Add-Finding 'ADDIN_SECURITY' 'ok' "Revit ${secYear}: $(([string]$resultLine) -replace '^Result:\s*', '')$jn" '-'
+                }
+                foreach ($b in $sec.Blockers) {
+                    $how = $(if ($b.Confirmed) { 'confirmed by the journal' } elseif ($b.Level -eq 'warn') { 'predicted by the scan' } else { 'weak prediction' })
+                    $sev = $(if ($b.Level -eq 'warn') { 'warn' } else { 'info' })
+                    Add-Finding 'ADDIN_SECURITY_DIALOG' $sev "Revit ${secYear}: $($b.File) shows or will show the add-in security dialog ($how, $($b.Scope) folder). $($b.Why)$jn" (Redact $b.Fix)
+                }
+            }
+        } catch { Add-Finding 'ADDIN_SECURITY' 'unchecked' "could not run the add-in security check: $($_.Exception.Message)" 'Run: scripts\revit-addin-security.ps1' }
+    }
 }
 
 if (Test-Want 'install') {
