@@ -40,6 +40,7 @@ exec(compile(src, p, "exec"), globals())
 - If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
 - Use the same loader for the dry run and for the real run. Do not edit the file between the two runs.
 - `recipes/accessibility-plan.md`: the full set (route, symbols, clearances, accessible rooms, legend, sheets) and which `am-safe-change` recipe does each drawing step.
+- `recipes/assembly-seating.md`: read only. Counts the fixed seats per assembly room (also when the seats are in a linked model), compares the count with the ratio table that the user supplies, and lists the wheelchair-space marks already drawn. Not verified in a live Revit. It holds no code value.
 
 ## Before you start
 
