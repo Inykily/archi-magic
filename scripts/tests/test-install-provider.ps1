@@ -138,29 +138,130 @@ try {
     Check (-not (Test-Path $log)) 'gemini: pyrevit not called'
     Check (-not (Test-Path (Join-Path $ws4 '.gemini\settings.json'))) 'gemini: settings.json not written'
 
-    # ---- antigravity: AGENTS.md, .agents\skills, snippet only ----
-    Write-Host 'Case: antigravity'
+    # ---- antigravity: AGENTS.md, .agents\skills, mcp_config.json, hooks.json ----
+    Write-Host 'Case: antigravity (existing config merge, what-if, idempotency, remove)'
     $ws6 = Join-Path $Base 'ws-antigravity'
-    New-Item -ItemType Directory -Path $ws6 | Out-Null
+    $ws6Agents = Join-Path $ws6 '.agents'
+    New-Item -ItemType Directory -Path $ws6Agents -Force | Out-Null
     $agyText = "# Own rules`r`n"
     [IO.File]::WriteAllText((Join-Path $ws6 'AGENTS.md'), $agyText, $utf8)
+    $mcpFile6 = Join-Path $ws6Agents 'mcp_config.json'
+    $origMcp = "{`r`n  `"customFlag`": true,`r`n  `"mcpServers`": {`r`n    `"rhino-mcp`": {`r`n      `"command`": `"node`",`r`n      `"args`": [`"router-launcher.mjs`"]`r`n    }`r`n  }`r`n}`r`n"
+    [IO.File]::WriteAllText($mcpFile6, $origMcp, $utf8)
+    $hooksFile6 = Join-Path $ws6Agents 'hooks.json'
+    $origHooks = "{`r`n  `"user-custom-hook`": {`r`n    `"SessionStart`": [`r`n      { `"type`": `"command`", `"command`": `"echo keep`", `"timeout`": 5 }`r`n    ]`r`n  }`r`n}`r`n"
+    [IO.File]::WriteAllText($hooksFile6, $origHooks, $utf8)
     Remove-Item $log -ErrorAction SilentlyContinue
+
+    $agW = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6, '-PyRevit', $fake, '-WhatIf')
+    Check ($agW.Code -eq 0) 'antigravity: WhatIf exits 0'
+    Check ($agW.Out -match 'what-if') 'antigravity: WhatIf prints plan'
+    Check (-not (Test-Path (Join-Path $ws6Agents 'skills'))) 'antigravity: WhatIf creates no skills folder'
+    Check (([IO.File]::ReadAllText((Join-Path $ws6 'AGENTS.md'))) -ceq $agyText) 'antigravity: WhatIf leaves AGENTS.md unchanged'
+    Check (([IO.File]::ReadAllText($mcpFile6)) -ceq $origMcp) 'antigravity: WhatIf leaves mcp_config.json unchanged'
+    Check (([IO.File]::ReadAllText($hooksFile6)) -ceq $origHooks) 'antigravity: WhatIf leaves hooks.json unchanged'
+
     $ag = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6, '-PyRevit', $fake)
     Check ($ag.Code -eq 0) 'antigravity: install exits 0'
-    $agSkills = Join-Path $ws6 '.agents\skills'
+    $agSkills = Join-Path $ws6Agents 'skills'
     $agLinked = @(Get-ChildItem $agSkills -Directory -Force | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path (Join-Path $_.FullName 'SKILL.md')) }).Count
     Check ($agLinked -eq $expectedSkills.Count) "antigravity: junctions in .agents\skills ($agLinked)"
     $agT = [IO.File]::ReadAllText((Join-Path $ws6 'AGENTS.md'))
     Check ($agT.StartsWith($agyText) -and $agT.Contains('archi-magic:begin')) 'antigravity: block added to AGENTS.md, user text kept'
     Check (-not (Test-Path (Join-Path $ws6 'GEMINI.md'))) 'antigravity: GEMINI.md not created'
-    Check ($ag.Out -match 'mcpServers' -and $ag.Out -match 'timeoutSeconds' -and $ag.Out -match 'mcp_config\.json') 'antigravity: snippet printed'
     Check (-not (Test-Path $log)) 'antigravity: pyrevit not called'
-    Check (-not (Test-Path (Join-Path $ws6 '.agents\mcp_config.json'))) 'antigravity: mcp_config.json not written'
+
+    $mcpText1 = [IO.File]::ReadAllText($mcpFile6)
+    $mcpObj1 = $mcpText1 | ConvertFrom-Json
+    Check ($mcpObj1.customFlag -eq $true) 'antigravity: mcp_config.json preserves top-level keys'
+    Check ($mcpObj1.mcpServers.'rhino-mcp'.command -ceq 'node') 'antigravity: mcp_config.json preserves existing servers'
+    Check ($mcpObj1.mcpServers.pyrevit.command -ceq $fake) 'antigravity: mcp_config.json sets pyrevit command'
+    Check ((@($mcpObj1.mcpServers.pyrevit.args).Count -eq 1) -and ($mcpObj1.mcpServers.pyrevit.args[0] -ceq 'mcp')) 'antigravity: mcp_config.json sets pyrevit args'
+    Check ($mcpObj1.mcpServers.pyrevit.timeoutSeconds -eq 3600) 'antigravity: mcp_config.json sets timeoutSeconds 3600'
+
+    $hooksText1 = [IO.File]::ReadAllText($hooksFile6)
+    $hooksObj1 = $hooksText1 | ConvertFrom-Json
+    Check ($null -ne $hooksObj1.'user-custom-hook') 'antigravity: hooks.json preserves existing hooks'
+    $amHookArr = @($hooksObj1.'archi-magic-session-rules'.SessionStart)
+    Check ($amHookArr.Count -eq 1) 'antigravity: hooks.json adds archi-magic-session-rules SessionStart'
+    Check ($amHookArr[0].type -ceq 'command' -and $amHookArr[0].timeout -eq 10) 'antigravity: hook entry has type command and timeout 10'
+    $expectedHookScript = Join-Path $Repo 'providers\antigravity\session-rules-hook.ps1'
+    Check ($amHookArr[0].command.Contains($expectedHookScript) -and $amHookArr[0].command.Contains($Repo)) 'antigravity: hook command invokes session-rules-hook.ps1 with RepoRoot'
+
+    $agIdem = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6, '-PyRevit', $fake)
+    Check ($agIdem.Code -eq 0) 'antigravity: second install exits 0'
+    Check (([IO.File]::ReadAllText((Join-Path $ws6 'AGENTS.md'))) -ceq $agT) 'antigravity: second install AGENTS.md unchanged'
+    Check (([IO.File]::ReadAllText($mcpFile6)) -ceq $mcpText1) 'antigravity: second install mcp_config.json unchanged'
+    Check (([IO.File]::ReadAllText($hooksFile6)) -ceq $hooksText1) 'antigravity: second install hooks.json unchanged'
+
     $ag2 = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6, '-PyRevit', $fake, '-Remove')
     Check ($ag2.Code -eq 0) 'antigravity: remove exits 0'
     Check (@(Get-ChildItem $agSkills -Directory -Force).Count -eq 0) 'antigravity: junctions removed'
     Check (([IO.File]::ReadAllText((Join-Path $ws6 'AGENTS.md'))).Trim() -ceq $agyText.Trim()) 'antigravity: user text kept after remove'
     Check (-not (Test-Path $log)) 'antigravity: remove did not call pyrevit'
+    $mcpObj2 = ([IO.File]::ReadAllText($mcpFile6)) | ConvertFrom-Json
+    Check ($mcpObj2.customFlag -eq $true -and $mcpObj2.mcpServers.'rhino-mcp'.command -ceq 'node') 'antigravity: remove preserves other servers and top-level keys'
+    Check (-not ($mcpObj2.mcpServers.PSObject.Properties.Name -ccontains 'pyrevit')) 'antigravity: remove deletes pyrevit from mcp_config.json'
+    $hooksObj2 = ([IO.File]::ReadAllText($hooksFile6)) | ConvertFrom-Json
+    Check ($null -ne $hooksObj2.'user-custom-hook') 'antigravity: remove preserves existing hooks'
+    Check (-not ($hooksObj2.PSObject.Properties.Name -ccontains 'archi-magic-session-rules')) 'antigravity: remove deletes archi-magic-session-rules from hooks.json'
+
+    # ---- antigravity empty workspace: generated files deleted on remove ----
+    Write-Host 'Case: antigravity empty workspace'
+    $ws6b = Join-Path $Base 'ws-antigravity-empty'
+    New-Item -ItemType Directory -Path $ws6b | Out-Null
+    $agE1 = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6b, '-PyRevit', $fake)
+    Check ($agE1.Code -eq 0) 'antigravity empty: install exits 0'
+    Check (Test-Path (Join-Path $ws6b 'AGENTS.md')) 'antigravity empty: AGENTS.md created'
+    Check (Test-Path (Join-Path $ws6b '.agents\mcp_config.json')) 'antigravity empty: mcp_config.json created'
+    Check (Test-Path (Join-Path $ws6b '.agents\hooks.json')) 'antigravity empty: hooks.json created'
+    $agE2 = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6b, '-PyRevit', $fake, '-Remove')
+    Check ($agE2.Code -eq 0) 'antigravity empty: remove exits 0'
+    Check (-not (Test-Path (Join-Path $ws6b 'AGENTS.md'))) 'antigravity empty: AGENTS.md deleted'
+    Check (-not (Test-Path (Join-Path $ws6b '.agents\mcp_config.json'))) 'antigravity empty: mcp_config.json deleted'
+    Check (-not (Test-Path (Join-Path $ws6b '.agents\hooks.json'))) 'antigravity empty: hooks.json deleted'
+    $agE3 = Run-Install @('-Provider', 'antigravity', '-Workspace', $ws6b, '-PyRevit', $fake, '-Remove')
+    Check ($agE3.Code -eq 0) 'antigravity empty: second remove exits 0'
+
+    # ---- antigravity invalid JSON protection ----
+    Write-Host 'Case: antigravity invalid JSON protection'
+    $wsBadMcp = Join-Path $Base 'ws-ag-bad-mcp'
+    New-Item -ItemType Directory -Path (Join-Path $wsBadMcp '.agents') -Force | Out-Null
+    $badMcpText = '{ invalid json'
+    [IO.File]::WriteAllText((Join-Path $wsBadMcp '.agents\mcp_config.json'), $badMcpText, $utf8)
+    $agBadMcp = Run-Install @('-Provider', 'antigravity', '-Workspace', $wsBadMcp, '-PyRevit', $fake)
+    Check ($agBadMcp.Code -ne 0) 'antigravity: invalid mcp_config.json fails'
+    Check (([IO.File]::ReadAllText((Join-Path $wsBadMcp '.agents\mcp_config.json'))) -ceq $badMcpText) 'antigravity: invalid mcp_config.json not overwritten'
+
+    $wsBadHooks = Join-Path $Base 'ws-ag-bad-hooks'
+    New-Item -ItemType Directory -Path (Join-Path $wsBadHooks '.agents') -Force | Out-Null
+    $badHooksText = '{ invalid json'
+    [IO.File]::WriteAllText((Join-Path $wsBadHooks '.agents\hooks.json'), $badHooksText, $utf8)
+    $agBadHooks = Run-Install @('-Provider', 'antigravity', '-Workspace', $wsBadHooks, '-PyRevit', $fake)
+    Check ($agBadHooks.Code -ne 0) 'antigravity: invalid hooks.json fails'
+    Check (([IO.File]::ReadAllText((Join-Path $wsBadHooks '.agents\hooks.json'))) -ceq $badHooksText) 'antigravity: invalid hooks.json not overwritten'
+
+    # ---- antigravity SessionStart hook script ----
+    Write-Host 'Case: antigravity session-rules-hook.ps1'
+    $hookPs1 = Join-Path $Repo 'providers\antigravity\session-rules-hook.ps1'
+    $ErrorActionPreference = 'Continue'
+    $hookRaw = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hookPs1 -RepoRoot $Repo 2>&1 | Out-String
+    $hookCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Check ($hookCode -eq 0) 'session-rules-hook.ps1 exits 0'
+    $hookParsed = $hookRaw | ConvertFrom-Json
+    $hookSteps = @($hookParsed.injectSteps)
+    Check ($hookSteps.Count -eq 1) 'session-rules-hook.ps1 outputs 1 injectStep'
+    $hookMsg = [string]$hookSteps[0].systemMessage.systemMessage
+    Check ($hookMsg.Contains('archi-magic rules')) 'session-rules-hook.ps1 message contains session rules'
+    Check ($hookMsg.Contains($Repo)) 'session-rules-hook.ps1 replaces {PLUGIN_ROOT} with RepoRoot'
+    Check (-not $hookMsg.Contains('{PLUGIN_ROOT}')) 'session-rules-hook.ps1 leaves no unresolved {PLUGIN_ROOT}'
+
+    $ErrorActionPreference = 'Continue'
+    $hookFailRaw = & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $hookPs1 -RepoRoot (Join-Path $Base 'no-such-repo') 2>&1 | Out-String
+    $hookFailCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    Check ($hookFailCode -eq 0 -and $hookFailRaw.Trim() -ceq '{}') 'session-rules-hook.ps1 fails open with {} on error'
 
     # ---- vscode-copilot ----
     Write-Host 'Case: vscode-copilot'

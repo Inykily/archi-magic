@@ -17,11 +17,11 @@ Never copy shared text into a provider folder. Point to the shared file.
 | Cursor | `cursor/` |
 | VS Code with GitHub Copilot | `vscode-copilot/` |
 | OpenCode | `opencode/` |
-| Google Antigravity (IDE and CLI) | `antigravity/` |
+| Google Antigravity (IDE, CLI and App) | `antigravity/` |
 | Gemini CLI (replaced by Antigravity CLI) | `gemini/` |
 | Gemini desktop app (no Revit or Rhino; use Antigravity) | `gemini/` |
 
-To connect a tool, run `scripts/install-provider.ps1 -Provider <tool> -Workspace <your project folder> -WhatIf`. Read the plan. Run it again without `-WhatIf`. Add `-Remove` to undo. Each provider README lists what is unconfirmed.
+To connect a tool on Windows, run `scripts/install-provider.ps1 -Provider <tool> -Workspace <your project folder> -WhatIf`. On macOS or Linux, run `scripts/install-provider.sh --provider <tool> --workspace <your project folder> --what-if`. Read the plan. Run it again without the preview flag. Add `-Remove` (or `--remove`) to undo. Each provider README lists what is unconfirmed.
 
 ## Shared files
 
