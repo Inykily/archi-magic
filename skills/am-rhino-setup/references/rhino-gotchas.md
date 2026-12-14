@@ -1,6 +1,6 @@
 # Rhino gotchas (rhino-mcp tools and RhinoCommon scripts)
 
-Read this page before you model or script in Rhino 8 through the rhino-mcp tools or the RhinoCode fallback. Each item cost a real session time. Issues: #289, #290, #292, #293, #306, #382, #383.
+Read this page before you model or script in Rhino 8 through the rhino-mcp tools or the RhinoCode fallback. Each item cost a real session time. Issues: #289, #290, #292, #293, #306, #382, #383, #480.
 
 Items marked "from the RhinoAI source; not tested live" come from reading McNeel's source code (`mcneel/RhinoAI`, router 0.4.0), not from a run in Rhino. Every `mcneel/RhinoAI#n` number is a McNeel issue or pull request. A bare `#n` is an archi-magic issue.
 
@@ -296,6 +296,28 @@ For `-_Open` (it keeps the units but can hang on this file) and for the scale st
 | `open_doc` geometry is 304.8 times too large | The document kept its own units (the template's). | See "open_doc: units, tolerance and leftovers". |
 
 Candidate pattern, seen to work once (#306): `Material.ToPhysicallyBased()`, then set `PhysicallyBased.Opacity`, `OpacityIOR`, `Metallic` and `Roughness`, then `RenderMaterial.CreateBasicMaterial(m, doc)`. Assign it through `ObjectAttributes.RenderMaterial` with `MaterialSource = MaterialFromObject`.
+
+## Eto dialogs: IronPython 2.7 and CPython 3 (#480)
+
+Toolbar scripts run under IronPython 2.7. The `run_python` tool of rhino-mcp runs CPython 3 (Python.NET). An Eto dialog that works in a toolbar script can fail in `run_python`. The report in #480 gives two failures. Both come from one agent session. Not re-checked here: the owner of #480 reported them in Rhino 8, and this page has not run them.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `NullReferenceException at Eto.Forms.Window.set_Title` when the dialog is built | The subclass of `Eto.Forms.Dialog[bool]` does not call the base constructor. IronPython calls it for you. Python.NET does not. | Call `super(MyDialog, self).__init__()` as the first line of `__init__`, before any property. |
+| `TypeError: No overload for method 'Button..ctor{}' takes '0' arguments` | The code used `Eto.Forms.Button(Text="Continue")`. IronPython accepts property keywords in a constructor call. Python.NET does not. | Make the control with no argument, then set each property: `ok = Eto.Forms.Button()` and `ok.Text = "Continue"`. |
+
+```python
+class MyDialog(Eto.Forms.Dialog[bool]):
+    def __init__(self):
+        super(MyDialog, self).__init__()   # required under Python.NET
+        self.Title = "..."
+        ok = Eto.Forms.Button()            # no Text=... keyword
+        ok.Text = "Continue"
+```
+
+- A script that you copy from an IronPython toolbar button needs both changes before it runs in `run_python`. The two changes are also valid in IronPython 2.7.12 (per #480).
+- Check every other Eto control the same way. Only `Button` is known to fail. Other controls (`Label`, `CheckBox`, `TextBox`) may have the same keyword problem. Not verified. If you see the `TypeError`, make the control with no argument and set its properties.
+- The dialog in #480 was built, not shown and not clicked. Show it once and click each control before you rely on it.
 
 ## Space morph and blocks (#422)
 
