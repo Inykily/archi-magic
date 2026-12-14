@@ -45,6 +45,10 @@ Related skills: `am-autocad-draw` draws a new DXF with no AutoCAD. `am-model-hea
 6. Read `acad-batch-summary.json` in the output folder. Check each item `status`, `source_unchanged` and `log_problems`. Show the read-back to the user.
 7. On `timeout` (exit code 4), the script ended only its own accoreconsole child. Tell the user. Never kill `acad.exe`.
 
+## Hand-off
+
+After `-ToDxf` or `-AuditPurge` finishes, write one `geometry` hand-off for `am-model-health` listing the output copies. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## Modes
 
 | Switch | What it does | Writes |

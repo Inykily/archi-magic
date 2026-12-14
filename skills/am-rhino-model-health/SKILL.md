@@ -41,6 +41,10 @@ The script `scripts/rhino_health.py` does the work. Read the file and pass its f
    - `GROUND_FACES_DOWN` (issue #317): open surfaces on visible layers whose flat faces all point down. Name each layer in `by_layer` and give its count. A web viewer shows them as pits, and Rhino does not show it. Tell the user to check the direction with `Dir` and to use `Flip`. Run the check again after the fix. A canopy soffit can point down on purpose, so ask before you call it an error.
 5. Close with: this check changed nothing, and anything it read went to the AI provider.
 
+## Hand-off
+
+After the health, massing or texture-path report, write one `findings` hand-off for `am-rhino-layer-cleanup`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Check a massing option (issue #290)
 
 Run `scripts/rhino_massing_check.py` with `run_python` after each massing edit. It only reads the model, and it also reads objects on hidden layers.

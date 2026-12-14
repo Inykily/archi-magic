@@ -54,6 +54,10 @@ Two scripts in this skill do the work. Run them; do not rewrite them.
    - Page tools cannot read a local-file tab. To check the page yourself, take a screenshot with the shared script, then read the PNG: `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\scripts\screenshot-html.ps1" -Page <page.html> -Out <file.png>`. It also works for an SVG page. It uses a new Edge profile folder for each run, stops only its own Edge processes, and gives up after `-TimeoutSec` (default 30). Exit 0 prints the PNG path. Exit 1 means timeout or no PNG. Exit 2 means a bad argument. Add `-Width` and `-Height` (default 1400 and 1000) to change the size.
 8. **Explain the result** in ASD-STE100: the schedule name, the row count, the group and total rows, and any cap note.
 
+## Hand-off
+
+After reading a sheet schedule (drawing list), write one `sheet-list` hand-off for `am-pdf-set-compile` and `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## What the page does
 
 - Schedule picker with search. Each entry shows the category, the row count and an "On sheet" tag.

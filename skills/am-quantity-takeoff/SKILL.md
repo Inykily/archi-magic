@@ -129,6 +129,10 @@ Issues that make the report incomplete:
 - **Estimate embodied carbon**: use am-material-audit, section "Estimate embodied carbon". Use `takeoff.csv` as the volumes file. Ask the user for the carbon factors.
 - **A schedule or a table in the model**: this is a change. Make it a separate task through am-safe-change.
 
+## Hand-off
+
+After Step 6 reports the merged takeoff, write one `findings` hand-off when you want to pass takeoff issues, notes or summary rows to another skill. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Data shapes
 
 The scope payload has `kind` (`takeoff-scope`), `status`, `project`, `request`, `element_count`, `excluded`, `categories`, `levels`, `groups`, `phases`, `batches` and `scope_sha256`. Each batch has `index`, `element_ids` (decimal text) and `groups` (category and level ID pairs). The `scope_sha256` is the SHA-256 of all element IDs in batch order.

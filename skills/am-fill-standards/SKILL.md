@@ -90,6 +90,10 @@ Ask which drafting or legend view holds the swatches, when the read ran with no 
 4. The reference view section: swatches and labels counted, types in drawings with no swatch, swatches with no drawing use (flagged, never removed by this skill), labels to rewrite, and labels the pairing guard refused.
 5. Offer to select the flagged types in Revit with `show_elements`, using the `ids` of one row. `show_elements` changes the user's selection and view, so offer it; do not do it unasked.
 
+## Hand-off
+
+After Step 3 reports the fill standards audit, write one `findings` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Step 4: Rename table (only when the user wants a rename)
 
 1. Build the table from the user's mapping: old name to new name, one row per type. Drop rows where the new name equals the old name: the user looked at them and kept them.

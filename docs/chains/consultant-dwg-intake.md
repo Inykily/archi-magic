@@ -21,6 +21,10 @@ Use when a consultant sends DWG files and the team must check them before use.
 - Step 3: the user reads the note before Sync to Central.
 - Step 4: the user sends the message. The AI does not send it.
 
-## Phase 1
+## Hand-off commands
 
-Hand-off files are not written yet. Pass results by hand. The `am-autocad-scripting` skill may not be on `main` yet; see `docs/skill-family-tree.md`.
+- Step 1: `am-autocad-scripting` writes a `geometry` hand-off (`handoff.py write --kind geometry ...`) listing the DXF copies in the new output folder. It prints the path.
+- Step 2: `am-model-health` audits the DXF copies and writes a `findings` hand-off (`handoff.py write --kind findings ...`). It prints the path.
+- Step 3: `am-issue-board` runs `handoff.py latest --kind findings`, then `handoff.py show <path>`. The user picks the issues to log. The board runs its five steps with preview, dry run and Keep/Discard.
+
+See `docs/chains/README.md` for the full command list.

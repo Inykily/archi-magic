@@ -92,6 +92,10 @@ Never guess a unit. If a unit is `None` or a custom unit, ask the user.
 4. **Reconcile.** Run `python "<this skill dir>\scripts\revit_mesh_batches.py" reconcile --manifest <work>/mesh/manifest.json --progress <work>/mesh/progress.txt`. Report added, skipped, failed and missing. Every element must be added or skipped. Run a missing batch again.
 5. **Report.** Document, unit, counts, layer root, and the undo names. Tell the user: select an object and run `GetUserText` in Rhino to see its Revit element id.
 
+## Hand-off
+
+After the DWG route or Mesh route finishes, write one `geometry` hand-off listing the exported or written files and their confirmed unit. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## Rules
 
 - Never start, close or kill Revit or Rhino. Never close a dialog.

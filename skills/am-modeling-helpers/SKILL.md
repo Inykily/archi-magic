@@ -77,6 +77,8 @@ When the user asks to stop ceilings or finish floors from following walls or fro
 
 This skill ships no apply script. The plan scripts write a change preview with `steps` and `ownership_ids`. Give it to `am-safe-change`. If `am-safe-change` has a recipe for the step, use that recipe. If not, follow its path for "a change with no recipe yet": one transaction, a stale-state guard (read the floors or keys again and compare them with the preview), and a result that lists the values after the change. The dry run is mandatory.
 
+After the checks finish, write one `findings` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 Field notes for that apply script. They are not verified in this repository. Check each API with `lookup_revit_api` first.
 
 - Retype a whole floor: `Element.ChangeTypeId` with the new floor type id.

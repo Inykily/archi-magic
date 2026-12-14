@@ -103,6 +103,10 @@ exec(compile(src, p, "exec"), globals())
 - Lifts and ramps are partly covered. Lifts in the model are rooms that the name pattern finds. A lift or a ramp that the model does not show must come from `--link`. Ramps in loaded links are read. Ramps in links that are not loaded are listed as skipped and are not read. Add them with `--link`.
 - Policy documents (surveys, remediation schedules). They are not drawings.
 
+## Hand-off
+
+After the report, write one `findings` hand-off for `am-safe-change` and `am-pdf-set-compile`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).
