@@ -23,7 +23,7 @@ Usage: scripts/install-provider.sh --provider <tool> [options]
 
 Options:
   --provider <tool>   Required. One of: codex, cursor, vscode-copilot,
-                      opencode, gemini, antigravity.
+                      opencode, gemini, antigravity, doubao.
   --workspace <dir>   Your project folder. Required for --scope project.
   --scope <scope>     project (default) or user.
   --what-if           Print every action and change nothing.
@@ -182,8 +182,16 @@ case "$PROVIDER" in
         CLIENT_NAME=""
         HAS_PROJECT=0
         ;;
+    doubao)
+        SKILLS_PROJECT=".agents/skills"
+        SKILLS_USER="$HOME/.agents/skills"
+        INSTR_NAME="AGENTS.md"
+        INSTR_USER=""
+        CLIENT_NAME=""
+        HAS_PROJECT=0
+        ;;
     *)
-        die "Invalid --provider '$PROVIDER'. Use: codex, cursor, vscode-copilot, opencode, gemini, antigravity."
+        die "Invalid --provider '$PROVIDER'. Use: codex, cursor, vscode-copilot, opencode, gemini, antigravity, doubao."
         ;;
 esac
 
@@ -582,6 +590,19 @@ invoke_pyrevit_mcp() {
 
     if [ -z "$CLIENT_NAME" ]; then
         local exe="${PYREVIT_CMD:-pyrevit}"
+        if [ "$PROVIDER" = "doubao" ]; then
+            if [ "$verb" = "install" ]; then
+                say 'MCP: "pyrevit mcp install" has no doubao client. Add a custom connector in the Doubao app by hand.'
+                say '     Steps and fields: providers/doubao/README.md, section "MCP (pyRevit)".'
+                say '     Server name: pyrevit   Transport: STDIO   Arguments: mcp   Environment: none'
+                say "     Command: $exe"
+                say '     The connector works only in local-computer mode. This script edits no config file.'
+                say "     For Rhino on macOS, see $MCP_SERVERS_FILE for rhino-mcp."
+            else
+                say 'MCP: the doubao connector was added by hand. Remove the pyrevit connector in the app (Plugins, Manage) by hand.'
+            fi
+            return
+        fi
         if [ "$verb" = "install" ]; then
             say 'MCP: gemini has no "pyrevit mcp install" client. Add this to settings.json by hand'
             say '     (project: .gemini/settings.json, user: ~/.gemini/settings.json). The script does not edit that file.'

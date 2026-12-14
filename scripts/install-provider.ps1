@@ -16,8 +16,8 @@
     c) MCP: runs "pyrevit mcp install <client>" (with --project for project scope where the
        client supports it). For antigravity, the script manages the "pyrevit" entry in
        mcp_config.json (.agents\mcp_config.json or ~\.gemini\config\mcp_config.json) directly,
-       preserving all other servers and top-level keys. For gemini, the script prints a JSON
-       snippet and edits nothing.
+       preserving all other servers and top-level keys. For gemini and doubao, the script
+       prints manual setup instructions and edits nothing.
     d) Hooks (antigravity only): adds the "archi-magic-session-rules" SessionStart hook to
        hooks.json (.agents\hooks.json or ~\.gemini\config\hooks.json), preserving all other
        hooks.

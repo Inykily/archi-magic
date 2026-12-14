@@ -301,7 +301,7 @@ HOOK_FAIL_RC=$?
 check $? "session-rules-hook.sh fails open with {} and exit 0"
 
 # ---- Case 6: other providers ----
-printf 'Case: cursor, codex, gemini, opencode, vscode-copilot\n'
+printf 'Case: cursor, codex, gemini, opencode, vscode-copilot, doubao\n'
 WS_CUR="$BASE/ws-cursor"
 mkdir -p "$WS_CUR"
 rm -f "$LOG"
@@ -353,6 +353,47 @@ bash "$INSTALLER" --provider vscode-copilot --workspace "$WS_VS" --pyrevit "$FAK
 check $? "vscode-copilot: install exits 0"
 [ -d "$WS_VS/.github/skills" ] && grep -q '|mcp install vscode --project' "$LOG"
 check $? "vscode-copilot: creates .github/skills and calls mcp install vscode --project"
+
+WS_DB="$BASE/ws-doubao"
+mkdir -p "$WS_DB"
+printf '# Own rules\n' >"$WS_DB/AGENTS.md"
+rm -f "$LOG"
+OUT_DB="$(bash "$INSTALLER" --provider doubao --workspace "$WS_DB" --pyrevit "$FAKE_PYREVIT" 2>&1)"
+check $? "doubao: install exits 0"
+DB_LINKED=0
+for s in "${EXPECTED_SKILLS[@]}"; do
+    p="$WS_DB/.agents/skills/$s"
+    if [ -L "$p" ] && [ -f "$p/SKILL.md" ]; then
+        DB_LINKED=$((DB_LINKED + 1))
+    fi
+done
+[ "$DB_LINKED" -eq "$SKILL_COUNT" ]
+check $? "doubao: symlinks in .agents/skills ($DB_LINKED)"
+grep -q '# Own rules' "$WS_DB/AGENTS.md" && grep -q '<!-- archi-magic:begin -->' "$WS_DB/AGENTS.md"
+check $? "doubao: block added to AGENTS.md, user text kept"
+printf '%s' "$OUT_DB" | grep -q 'STDIO' && printf '%s' "$OUT_DB" | grep -q 'pyrevit'
+check $? "doubao: connector fields printed"
+[ ! -f "$LOG" ]
+check $? "doubao: pyrevit not called"
+bash "$INSTALLER" --provider doubao --workspace "$WS_DB" --pyrevit "$FAKE_PYREVIT" --remove >/dev/null 2>&1
+check $? "doubao: --remove exits 0"
+DB_LEFT=0
+for s in "${EXPECTED_SKILLS[@]}"; do
+    if [ -e "$WS_DB/.agents/skills/$s" ] || [ -L "$WS_DB/.agents/skills/$s" ]; then
+        DB_LEFT=$((DB_LEFT + 1))
+    fi
+done
+[ "$DB_LEFT" -eq 0 ] && ! grep -q 'archi-magic:begin' "$WS_DB/AGENTS.md" && grep -q '# Own rules' "$WS_DB/AGENTS.md"
+check $? "doubao: --remove deletes symlinks and restores AGENTS.md"
+
+FAKE_HOME_DB="$BASE/fake-home-doubao"
+mkdir -p "$FAKE_HOME_DB"
+OUT_DB_U="$(HOME="$FAKE_HOME_DB" bash "$INSTALLER" --provider doubao --scope user --pyrevit "$FAKE_PYREVIT" 2>&1)"
+check $? "doubao user scope: install exits 0"
+[ -d "$FAKE_HOME_DB/.agents/skills" ] && printf '%s' "$OUT_DB_U" | grep -q 'no instruction file in user scope'
+check $? "doubao user scope: links ~/.agents/skills and notes no user instruction file"
+HOME="$FAKE_HOME_DB" bash "$INSTALLER" --provider doubao --scope user --remove >/dev/null 2>&1
+check $? "doubao user scope: --remove exits 0"
 
 # ---- Case 7: error handling and invalid JSON protection ----
 printf 'Case: errors and invalid JSON protection\n'
