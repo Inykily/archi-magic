@@ -15,9 +15,16 @@ Files:
   office.jsonl                 scope office, general and code
   project-<slug>-<hash8>.jsonl scope project, one file for each model title
 
-Commands (all print JSON on stdout; exit 0 = ok, 2 = bad input):
-  add, list, match, supersede, touch, stale, public, covered,
-  upstream-check
+Commands (all print JSON on stdout; exit 0 = ok, 2 = bad input,
+3 = `add` refused a near-duplicate):
+  add, list, match, supersede, retire, similar, touch, stale, public,
+  covered, upstream-check
+
+One rule per fact: consolidate, do not duplicate. `similar` lists the active
+records of ALL store files (office and every project) whose rule is close to a
+new rule. `add` refuses a near-duplicate unless --allow-duplicate is given.
+`supersede` replaces a rule with a better wording. `retire` sets status
+`retired` (the record stays; --into names the record that replaced it).
 
 Standard library only. No f-strings. UTF-8 without BOM.
 """
@@ -38,6 +45,12 @@ SCOPES = ("general", "code", "office", "project")
 CONFIDENCE = ("low", "medium", "high")
 STATUSES = ("active", "superseded", "retired")
 KEY_NAMES = ("category", "family", "parameter", "task")
+# `add` refuses a new rule when an active record scores this high or higher.
+# Duplicate pairs of the tests score 0.54 and more; unrelated pairs 0.43 or less.
+SIMILAR_MIN = 0.5
+TRIGGER_WEIGHT = 0.15   # a shared trigger word adds a little to the rule score
+HINT_COVER = 0.8        # share of words that one rule holds of the other
+EXIT_DUPLICATE = 3
 ENV_DIR = "ARCHI_MAGIC_DECISIONS_DIR"
 OFFICE_FILE = "office.jsonl"
 
@@ -181,6 +194,11 @@ def validate(rec):
                           "the value stays the choice of the user")
     if rec.get("status") not in STATUSES:
         errors.append("status must be one of " + ", ".join(STATUSES))
+    if "replaced_by" in rec and rec["replaced_by"] is not None:
+        if not isinstance(rec["replaced_by"], type(u"")) or not rec["replaced_by"]:
+            errors.append("replaced_by must be the id of a record")
+        elif rec.get("status") != "retired":
+            errors.append("replaced_by is allowed only for a retired record")
     if errors:
         raise DecisionError("; ".join(errors))
     return rec
@@ -253,6 +271,14 @@ def find(record_id, directory=None):
     raise DecisionError("no record with id " + record_id)
 
 
+def load_all(directory=None):
+    """Records of every store file: the office file and all project files."""
+    recs = []
+    for path in all_files(directory):
+        recs += [r for r in load(path) if isinstance(r, dict)]
+    return recs
+
+
 # ---------------------------------------------------------------- queries
 
 def load_scope(project=None, directory=None):
@@ -304,7 +330,14 @@ def _neg(text):
     return tuple(-ord(c) for c in text)
 
 
-def supersede(record_id, rule, evidence=None, directory=None, now=None):
+def supersede(record_id, rule, evidence=None, directory=None, now=None,
+              keep_upstream=False):
+    """Replace a rule by a new record; the old one stays as `superseded`.
+
+    With keep_upstream, the new record keeps the `upstream` (covered) mark of
+    the old one. Use it when the new wording only grows and a skill still
+    holds the rule. Without it, the new record is not marked as covered.
+    """
     path, recs, i = find(record_id, directory)
     old = recs[i]
     if old.get("status") != "active":
@@ -314,11 +347,42 @@ def supersede(record_id, rule, evidence=None, directory=None, now=None):
         evidence=evidence or old.get("evidence"),
         confidence=old.get("confidence"), keys=old.get("keys"),
         project=old.get("project"), clause=old.get("clause"),
-        supersedes=old.get("id"), created=now)
+        supersedes=old.get("id"), created=now,
+        upstream=old.get("upstream") if keep_upstream else None)
     old["status"] = "superseded"
     recs.append(new)
     rewrite(path, recs)
     return new
+
+
+def retire(record_id, into=None, directory=None):
+    """Set status `retired`. The record stays in its file: nothing is deleted.
+
+    `into` is the id (or a unique id prefix) of the active record that holds
+    the rule now. It may be in another store file. It is stored in
+    `replaced_by` as the full id.
+    """
+    path, recs, i = find(record_id, directory)
+    old = recs[i]
+    if old.get("status") != "active":
+        raise DecisionError("record %s is not active (status %s)" % (
+            old.get("id", "?"), old.get("status")))
+    target = None
+    if into:
+        t_path, t_recs, t_i = find(into, directory)
+        target = t_recs[t_i]
+        if target.get("id") == old.get("id"):
+            raise DecisionError("a record cannot be retired into itself")
+        if target.get("status") != "active":
+            raise DecisionError("record %s is not active (status %s); "
+                                "retire into an active record" % (
+                                    target.get("id", "?"), target.get("status")))
+    old["status"] = "retired"
+    if target is not None:
+        old["replaced_by"] = target["id"]
+    validate(old)
+    rewrite(path, recs)
+    return old
 
 
 def touch(record_id, directory=None, now=None):
@@ -398,6 +462,132 @@ def significant_words(text):
         if len(w) >= 5 and w not in _STOPWORDS:
             words.add(w)
     return sorted(words)
+
+
+# ---- similarity (consolidate, do not duplicate)
+
+# Short filler and words that only tell the agent what to do or not to do.
+# A negation (no, not, never, avoid) is dropped too: word overlap cannot tell
+# "avoid X" from "do X", so a conflict also shows as a hit and a person reads it.
+_SIM_STOP = _STOPWORDS | frozenset((
+    "the", "and", "for", "are", "was", "has", "had", "its", "off", "out",
+    "any", "all", "can", "may", "get", "got", "per", "via", "how", "why",
+    "who", "too", "but", "not", "nor", "yet", "one", "two", "own", "same",
+    "avoid", "ensure", "keep", "make", "need", "needs", "want", "wants",
+    "prefer", "please", "put", "set", "show", "let", "also", "else"))
+_SIM_CJK = u"\u3400-\u4dbf\u4e00-\u9fff"
+_SIM_TOKEN_RE = re.compile(u"[" + _SIM_CJK + u"]+|[^\\W_" + _SIM_CJK + u"]+")
+_SIM_CJK_RE = re.compile(u"^[" + _SIM_CJK + u"]+$")
+
+
+def _stem(word):
+    """Cut a plural, -ing, -ed and a last -e so that name, names and naming meet."""
+    if len(word) > 4 and word.endswith("ies"):
+        word = word[:-3] + "y"
+    elif len(word) > 3 and word.endswith("s") and not word.endswith(
+            ("ss", "us", "is")):
+        word = word[:-1]
+    cut = False
+    if len(word) > 5 and word.endswith("ing"):
+        word, cut = word[:-3], True
+    elif len(word) > 4 and word.endswith("ed"):
+        word, cut = word[:-2], True
+    if cut and len(word) > 3 and word[-1] == word[-2] and word[-1] not in "lsz":
+        word = word[:-1]  # tagging -> tag
+    if len(word) > 3 and word.endswith("e"):
+        word = word[:-1]
+    return word
+
+
+def similar_words(text):
+    """Sorted distinct stems of the words of a text, without filler words.
+
+    A word of 3 letters or more counts, and any number. Chinese, Japanese and
+    Korean runs of characters count as pairs of neighbours.
+    """
+    words = set()
+    for tok in _SIM_TOKEN_RE.findall((text or "").lower()):
+        if _SIM_CJK_RE.match(tok):
+            if len(tok) == 1:
+                words.add(tok)
+            else:
+                for i in range(len(tok) - 1):
+                    words.add(tok[i:i + 2])
+        elif tok in _SIM_STOP:
+            continue
+        elif len(tok) >= 3 or any(c.isdigit() for c in tok):
+            words.add(_stem(tok))
+    return sorted(words)
+
+
+def _overlap(a, b):
+    """(score, shared) of two word sets: mean of containment and Jaccard."""
+    a, b = set(a), set(b)
+    shared = len(a & b)
+    if not shared:
+        return 0.0, 0
+    contain = shared / float(min(len(a), len(b)))
+    jaccard = shared / float(len(a | b))
+    return (contain + jaccard) / 2.0, shared
+
+
+def similarity(rule_a, trigger_a, rule_b, trigger_b):
+    """(score, hint) for two rules. Score 0 to 1; hint keep-old, merge, review.
+
+    The score is the word overlap of the two rules plus a small share of the
+    word overlap of the two triggers. Two rules need 2 shared words at least.
+    The hint says how the new rule (a) relates to the old rule (b):
+      keep-old  the old rule holds (almost) all words of the new one
+      merge     the new rule holds (almost) all words of the old one and adds
+                more
+      review    each rule has words that the other lacks
+    It is a hint from words only. Read both rules before you decide.
+    """
+    wa, wb = similar_words(rule_a), similar_words(rule_b)
+    base, shared = _overlap(wa, wb)
+    if shared < 2:
+        return 0.0, "review"
+    trig, _n = _overlap(similar_words(trigger_a), similar_words(trigger_b))
+    score = min(1.0, base + TRIGGER_WEIGHT * trig)
+    if shared / float(len(wa)) >= HINT_COVER:
+        hint = "keep-old"
+    elif shared / float(len(wb)) >= HINT_COVER:
+        hint = "merge"
+    else:
+        hint = "review"
+    return score, hint
+
+
+def find_similar(rule, trigger, records, minimum=SIMILAR_MIN, top=5,
+                 scope=None, project=None):
+    """Active records whose rule is close to `rule`, best first.
+
+    `records` come from every store file (see load_all). With `scope`, only
+    records of that scope count. With `project`, records of other projects
+    are left out; office, general and code records stay. Equal scores: the
+    newest record first. Records without status `active` never count. The
+    hits carry no `evidence`.
+    """
+    hits = []
+    for rec in records:
+        if not isinstance(rec, dict) or rec.get("status") != "active":
+            continue
+        if scope and rec.get("scope") != scope:
+            continue
+        if project and rec.get("scope") == "project" and rec.get("project") != project:
+            continue
+        score, hint = similarity(rule, trigger, rec.get("rule"), rec.get("trigger"))
+        if score <= 0 or score < minimum:
+            continue
+        hits.append({
+            "id": rec.get("id"), "score": round(score, 2), "suggest": hint,
+            "scope": rec.get("scope"), "project": rec.get("project"),
+            "rule": rec.get("rule"), "trigger": rec.get("trigger"),
+            "keys": rec.get("keys"), "upstream": rec.get("upstream"),
+            "created": rec.get("created")})
+    hits.sort(key=lambda h: h["created"] or "", reverse=True)
+    hits.sort(key=lambda h: -h["score"])  # stable: newest stays first on a tie
+    return hits[:top] if top else hits
 
 
 def _md_files(folder):
@@ -484,6 +674,8 @@ def _build_parser():
     a.add_argument("--confidence", required=True, choices=CONFIDENCE)
     a.add_argument("--project")
     a.add_argument("--clause")
+    a.add_argument("--allow-duplicate", action="store_true",
+                   help="save even when an active record holds a close rule")
 
     ls = sub.add_parser("list", help="list records")
     ls.add_argument("--project")
@@ -497,6 +689,24 @@ def _build_parser():
     s.add_argument("id")
     s.add_argument("--rule", required=True)
     s.add_argument("--evidence")
+    s.add_argument("--keep-upstream", action="store_true",
+                   help="copy the covered mark of the old record")
+
+    rt = sub.add_parser("retire", help="mark a record retired, keep it")
+    rt.add_argument("id")
+    rt.add_argument("--into", help="id of the record that holds the rule now")
+
+    sm = sub.add_parser("similar",
+                        help="active records of all files with a close rule")
+    sm.add_argument("--rule", required=True)
+    sm.add_argument("--trigger", default="")
+    sm.add_argument("--scope", choices=SCOPES,
+                    help="only records of this scope")
+    sm.add_argument("--project",
+                    help="leave out records of other projects")
+    sm.add_argument("--min", type=float, default=SIMILAR_MIN,
+                    help="lowest score to list (0 to 1; default %s)" % SIMILAR_MIN)
+    sm.add_argument("--top", type=int, default=5)
 
     t = sub.add_parser("touch", help="set last_used to now")
     t.add_argument("id")
@@ -538,6 +748,19 @@ def main(argv=None):
         return 2
 
 
+def _duplicate_refusal(hits):
+    ids = ", ".join("%s (score %.2f)" % (h["id"], h["score"]) for h in hits)
+    return {
+        "error": "not saved: near-duplicate of active record " + ids + ". "
+                 "Read the old rule. If it already holds this rule, keep it "
+                 "and do not add a second one. If the new rule adds a real "
+                 "detail, run `supersede <id> --rule \"<best-of-both "
+                 "wording>\"` (add --keep-upstream when the words only grow). "
+                 "If the two rules conflict, ask the user. If the rule is "
+                 "really new, run `add` again with --allow-duplicate.",
+        "similar": hits}
+
+
 def _run(args):
     d = store_dir()
     if args.cmd == "add":
@@ -546,6 +769,12 @@ def _run(args):
             args.confidence,
             keys=dict((k, getattr(args, k)) for k in KEY_NAMES),
             project=args.project, clause=args.clause)
+        if not args.allow_duplicate:
+            hits = find_similar(rec["rule"], rec["trigger"], load_all(d),
+                                top=None)
+            if hits:
+                _emit(_duplicate_refusal(hits))
+                return EXIT_DUPLICATE
         append(file_for(rec, d), rec)
         _emit(rec)
     elif args.cmd == "list":
@@ -560,7 +789,19 @@ def _run(args):
                                 "--parameter, --task")
         _emit(match(load_scope(args.project, d), q))
     elif args.cmd == "supersede":
-        _emit(supersede(args.id, args.rule, args.evidence, d))
+        _emit(supersede(args.id, args.rule, args.evidence, d,
+                        keep_upstream=args.keep_upstream))
+    elif args.cmd == "retire":
+        _emit(retire(args.id, args.into, d))
+    elif args.cmd == "similar":
+        if not _clean(args.rule):
+            raise DecisionError("--rule is empty")
+        if args.top < 1:
+            raise DecisionError("--top must be 1 or more")
+        if not 0 <= args.min <= 1:
+            raise DecisionError("--min must be between 0 and 1")
+        _emit(find_similar(args.rule, args.trigger, load_all(d), args.min,
+                           args.top, args.scope, args.project))
     elif args.cmd == "touch":
         _emit(touch(args.id, d))
     elif args.cmd == "stale":
