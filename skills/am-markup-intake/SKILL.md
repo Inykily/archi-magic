@@ -119,6 +119,7 @@ Use this when the user has a Bluebeam PDF, or a Markup Summary export (CSV or XM
 11. **Hand off.**
     - Rows with the next step "Model change -> am-safe-change" go to `am-safe-change`, one change at a time, with its preview and the Revit Keep/Discard. This skill never changes the model. A pasted prompt such as "Apply tracker rows 3, 5, 8 with am-safe-change" names rows by their `n` in `tracker.json`. Look each one up there.
     - Rows with the next step "Check in model (read-only)" are questions that name a room, door, window, grid, detail or sheet. Look up the answer with a read-only `run_query` (never `run_modify`), as in step 6. Then give the user the answer for the reviewer.
+    - Write the `tracker` hand-off for the next skill, after the list is confirmed. Read [references/handoff.md](references/handoff.md) first.
     - Other rows stay a checklist: drawing edits, answers to reviewers, RFIs (requests for information) to consultants.
     - Ask with AskUserQuestion: **Save the tracker next to the markups (Recommended)** copies `tracker.csv`, `tracker.json` and `tracker.html` to the markup folder (and `tracker.artifact.json` and `tracker.artifact-keys.json`, if you published) / **Keep it in the work folder only**. Without the two artifact files in the markup folder, the next run publishes a new page, not a new version of the same page.
 

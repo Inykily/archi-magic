@@ -93,6 +93,10 @@ Run the script. Then write, in plain words for an architect:
 7. Give the short report from Step 2a as well.
 
 
+## Step 3: Hand-off (after the report)
+
+After the short report, write one `findings` hand-off for `am-safe-change` and `am-issue-board`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Source and license
 
 The check list and the warning thresholds are adapted from `audit-model` and `linked-model-check` in [Utopia5327/claude-plugin-for-revit-bim](https://github.com/Utopia5327/claude-plugin-for-revit-bim/tree/08545c1a6e2cca1ca6cd9d5a1ae6567393f573de/skills) at commit `08545c1a6e2cca1ca6cd9d5a1ae6567393f573de`, by Manas Bhatia, MIT License (see `LICENSE-utopia5327.txt` in this folder). Changes in archi-magic: renamed to `am-model-health`; rewrote the Dynamo Python scripts as one pyRevit Agent Runtime `run_query` script (no DocumentManager, no `OUT`, no CSV writes); added room, duplicate-Mark, view and file-size checks; the dashboard; and the archi-magic house rules below.
