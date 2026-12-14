@@ -141,12 +141,15 @@ The merge report has `kind` (`takeoff-report`), `status`, `scope`, `coverage`, `
 - `scripts/merge_takeoff.py`: the offline merge and coverage check.
 - `tests/`: synthetic-model tests. They run the scope read, the am-material-audit quantity read and the merge end to end, and feed the CSV to the am-material-audit carbon report.
 
+## Verified live
+
+- Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, IronPython 2.7.12, on a small test model: 21 walls on 2 levels, 2 floors, 3 finish floors. The scope read, one batch read, the re-read and the merge ran. The merge status was `complete` with 26 of 26 elements.
+- The merge totals matched a Revit material takeoff schedule for walls and for floors (same material names). The wall area and volume were equal. The largest difference was 0.15 percent in the floor area, caused by the rounding of the schedule cells (`109 SF` for `109.25`). The acceptance in issue #154 is a match within 1 percent.
+
 ## Not verified
 
-- No live Revit run. The tests use a synthetic model, not Revit.
-- The category collector, `GetPhaseStatus`, `DesignOption` and `Document.Phases` were checked against the Revit 2024 and 2026 API documentation only.
+- A model with more than one batch, linked models, design options or a phase filter.
 - The read time on a large model is not measured.
-- The scripts were not run under IronPython 2.7.
 
 ## House rules (all am-* skills)
 
