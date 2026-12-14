@@ -20,7 +20,7 @@ from family_library_catalog import catalog_candidates
 from family_library_thumbnails import MAX_IMAGE_BYTES, exact_symbol, png_record, preview_bytes, render_thumbnails
 from read_family_placement import parameter_state
 from read_batch_models import normalized_path
-from stage_family_library import MAX_MANIFEST, check_file_record, make_directory, new_file, parts, verify_pair
+from stage_family_library import MAX_MANIFEST, check_file_record, make_directory, new_file, parts, require_private_windows_parent, verify_pair
 
 MAX_TYPES = 250
 MAX_PARAMETERS = 50
@@ -360,6 +360,7 @@ def prepare_worker(receipt, source_path, parameter_names, revit_year, revit_buil
                                    or any(c not in "0123456789abcdef" for c in generation)):
         raise ValueError("Use the refresh token from the family index.")
     workspace = root_path(receipt["workspace"])
+    require_private_windows_parent(workspace)
     name = "metadata-worker-" + uuid4().hex
     with staged_pair(receipt, source_path):
         pass
@@ -486,8 +487,6 @@ def main():
         if args.command == "collect":
             print(encode_record(collect_worker(args.worker_directory)).decode("ascii"))
         else:
-            if os.name == "nt" and sys.version_info < (3, 13):
-                parser.error("Use Python 3.13 or newer to create a private Windows worker directory.")
             staging = root_path(args.staging_receipt)
             with pinned_root(staging.parent) as parent:
                 receipt = read_request_file(parent, staging.name)
