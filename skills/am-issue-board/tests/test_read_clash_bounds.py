@@ -358,6 +358,7 @@ class View3D:
         view = cls(type_id)
         host.views.append(view)
         host.added.append(view.Id)
+        host.added.extend(getattr(cls, "extra", []))
         return view
 
     def GetTypeId(self):
@@ -407,6 +408,32 @@ def test_guarded_view_creation_verifies_exact_kept_candidate(view_writer):
     with pytest.raises(ValueError, match="no longer matches"):
         run(host, {"mode": "apply", "plan": plan, "preview": display})
     assert len(host.views) == 1
+
+
+def test_guarded_view_accepts_view_support_elements(view_writer, runtime):
+    run, host, plan, display = view_writer
+    support = {
+        101: NS(Category=None, OwnerViewId=Id(100)),
+        102: NS(Category=None, OwnerViewId=Id(-1)),
+    }
+    host.added = []
+    original = host.GetElement
+    host.GetElement = lambda item: support.get(item.Value) or original(item)
+    View3D.extra = [Id(101), Id(102)]
+    result = run(host, {"mode": "apply", "plan": plan, "preview": display})
+    View3D.extra = []
+    assert result["status"] == "ok"
+
+
+def test_guarded_view_rolls_back_on_added_model_element(view_writer):
+    run, host, plan, display = view_writer
+    wall = NS(Category=NS(Id=Id(-2000011)), OwnerViewId=Id(-1))
+    original = host.GetElement
+    host.GetElement = lambda item: wall if item.Value == 103 else original(item)
+    View3D.extra = [Id(103)]
+    result = run(host, {"mode": "apply", "plan": plan, "preview": display})
+    View3D.extra = []
+    assert result["status"] == "stopped" and result["target_rollback_verified"]
 
 
 def test_guarded_view_rolls_back_on_unapproved_change(view_writer):

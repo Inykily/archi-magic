@@ -787,7 +787,18 @@ function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
     $resp = $null
     if ($new.Count -gt 0) {
         $respFile = Join-Path (Join-Path $RunsDir $new[-1]) 'response.json'
-        if (Test-Path -LiteralPath $respFile) { $resp = Get-Content -LiteralPath $respFile -Raw | ConvertFrom-Json }
+        if (Test-Path -LiteralPath $respFile) {
+            $respText = Get-Content -LiteralPath $respFile -Raw
+            try { $resp = $respText | ConvertFrom-Json }
+            catch {
+                # Windows PowerShell 5.1 rejects keys that differ only by case
+                # (MEP runs list the categories "Center line" and "Center Line").
+                Add-Type -AssemblyName System.Web.Extensions
+                $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+                $ser.MaxJsonLength = [int]::MaxValue
+                $resp = $ser.DeserializeObject($respText)
+            }
+        }
     }
     return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Response = $resp; TimedOut = $cli.TimedOut }
 }
