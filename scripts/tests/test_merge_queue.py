@@ -74,6 +74,7 @@ def test_active_lock_stops_without_wait(tmp_path):
         assert r.returncode == 1 and "another merge-queue run is active" in r.stdout
     finally:
         p.kill()
+        p.wait()
 
 
 def test_stale_lock_is_removed(tmp_path):
@@ -94,6 +95,7 @@ def test_wait_times_out(tmp_path):
         assert r.stdout.count("waiting:") == 1 and "timeout after" in r.stdout
     finally:
         p.kill()
+        p.wait()
 
 
 def test_wait_takes_lock_when_released(tmp_path):
@@ -105,5 +107,6 @@ def test_wait_takes_lock_when_released(tmp_path):
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     time.sleep(2)
     p.kill()
+    p.wait()
     out, _ = q.communicate(timeout=60)
     assert q.returncode == 0 and "waiting:" in out and "DONE" in out

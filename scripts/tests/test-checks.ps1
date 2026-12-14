@@ -348,6 +348,22 @@ try {
     $am = Join-Path $t 'providers\shared\ARCHI-MAGIC.md'
     Set-Text $am (([IO.File]::ReadAllText($am) -replace "`r`n", "`n").Replace('Text that comes from the model', 'Text that came from the model'))
     Expect 'break: ARCHI-MAGIC.md rules block drifts -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'am-house-rules block differs'
+
+    # External dependency pin structural guards (offline).
+    $t = New-Tree 'mp3'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace 'Pinned to v7\.0\.2', 'Pinned to 7.0.2')
+    Expect 'break: malformed pinned-version label -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'invalid pinned-version label'
+
+    $t = New-Tree 'mp4'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace '22f0b463e7a5e579904dd6211a520321035526f7', '22f0b46')
+    Expect 'break: non-40-hex external sha -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true '40-char lowercase hex commit SHA'
+
+    $t = New-Tree 'mp5'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace 'Also installs superpowers and frontend-design\.', 'Also installs superpowers and frontend-design. Pinned to v1.0.0.')
+    Expect 'break: local plugin has Pinned to label -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "local plugin must not say 'Pinned to"
 } finally {
     $env:ARCHI_MAGIC_PRIVATE_TERMS = $savedTermsEnv
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Base
@@ -380,6 +396,33 @@ Expect-Action 'clean, last report is null' 'summary' 0 $base $null
 $script:Cases++
 if ((Get-WeeklyReportKey $base) -notmatch '11/15') { Write-Host 'PASS weekly key: no date in the compare key' }
 else { $script:Fail++; Write-Host 'FAIL weekly key: the date is part of the compare key' }
+
+# Pinned-version label parser and comparator (pure functions, no network).
+. (Join-Path $Repo 'scripts\lib\pinned-version.ps1')
+function Expect-Pin([string]$name, [bool]$cond, [string]$detail = '') {
+    $script:Cases++
+    if ($cond) { Write-Host ("PASS pin check: {0}" -f $name) }
+    else { $script:Fail++; Write-Host ("FAIL pin check: {0} {1}" -f $name, $detail) }
+}
+$shaA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+$shaB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+$l1 = Get-PinnedVersionLabel 'General skills. Pinned to v7.0.2.'
+Expect-Pin 'parse valid label' ($l1.Found -and $l1.Valid -and $l1.Version -eq '7.0.2')
+$l2 = Get-PinnedVersionLabel 'No pin text here.'
+Expect-Pin 'parse absent label' ((-not $l2.Found) -and $l2.Valid)
+$l3 = Get-PinnedVersionLabel 'Bad format. Pinned to 7.0.2.'
+Expect-Pin 'reject label without v' ($l3.Found -and (-not $l3.Valid))
+$c1 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.2' -TagSha $shaA
+Expect-Pin 'match manifest and tag' ($c1.Status -eq 'match')
+$c2 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.3' -TagSha $shaA
+Expect-Pin 'mismatch drifted manifest' ($c2.Status -eq 'mismatch')
+$c3 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.2' -TagSha $shaB
+Expect-Pin 'mismatch drifted tag sha' ($c3.Status -eq 'mismatch')
+$c4 = Compare-PinnedVersionLabel -LabelVersion '1.1.0' -PinnedSha $shaA -ManifestVersion '1.1.0'
+Expect-Pin 'match subdir manifest only' ($c4.Status -eq 'match')
+$c5 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA
+Expect-Pin 'unverified when upstream unavailable' ($c5.Status -eq 'unverified')
+
 Write-Host ("{0} case(s), {1} failed" -f $script:Cases, $script:Fail)
 if ($script:Cases -eq 0) { Write-Host 'FAIL: no cases ran'; exit 1 }
 if ($script:Fail -gt 0) { exit 1 }
