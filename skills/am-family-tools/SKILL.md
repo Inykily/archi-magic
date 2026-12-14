@@ -38,7 +38,7 @@ The scripts that place a family and copy parameters live in `am-model-health`. R
 
 - Placement: `family_placement_preview.py` builds the change preview (type reuse, loading, parameter differences). `apply_family_placement.py` places the family. `probe_family_placement.py` tests placement with a mandatory rollback in a disposable project. See "Review a family placement" and "Test family placement with mandatory rollback" in `am-model-health/references/family-metadata-reads.md`.
 - Parameter and formula transfer between families: see "Check family formula dependencies" in `am-model-health/references/family-formula-dependencies.md`, and its steps (read, review, trial, verify). `family_formula_dependencies.py` checks the formula references before the transfer.
-- Loading and placing still go through `am-safe-change`: preview, confirmation, dry run, apply with Keep/Discard, verify. Native Revit tests have not verified loading, placing or formula transfer yet. Tell the user this.
+- Loading and placing still go through `am-safe-change`: preview, confirmation, dry run, apply with Keep/Discard, verify. Live check (Revit 2026 build 26.5.10.38, pyRevit 7.0.0, IronPython 2.7.12, template copy): the library search and `read_loaded_families.py` marking work on real Autodesk sample families. The staging step of the placement, batch load and transfer chains needs Python 3.13 or newer, which was not available, so those chains are not verified. A guarded run cannot save a family, so those chains also need a saved `.rfa` file. Tell the user this.
 
 ## Before you start
 

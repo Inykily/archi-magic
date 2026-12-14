@@ -15,7 +15,7 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $
 Check ($errs.Count -eq 0) 'helper parses'
 # The shared runner (ConvertTo-ArgString, Invoke-CliWatched) lives in scripts/lib/am-run-watched.ps1.
 . (Join-Path $PSScriptRoot '..\lib\am-run-watched.ps1')
-foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'Get-RevitYearFromPath', 'Select-LiveRevitSessions', 'Test-RevitMainWindow') {
+foreach ($name in 'Get-JournalDialogs', 'Write-JournalDialogs', 'Get-RevitYearFromPath', 'Select-LiveRevitSessions', 'Test-RevitMainWindow', 'Get-AgentSessions') {
     $fn = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }, $true) | Select-Object -First 1
     Check ($null -ne $fn) "function $name found"
     if ($fn) { . ([scriptblock]::Create($fn.Extent.Text)) }
@@ -53,6 +53,10 @@ Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Project A - Floor Plan: 
 Check (Test-RevitMainWindow 123 'Autodesk Revit 2026 - [Home]') 'window: home title is ready'
 Check (-not (Test-RevitMainWindow 123 'Security - Unsigned Add-In')) 'window: a dialog title is never the main window'
 Check (-not (Test-RevitMainWindow 123 'Revit')) 'window: a bare Revit title is not ready'
+# Seen live on Revit 2026.5: the main window title carries the point release. Without it, -Minimized never minimized.
+Check (Test-RevitMainWindow 123 'Autodesk Revit 2026.5 - [Project A - Floor Plan: Level 1]') 'window: point release title (2026.5) is ready'
+Check (Test-RevitMainWindow 123 'Autodesk Revit 2027.0.1 - [Home]') 'window: point release title with two dots is ready'
+Check (-not (Test-RevitMainWindow 123 'Autodesk Revit 2026.5')) 'window: product name with point release only is not ready'
 Set-StrictMode -Off
 $base = Join-Path $env:TEMP ('am-journal-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 $oldLocal = $env:LOCALAPPDATA
@@ -144,6 +148,48 @@ try {
 }
 finally {
     Set-StrictMode -Off
+    Remove-Item -LiteralPath $stubDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+# "agent status --json" keeps an entry while its pid is alive. Windows reuses pids, so after a Revit closes another
+# program can hold the same pid. Seen live: the entry of a closed Revit blocked -Start with "A Revit with the agent
+# host already runs". Get-AgentSessions must keep only entries whose pid is a running Revit.exe.
+Write-Host 'Case: stale agent sessions (dead pid, pid reused by another program)'
+$stubDir = Join-Path $env:TEMP ('am-stub-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $stubDir -Force | Out-Null
+$savedExe = $null
+if (Test-Path variable:script:Exe) { $savedExe = $script:Exe }
+try {
+    $dead = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'exit 0' -WindowStyle Hidden -PassThru
+    $dead.WaitForExit()
+    $deadPid = $dead.Id
+    $reusedPid = $PID   # this test's own powershell.exe: alive, but not Revit
+    $status = Join-Path $stubDir 'status.cmd'
+    $json = '[{"pid": ' + $reusedPid + ', "revit_version": "2026"}, {"pid": ' + $deadPid + ', "revit_version": "2026"}, {"revit_version": "2026"}]'
+    Set-Content -LiteralPath $status -Encoding ASCII -Value @('@echo off', ('echo ' + $json))
+    $script:Exe = $status
+    Set-StrictMode -Version Latest
+
+    $script:StaleTold = @{}
+    $r = Get-AgentSessions 6>$null
+    Check ($r.Count -eq 0) "end to end through the CLI: none kept (pid reused by powershell, dead pid, no pid) (kept $($r.Count))"
+
+    Set-Content -LiteralPath $status -Encoding ASCII -Value @('@echo off', 'echo []')
+    $r = Get-AgentSessions 6>$null
+    Check ($r.Count -eq 0) 'empty list: zero sessions, no error under strict mode'
+
+    $src = Get-Content -LiteralPath $helper -Raw
+    Check ($src -match '\$running = Get-AgentSessions') 'static: -Start checks running Revits through Get-AgentSessions (so the filter applies)'
+    # Seen live: "agent context" answered before the main window had its title, so the one minimize try in the wait
+    # loop found nothing. -Start must try again after the ready check and before it prints RevitPid=.
+    $iReady = $src.IndexOf('if (-not $ready) {')
+    $iRetry = $src.IndexOf('$minUntil = (Get-Date).AddSeconds(30)')
+    $iOut = $src.IndexOf('Write-Host "RevitPid=$newPid"')
+    Check ($iReady -gt 0 -and $iRetry -gt $iReady -and $iOut -gt $iRetry) "static: -Minimized retries the minimize after the ready check, before RevitPid= ($iReady < $iRetry < $iOut)"
+}
+finally {
+    Set-StrictMode -Off
+    $script:Exe = $savedExe
     Remove-Item -LiteralPath $stubDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "$($script:Checks) checks, $($script:Fail) failed"

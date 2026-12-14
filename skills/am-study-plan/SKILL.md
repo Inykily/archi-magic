@@ -1,6 +1,6 @@
 ---
 name: am-study-plan
-description: Build a weekly study plan for an exam. It asks the exam name, the exam date, the hours per week and the topics, counts the weeks exactly with a script, splits the time over the topics, keeps the last week for review, and marks weeks with no time. It never searches the web. It never opens Revit or Rhino. Use when the user asks "build a study plan", "exam study schedule", "how many hours per week", "plan my study weeks", "split my study time over the topics". NOT for collecting sources or a reading list (use am-research), NOT for reading the Revit model (use am-model-health), and NOT for reading review markups (use am-markup-intake).
+description: Build a weekly study plan for an exam. It asks the exam name, the exam date, the hours per week and the topics, counts the weeks exactly with a script, splits the time over the topics, keeps the last week for review, and marks weeks with no time. It never searches the web. It never opens Revit or Rhino. Use when the user asks "build a study plan", "exam study schedule", "how many hours per week", "plan my study weeks", "split my study time over the topics", "pass the licensing exam fastest", "fastest way to finish the exams", "which exam order", "exam timeline", "study calendar". NOT for collecting sources or a reading list (use am-research), NOT for reading the Revit model (use am-model-health), and NOT for reading review markups (use am-markup-intake).
 metadata:
   layer: "L4"
   app: "none"
