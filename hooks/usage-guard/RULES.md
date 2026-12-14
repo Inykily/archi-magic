@@ -46,3 +46,7 @@ Do these steps when the result of `-Record` says WRAPUP:
 
 - An adapter is a small data file in `hooks/usage-guard/adapters/`. It tells how to read usage and how to resume on one provider.
 - When an adapter has no usage source, say so one time in the session. Then only these rules apply. Do not guess a reading.
+- Adapters: `claude-desktop`, `claude-cli`, `codex`, `cursor`, `antigravity`. In Codex, Cursor or Antigravity, add `-Adapter <name>` to each `usage-guard.ps1` command. The name selects the resume text. Claude Code needs no flag.
+- Codex: the hook reads the rate-limit numbers in the newest Codex session log. The log gives percent used. The `/status` screen shows percent left. When the hook finds no numbers, ask the user for the `/status` numbers.
+- Cursor: no tool, no file and no hook give usage. Ask the user for the numbers on the usage page. The resume is a notice to the user.
+- Antigravity: run `agy usage`, or use the status line helper in `hooks/usage-guard/adapters/`.
