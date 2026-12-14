@@ -27,6 +27,15 @@ Each skill in a chain writes one hand-off file. The next skill reads it.
 4. Local only. Never post, upload or e-mail a hand-off file. It can hold model data.
 5. Approvals stay with the user: Keep or Discard in Revit, the `-Approved` switch of a helper script (the user adds it), or a clear "yes" in chat.
 
-## Phase 1
+## Commands (pilot: three skills)
 
-Hand-off files are not written yet. Pass results by hand: the user, or the AI in the same chat, carries the result of one step into the next.
+`scripts/lib/handoff.py` is the source. `am-markup-intake`, `am-model-health` and `am-safe-change` each hold a byte-identical copy in their own `scripts/` folder. Set `AM_RUNS_DIR` to use another folder than the default.
+
+| Command | Does |
+|---|---|
+| `handoff.py write --skill <am-x> --kind <kind> --items <items.json> [--file <path> ...] [--app <app>] [--document-id <text>] [--next "am-a am-b"]` | Writes the hand-off and prints its path. The document is stored as a hash. |
+| `handoff.py read <path>` | Checks the file and prints it. Exit 2 and one line for each problem if it is not valid. |
+| `handoff.py show <path>` | Prints a short table. Show it to the user before you act. |
+| `handoff.py latest [--kind k] [--skill s]` | Prints the newest matching path, or `none` (exit 1). |
+
+The JSON Schema is `providers/shared/handoff.schema.json`. In the pilot, `am-markup-intake` writes `tracker`, `am-model-health` writes `findings`, and `am-safe-change` starts from a hand-off (steps in its `references/handoff.md`). Other skills do not write hand-off files yet. Pass their results by hand: the user, or the AI in the same chat, carries the result of one step into the next.
