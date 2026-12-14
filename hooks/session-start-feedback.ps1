@@ -10,6 +10,9 @@
   Claim uses a same-directory rename so two sessions cannot offer the same note.
   A local receipt keeps the same timed incident or identical legacy note quiet.
   The SessionStart path never contacts GitHub and always exits 0.
+  A note from a headless session (scheduled routine, SDK run) gives no notice: the
+  next interactive session did not start that work (issue #479). -Read still prints
+  it, with a context line, for a user who asks for feedback about it.
 #>
 param(
     [string]$FeedbackFile = '',
@@ -76,11 +79,32 @@ function Read-SavedNote([string]$Path) {
         'revit_context' { 'The session checked Revit availability or context.' }
         default { 'The saved note does not identify the operation.' }
     }
+    $origin = 'unknown'
+    if ([string]$note.origin -cmatch '^(headless|interactive)$') { $origin = [string]$note.origin }
+    $lastTool = $null
+    if ([string]$note.last_tool -cmatch '^[A-Za-z0-9_.:-]{1,80}$') { $lastTool = [string]$note.last_tool }
+    $revitPid = $null
+    if ([string]$note.revit_pid -cmatch '^[0-9]{2,7}$') { $revitPid = [int]$note.revit_pid }
+    $since = if ($incident) { $incident } else { $date.ToUniversalTime().ToString('o') }
+    $parts = @()
+    switch ($origin) {
+        'headless' { $parts += 'Saved by a headless session (scheduled routine or SDK run), not by an interactive chat.' }
+        'interactive' { $parts += 'Saved by an earlier interactive session.' }
+        default { $parts += 'The saved session type is not known; it can be another chat or a routine.' }
+    }
+    if ($lastTool) { $parts += "Last tool with the signal: $lastTool." }
+    if ($revitPid) { $parts += "Revit process id: $revitPid." }
+    $parts += "Signal seen since: $since."
+    $parts += 'The current user may not have started this work. Do not ask them what they were doing, and do not ask them to act on it as their own work without saying where it came from.'
     $incidentLine = $null
     if ($incident) { $incidentLine = 'Archi Magic incident: ' + $signals[0] + ' at ' + $incident }
     return [ordered]@{
         activity = $activity
-        title = $titles[$signals[0]]
+        title = $titles[$signals[0]] + ' (' + $since.Substring(0, 10) + ')'
+        origin = $origin
+        last_tool = $lastTool
+        revit_pid = $revitPid
+        context_line = ($parts -join ' ')
         signals = $signals
         ended_at = $date.ToUniversalTime().ToString('o')
         occurred_at = $incident
@@ -162,11 +186,15 @@ try {
         Write-Json $note
         exit 0
     }
+    if ($note.origin -eq 'headless') {
+        Write-Log 'info' 'Feedback note from a headless session: no notice in this session' $null
+        exit 0
+    }
 
     Write-Json @{
         hookSpecificOutput = @{
             hookEventName = 'SessionStart'
-            additionalContext = 'A local archi-magic feedback note is pending. Leave it alone in unrelated sessions. If the user brings up that same incident or asks for feedback about it, follow the Saved session feedback section of am-feedback. Do not ask a filing question at session start.'
+            additionalContext = 'A local archi-magic feedback note is pending. Leave it alone in unrelated sessions. It can come from another session or a scheduled routine, so never present it as work the user started. If the user brings up that same incident or asks for feedback about it, follow the Saved session feedback section of am-feedback. Do not ask a filing question at session start.'
         }
     }
 } catch {

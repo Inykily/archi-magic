@@ -154,6 +154,45 @@ try {
     $result = Invoke-Hook $file
     Assert-True 'corrupt note never shows a prompt' ($result.Code -eq 0 -and $result.Out -eq '') $result.Out
 
+
+    # Context for a note from another session (issue #479).
+    function Write-ContextNote([string]$Name, [string]$Origin, $Pid2) {
+        $path = Join-Path $Root $Name
+        $note = [ordered]@{
+            signals = @('revit_busy'); activity = 'revit_query'; origin = $Origin
+            last_tool = 'mcp__pyrevit__run_query'; revit_pid = $Pid2
+            ended_at = '2026-12-10T21:30:00Z'; occurred_at = '2026-12-10T21:29:00Z'
+            title = 'Private title'; body = 'Private issue body'; transcript = 'C:\private\transcript.jsonl'
+        }
+        [IO.File]::WriteAllText($path, ($note | ConvertTo-Json -Compress))
+        return $path
+    }
+    $file = Write-ContextNote 'headless.json' 'headless' 4321
+    $result = Invoke-Hook $file
+    Assert-True 'headless note: no notice at session start' ($result.Code -eq 0 -and $result.Out -eq '') $result.Out
+    Assert-True 'headless note: stays pending for an explicit request' (Test-Path -LiteralPath $file) 'pending file missing'
+    $result = Invoke-Hook $file @('-Read')
+    $note = $result.Out | ConvertFrom-Json
+    Assert-True 'headless read: context line has origin, tool, pid and time' (
+        $note.origin -eq 'headless' -and $note.context_line -match 'headless session' -and
+        $note.context_line -match 'mcp__pyrevit__run_query' -and $note.context_line -match 'Revit process id: 4321' -and
+        $note.context_line -match '2026-12-10T21:29:00'
+    ) $result.Out
+    Assert-True 'headless read: says the user may not have started the work' ($note.context_line -match 'may not have started') $result.Out
+    Assert-True 'read: title carries the date, so it differs from an older issue title' ($note.title -match 'revit_busy' -and $note.title -match '\(2026-12-10\)$') $result.Out
+    Assert-True 'read: no private body or path' ($result.Out -notmatch 'Private|transcript') $result.Out
+
+    $file = Write-ContextNote 'interactive.json' 'interactive' $null
+    $result = Invoke-Hook $file
+    $notice = $result.Out | ConvertFrom-Json
+    Assert-True 'interactive note: neutral notice says it can come from another session' ($notice.hookSpecificOutput.additionalContext -match 'another session or a scheduled routine') $result.Out
+    $note = (Invoke-Hook $file @('-Read')).Out | ConvertFrom-Json
+    Assert-True 'interactive read: no pid line when none saved' ($note.context_line -notmatch 'process id' -and $note.context_line -match 'earlier interactive session') $note.context_line
+
+    $file = Write-ContextNote 'badvalues.json' 'evil' 'x; rm -rf'
+    $note = (Invoke-Hook $file @('-Read')).Out | ConvertFrom-Json
+    Assert-True 'odd origin and pid: reads as unknown, no pid' ($note.origin -eq 'unknown' -and $null -eq $note.revit_pid -and $note.context_line -notmatch 'rm -rf') $note.context_line
+
     $env:ARCHI_MAGIC_NO_FEEDBACK_NUDGE = '1'
     $file = Write-Note 'optout.json' 'tool_failed' '2026-11-12T18:00:00Z'
     $result = Invoke-Hook $file

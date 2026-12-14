@@ -1,5 +1,5 @@
 {
-  "description": "archi-magic lifecycle hooks: session rules (hooks/session-rules.md), SessionStart language line (hooks/session-language.ps1), SessionStart update check (hooks/update-check.ps1), SessionEnd feedback scan (hooks/session-end-feedback.ps1), SessionStart feedback note (hooks/session-start-feedback.ps1), SessionStart and UserPromptSubmit feedback scout nudge (hooks/feedback-scout-nudge.ps1), SessionStart standards recheck reminder (hooks/standards-recheck-reminder.ps1), UserPromptSubmit and PreToolUse usage guard (hooks/usage-guard/adapters/claude-code-hook.ps1). Windows PowerShell, never blocks the session.",
+  "description": "archi-magic lifecycle hooks: session rules (hooks/session-rules.ps1 prints hooks/session-rules.md), SessionStart language line (hooks/session-language.ps1), SessionStart update check (hooks/update-check.ps1), SessionEnd feedback scan (hooks/session-end-feedback.ps1), SessionStart feedback note (hooks/session-start-feedback.ps1), SessionStart and UserPromptSubmit feedback scout nudge (hooks/feedback-scout-nudge.ps1), SessionStart standards recheck reminder (hooks/standards-recheck-reminder.ps1), UserPromptSubmit and PreToolUse usage guard (hooks/usage-guard/adapters/claude-code-hook.ps1). Windows PowerShell, never blocks the session.",
   "hooks": {
     "SessionStart": [
       {
@@ -13,7 +13,7 @@
               "-ExecutionPolicy",
               "Bypass",
               "-Command",
-              "try { [Console]::Out.Write([IO.File]::ReadAllText([IO.Path]::Combine($env:CLAUDE_PLUGIN_ROOT, 'hooks', 'session-rules.md')).Replace('{PLUGIN_ROOT}', $env:CLAUDE_PLUGIN_ROOT)) } catch { }; exit 0"
+              "$in = ''; try { $in = [Console]::In.ReadToEnd() } catch { }; try { & ([IO.Path]::Combine($env:CLAUDE_PLUGIN_ROOT, 'hooks', 'session-rules.ps1')) -HookInputJson $in } catch { try { [Console]::Out.Write([IO.File]::ReadAllText([IO.Path]::Combine($env:CLAUDE_PLUGIN_ROOT, 'hooks', 'session-rules.md')).Replace('{PLUGIN_ROOT}', $env:CLAUDE_PLUGIN_ROOT)) } catch { } }; exit 0"
             ],
             "timeout": 10
           }
