@@ -28,7 +28,7 @@
   Provider notes (what is unconfirmed) are in providers\<tool>\README.md.
 
 .PARAMETER Provider
-  codex, cursor, vscode-copilot, opencode, gemini or antigravity.
+  codex, cursor, vscode-copilot, opencode, gemini, antigravity or doubao.
 
 .PARAMETER Workspace
   Your project folder. Required for -Scope project.
@@ -53,7 +53,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('codex', 'cursor', 'vscode-copilot', 'opencode', 'gemini', 'antigravity')]
+    [ValidateSet('codex', 'cursor', 'vscode-copilot', 'opencode', 'gemini', 'antigravity', 'doubao')]
     [string]$Provider,
     [string]$Workspace,
     [ValidateSet('project', 'user')]
@@ -102,6 +102,9 @@ $cfg = @{
                           Client = $null; HasProject = $false }
     'antigravity'    = @{ SkillsProject = '.agents\skills'; SkillsUser = (Join-Path $home1 '.gemini\config\skills');
                           InstrName = 'AGENTS.md'; InstrUser = (Join-Path $home1 '.gemini\AGENTS.md');
+                          Client = $null; HasProject = $false }
+    'doubao'         = @{ SkillsProject = '.agents\skills'; SkillsUser = (Join-Path $home1 '.agents\skills');
+                          InstrName = 'AGENTS.md'; InstrUser = $null;
                           Client = $null; HasProject = $false }
 }
 $c = $cfg[$Provider]
@@ -504,6 +507,18 @@ function Invoke-PyRevitMcp([string]$verb) {
     }
     $clientName = $c.Client
     if (-not $clientName) {
+        if ($Provider -eq 'doubao') {
+            if ($verb -eq 'install') {
+                Say 'MCP: "pyrevit mcp install" has no doubao client. Add a custom connector in the Doubao app by hand.'
+                Say '     Steps and fields: providers\doubao\README.md, section "MCP (pyRevit)".'
+                Say '     Server name: pyrevit   Transport: STDIO   Arguments: mcp   Environment: none'
+                Say ('     Command: ' + $PyRevit)
+                Say '     The connector works only in local-computer mode. This script edits no config file.'
+            } else {
+                Say 'MCP: the doubao connector was added by hand. Remove the pyrevit connector in the app (Plugins, Manage) by hand.'
+            }
+            return
+        }
         $exe = $PyRevit.Replace('\', '\\')
         if ($verb -eq 'install') {
             Say 'MCP: gemini has no "pyrevit mcp install" client. Add this to settings.json by hand'

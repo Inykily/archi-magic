@@ -271,6 +271,26 @@ try {
     Check (([IO.File]::ReadAllText($log)) -match [regex]::Escape('|mcp install vscode --project')) 'pyrevit: mcp install vscode --project'
     Check (Test-Path (Join-Path $ws5 '.github\skills')) 'copilot skills in .github\skills'
 
+    # ---- doubao: AGENTS.md, .agents\skills, connector fields only ----
+    Write-Host 'Case: doubao'
+    $ws7 = Join-Path $Base 'ws-doubao'
+    New-Item -ItemType Directory -Path $ws7 | Out-Null
+    $dbText = "# Own rules`r`n"
+    [IO.File]::WriteAllText((Join-Path $ws7 'AGENTS.md'), $dbText, $utf8)
+    Remove-Item $log -ErrorAction SilentlyContinue
+    $db = Run-Install @('-Provider', 'doubao', '-Workspace', $ws7, '-PyRevit', $fake)
+    Check ($db.Code -eq 0) 'doubao: install exits 0'
+    $dbSkills = Join-Path $ws7 '.agents\skills'
+    $dbLinked = @(Get-ChildItem $dbSkills -Directory -Force | Where-Object { ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Test-Path (Join-Path $_.FullName 'SKILL.md')) }).Count
+    Check ($dbLinked -eq $expectedSkills.Count) "doubao: junctions in .agents\skills ($dbLinked)"
+    $dbT = [IO.File]::ReadAllText((Join-Path $ws7 'AGENTS.md'))
+    Check ($dbT.StartsWith($dbText) -and $dbT.Contains('archi-magic:begin')) 'doubao: block added to AGENTS.md, user text kept'
+    Check ($db.Out -match 'STDIO' -and $db.Out -match 'pyrevit') 'doubao: connector fields printed'
+    Check (-not (Test-Path $log)) 'doubao: pyrevit not called'
+    Run-Install @('-Provider', 'doubao', '-Workspace', $ws7, '-PyRevit', $fake, '-Remove') | Out-Null
+    Check (@(Get-ChildItem $dbSkills -Directory -Force).Count -eq 0) 'doubao: junctions removed'
+    Check (([IO.File]::ReadAllText((Join-Path $ws7 'AGENTS.md'))).Trim() -ceq $dbText.Trim()) 'doubao: user text kept after remove'
+
     # ---- errors ----
     Write-Host 'Case: errors'
     $bad = Run-Install @('-Provider', 'cursor', '-PyRevit', $fake)

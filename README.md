@@ -64,6 +64,7 @@ The skills also work in AI tools other than Claude Code. `providers/README.md` e
 - Google Antigravity (IDE and CLI): `providers/antigravity/`
 - Gemini CLI (replaced by Antigravity CLI): `providers/gemini/`
 - Gemini desktop app: cannot use Revit or Rhino tools today; use Antigravity (`providers/gemini/`)
+- Doubao Work and Doubao CLI: `providers/doubao/`
 
 ---
 
