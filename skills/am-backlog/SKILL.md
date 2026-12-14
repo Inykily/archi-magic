@@ -1,6 +1,13 @@
 ---
 name: am-backlog
 description: Work the archi-magic repository backlog on GitHub. List the open issues, open pull requests and branches, read the comments of each item before you judge it, give each item a disposition, resolve the items in scope on branches with pull requests, and report what is done, what remains, and what waits for the owner. Use when the user asks "clear the backlog", "resolve the backlog", "work the issue list", "what is still open in the repo", "clean up old branches". NOT for posting new feedback (use am-feedback), NOT for the issue list inside a Revit model (use am-issue-board), and NOT for setup problems (use am-doctor).
+metadata:
+  layer: "L0"
+  app: "none"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-backlog
@@ -94,6 +101,13 @@ List only unfinished work in groups 2 and 3. State the counts you verified and w
 ## Data
 
 The inventory script reads GitHub through the `gh` command on this computer. It only reads. It writes nothing to GitHub and nothing to disk.
+
+## Where to run
+
+- Backlog work is archi-magic's own work. It does not mix into the architect's primary task.
+- When the main session works on the architect's task, run this skill in a sub-session (`start_session`) or in a background subagent. A fix that ends in a branch or a pull request gets its own sub-session. Keep the main session on the architect's task. Tell the user the result in one line.
+- A push, a merge or a comment on GitHub still needs the user's yes in the session that runs it. Do not relay a yes from another session.
+- When the user starts this skill on purpose in a session of its own, run it there.
 
 ## House rules (all am-* skills)
 

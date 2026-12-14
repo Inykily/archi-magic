@@ -1,6 +1,13 @@
 ---
 name: am-autocad-scripting
 description: Batch work on DWG files with the real AutoCAD engine, headless, through AutoCAD Core Console (accoreconsole.exe) on Windows. Reads a minimal inventory, audits and purges, converts DWG to DXF, or plots to PDF, always on COPIES in a new output folder. Use when the user asks "audit and purge these DWGs", "list the layers and xrefs of this drawing", "batch plot these DWGs to PDF", "convert DWG to DXF", "count the blocks". Needs a licensed AutoCAD on this PC. NOT for drawing a new plan from a spec with no AutoCAD (use am-autocad-draw), NOT for a read-only DWG audit without AutoCAD (use am-model-health), NOT for Revit (use am-safe-change), NOT for PDF sets (use am-pdf-set-compile).
+metadata:
+  layer: "L1"
+  app: "autocad"
+  mode: "write"
+  consumes: ""
+  produces: "geometry"
+  next: "am-model-health"
 ---
 
 # am-autocad-scripting

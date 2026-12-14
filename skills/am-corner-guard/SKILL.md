@@ -1,6 +1,13 @@
 ---
 name: am-corner-guard
 description: "Use to add corner guards and their keynote tags to a Revit floor finish plan (for example \"add corner guards to the level 5 finish plan\"). Finds the right wall corners from the walls (outside corners in corridors), places the guard family, and tags nearby guards with one tag that does not overlap other text. The rules come from a user's edits on five floors of one project. NOT for other families or for reading a model (use am-model-health)."
+metadata:
+  layer: "L3"
+  app: "revit"
+  mode: "write"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-corner-guard

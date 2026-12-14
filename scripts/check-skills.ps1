@@ -11,7 +11,7 @@
     - the root README.md does not mention the skill as `am-<name>`
     - the house rules at the end of a SKILL.md differ from HOUSE-RULES.md
     - hooks/hooks.json has no SessionStart command hook that reads hooks/session-rules.md
-    - hooks/session-rules.md is missing, empty, not ASCII, or longer than 12 lines
+    - hooks/session-rules.md is missing, empty, not ASCII, or longer than 14 lines
     - more than one hooks.json (root or plugins/*) runs the rules hook (it must appear once per session)
     - a skill file names a skill with the old namespace "archi-magic:am-" (it breaks when a skill moves plugin)
     - a plugins/*/.claude-plugin/plugin.json "name" differs from its marketplace.json entry name
@@ -194,7 +194,7 @@ foreach ($hf in $hookFiles) {
 if ($rulesOwners.Count -eq 0) { $problems.Add('no hooks.json (hooks/ or plugins/*/hooks/) has a SessionStart command hook that reads session-rules.md') }
 if ($rulesOwners.Count -gt 1) { $problems.Add("the rules hook is in $($rulesOwners.Count) hooks.json files ($($rulesOwners -join ', ')); it must be in exactly one") }
 $rulesMd = if ($rulesOwners.Count -ge 1) { Join-Path (Split-Path -Parent $rulesOwners[0]) 'session-rules.md' } else { Join-Path $Root 'hooks/session-rules.md' }
-$maxRuleLines = 12
+$maxRuleLines = 14
 if (-not (Test-Path -LiteralPath $rulesMd)) {
     $problems.Add('hooks/session-rules.md is missing')
 } else {

@@ -20,7 +20,9 @@ SPEC.loader.exec_module(bsi)
 def write_skill(root, rel, name, desc):
     d = root / rel
     d.mkdir(parents=True)
-    (d / "SKILL.md").write_bytes(("---\nname: %s\ndescription: %s\n---\n\n# %s\n" % (name, desc, name)).encode("utf-8"))
+    meta = 'metadata:\n  layer: "L2"\n  app: "none"\n  mode: "read"\n  consumes: ""\n  produces: ""\n  next: ""\n'
+    (d / "SKILL.md").write_bytes(
+        ("---\nname: %s\ndescription: %s\n%s---\n\n# %s\n" % (name, desc, meta, name)).encode("utf-8"))
 
 
 class BuildSkillIndexTests(unittest.TestCase):
@@ -64,6 +66,7 @@ class BuildSkillIndexTests(unittest.TestCase):
         write_skill(root, "skills/am-new", "am-new", "New.")
         self.assertEqual(bsi.main(["--check", "--root", str(root)]), 1)  # stale
         (root / bsi.INDEX).write_bytes(bsi.build(root).replace("\n", "\r\n").encode("utf-8"))
+        (root / bsi.TREE).write_bytes(bsi.build_tree(bsi.find_skills(root)).encode("utf-8"))  # the tree is stale too
         self.assertEqual(bsi.main(["--check", "--root", str(root)]), 0)  # CRLF checkout is fine
 
     def test_repo_index_is_current(self):

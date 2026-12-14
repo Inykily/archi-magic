@@ -1,6 +1,13 @@
 ---
 name: am-doctor
 description: Find and fix problems with archi-magic, pyRevit 7 and the Claude-to-Revit connection. Checks the live setup (pyRevit 7 install, Revit manifests, the Revit add-in security dialog, Agent Runtime, open model, Claude Code MCP registration, the superpowers and frontend-design plugin dependencies, Claude Code JSON files with a byte-order mark, personal skill copies, git, gh and a real Python) and the last 14 days of archi-magic logs, explains each finding, runs the matching fix after the user approves, and can draft a GitHub issue. Use when something stopped working, "pyrevit tools not working", "Claude can't see my Revit model", "Revit still loads pyRevit 6", "no pyRevit tab", "agent not responding", "pyrevit mcp missing", "the install crashed", "no archi-magic skills", "JSON Parse error", "Revit waits at the Security - Unsigned Add-In dialog", "run the doctor", "diagnose archi-magic". NOT for first-time setup (use am-pyrevit7-setup).
+metadata:
+  layer: "L1"
+  app: "revit"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-doctor
@@ -154,6 +161,12 @@ Manage the local Revit turn-holder file (`%LOCALAPPDATA%\archi-magic\state\revit
   `python skills/am-doctor/scripts/revit_turn.py claim --session "<name>" --task "<task>"`
 - **Release the turn when done or while waiting for the user**:
   `python skills/am-doctor/scripts/revit_turn.py release --session "<name>"`
+
+## Where to run
+
+- Fixing the architect's own connection to Revit is the architect's task. Run the doctor in the current session.
+- Filing an archi-magic issue (`-Report -OpenIssue`), fixing archi-magic, or updating the plugin is archi-magic's own work. It does not mix into the architect's primary task. Run it in a sub-session (`start_session`) or in a background subagent. Tell the user the result in one line.
+- An issue post, a push or a merge still needs the user's yes in the session that runs it. Do not relay a yes from another session.
 
 ## House rules (all am-* skills)
 

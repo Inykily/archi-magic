@@ -1,6 +1,13 @@
 ---
 name: am-shared-text-check
 description: Read-only check of Revit text notes before a model goes to a second firm. It finds internal wording, personal file paths and email addresses in the standards view, reference views, start or sync views, issue board notes, or every text note. It reads every view that matches a name, never only the first match. Use when the user asks "shared model text check", "check text notes for a second firm", "internal wording in the model", "personal paths in text notes". It also checks spelling and abbreviations against the office dictionary. It also audits a local Revit keynote file against supplied tag keys. NOT for changing the model (use am-safe-change), NOT for the issue board itself (use am-issue-board).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change"
 ---
 
 # am-shared-text-check

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """EXECUTE step for Toposolid vertex alignment and Toposolid-to-floor conversion (issue #167).
-Verified live on Revit 2026 (see recipes/toposolid.md). Revit 2026 only, like the probes it builds on.
+Verified live on Revit 2026 (see recipes/datums-and-geometry/toposolid.md). Revit 2026 only, like the probes it builds on.
 
 inputs: the output of `python toposolid_apply_plan.py alignment|floor probe-input.json`:
     {"mode": "alignment" | "floor", "plan": {...probe input...}, "approved_input_sha256": "<64 hex>"}

@@ -1,6 +1,13 @@
 ---
 name: am-portfolio-layout
 description: Plan and build a fixed-page portfolio, or an award or competition board from an official template, in this order - read the template, make a page-by-page storyboard, check the images, build an HTML mockup, run a review loop, and place the content in InDesign only after the user approves. A script checks images before use (resolution at a target DPI, cut-short or unreadable files, a flat grey band from a half-broken image). A browser snippet finds text blocks that end with one word. It never writes to InDesign before approval. It never opens Revit or Rhino. Use when the user asks "lay out the portfolio", "award board layout", "make a page storyboard", "mock up the competition pages in HTML", "check these images before the layout", "template page size and fonts". NOT for combining sheet PDFs (use am-pdf-set-compile), NOT for reading review markups (use am-markup-intake), and NOT for changing the Revit model (use am-safe-change).
+metadata:
+  layer: "L4"
+  app: "adobe"
+  mode: "write"
+  consumes: "image-set"
+  produces: ""
+  next: ""
 ---
 
 # am-portfolio-layout
@@ -70,6 +77,8 @@ The script reports three things for each image:
 Exit code 0 means every image is OK. Exit code 1 means at least one finding. Exit code 2 means bad input or no Pillow.
 
 Report each finding to the user **before** the image enters the storyboard. Do not use the image until the user answers. A file that passes can still be wrong, so look at each key image once.
+
+If an image has the wrong shape (too narrow for the page), or the user wants a still from a video, read `references/image-recipes.md`. It has two recipes: extend an image and keep the original pixels (`scripts/extend_check.py` checks that the original area has a difference of 0), and take a still from a video with or without ffmpeg. Both mark the new image in the storyboard as generated or as a video still.
 
 ## 4. Build the HTML mockup
 

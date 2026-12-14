@@ -1,6 +1,13 @@
 ---
 name: am-accessibility-plan
 description: Use to prepare an accessibility plan from the open Revit model. Read only - it reads the rooms, doors, room boundaries and ramps of one or more levels, checks door clear widths, corridor width and door maneuvering clearance, finds rooms with no accessible door, and finds a simple route from the entrance to each room through doors, lifts and ramps that pass. It reports the results as a table and hands every drawing change (route lines, symbols, clearance boxes, room fills, legend, sheets) to am-safe-change. Use when the user asks "accessibility plan", "accessible route", "check door clearances", "wheelchair turning space", "ADA plan", "which doors are too narrow". NOT a code review and NOT a code decision - the user supplies the code values. NOT for room areas (use am-area-report), NOT for general model checks (use am-model-health), and NOT for changing the model (use am-safe-change).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change am-pdf-set-compile"
 ---
 
 # am-accessibility-plan
@@ -33,6 +40,7 @@ exec(compile(src, p, "exec"), globals())
 - If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
 - Use the same loader for the dry run and for the real run. Do not edit the file between the two runs.
 - `recipes/accessibility-plan.md`: the full set (route, symbols, clearances, accessible rooms, legend, sheets) and which `am-safe-change` recipe does each drawing step.
+- `recipes/assembly-seating.md`: read only. Counts the fixed seats per assembly room (also when the seats are in a linked model), compares the count with the ratio table that the user supplies, and lists the wheelchair-space marks already drawn. Not verified in a live Revit. It holds no code value.
 
 ## Before you start
 

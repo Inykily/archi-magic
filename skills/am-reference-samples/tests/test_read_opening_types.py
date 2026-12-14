@@ -158,6 +158,15 @@ def test_counts_placed_types_once_and_retains_distinct_shared_marks(fixture_proj
     assert window["instance_dimension_ranges_ft"]["width"] == [2.0, 2.0]
 
 
+def test_type_name_is_read_through_element_name_when_symbol_name_is_missing(fixture_project, monkeypatch):
+    query = fixture_project[0]
+    # IronPython on Revit 2026 raises AttributeError for FamilySymbol.Name (live check, #147).
+    monkeypatch.setattr(Symbol, "Name", property(lambda self: (_ for _ in ()).throw(AttributeError("Name"))))
+    query.db.Element = NS(Name=NS(GetValue=lambda element: "Ouverture speciale"))
+    result = json.loads(query()["snapshot_json"])
+    assert {row["type"] for row in result["types"]} == {"Ouverture speciale"}
+
+
 def test_refuses_missing_type_or_read_timeout_without_partial_inventory(fixture_project):
     query, _, instances, _, disposed, clock = fixture_project
     instances[-2].append(Instance(99))

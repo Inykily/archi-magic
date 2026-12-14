@@ -3,7 +3,7 @@
 
 run_modify: dry run first, then the real run with the same inputs.
 The plan comes from `python scripts/plan_dimension_preview.py snapshot.json --apply-plan`,
-on the saved read of scripts/read_plan_dimensions.py. See recipes/plan-dimensions.md.
+on the saved read of scripts/read_plan_dimensions.py. See recipes/annotation-and-dimensions/plan-dimensions.md.
 
 inputs, mode "apply" (default):
     {"plan": {...plan-dimension-apply-plan...}, "allow_borrowing": false}

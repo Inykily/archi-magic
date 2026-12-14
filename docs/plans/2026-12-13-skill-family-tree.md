@@ -1,6 +1,6 @@
 # Plan: skill family tree, chains and a modular design
 
-Status: proposal (2026-12-13). Phase 1 is additive and changes no skill behavior. Phases 4 and 5 need an owner go-ahead.
+Status: in progress (2026-12-13). Phase 1 is additive. Phase 4 is closed with no change (see the table). Phase 5 keeps script paths stable.
 Related: `docs/plans/2026-10-24-plugin-split.md` (packaging by app), `docs/rfcs/001-autocad-support.md`.
 Base: main `0aafa6c`.
 
@@ -10,7 +10,7 @@ A scan of `skills/*/SKILL.md` and `plugins/*/skills/*/SKILL.md` on 2026-12-13 (4
 
 | Finding | Data | Effect |
 |---|---|---|
-| A shared rules block is copied into almost every skill | 42 of 43 root skills link both `am-grilling` and `am-welcome` from the same copied block | One rule change touches 40+ files. Copies drift. |
+| A shared rules block is copied into almost every skill | 42 of 43 root skills link both `am-grilling` and `am-welcome` from the same copied block | Correction (2026-12-13): the copy is generated from `HOUSE-RULES.md` by `scripts/sync-house-rules.ps1`, and `scripts/check-skills.ps1` fails when a copy differs. Copies cannot drift. See Phase 4. |
 | `am-safe-change` is both the change gate and a recipe library | 283 files, 230 scripts, 30 recipes (sheets, views, dimensions, materials, filters, datums) | The gate protocol is hard to find. One skill grows without limit. |
 | Hand-offs between skills are prose only | "NOT for X (use am-Y)" lines; ad hoc JSON (element transforms, trackers, schedule snapshots) | The AI cannot see which skill output feeds which skill input. Chains depend on memory. |
 | Each new app connector writes its own run helper | Revit auto-test watchdog, and new Adobe, AutoCAD, SketchUp and Bluebeam helpers | The same timeout and "end only my child process" logic exists in many copies. |
@@ -126,8 +126,8 @@ Move the watched child-process runner (`Invoke-CliWatched` in `scripts/revit-aut
 | 1 | `metadata` in every SKILL.md; index columns; generated tree; `--check` rules; `docs/chains/` playbooks; hand-off schema doc | Low. Additive. | None |
 | 2 | A small hand-off writer and reader. Pilot in am-markup-intake (tracker), am-model-health (findings), am-safe-change (reads change-set and tracker) | Medium | Tests plus one live chain run |
 | 3 | Shared watched runner; app helpers adopt it | Medium | Helper tests stay green |
-| 4 | Replace the copied rules block in each skill with one line that points to the shared rules (hook for Claude Code, AGENTS.md for other tools) | Medium: other providers must load the shared rules | Owner go-ahead; provider install test |
-| 5 | Split am-safe-change into the gate SKILL.md plus recipe packs (sheets and views, annotation, graphics and materials, datums, families), each with its own index | High: many recipes and tests move | Owner go-ahead; aligns with plugin-split PR 2 |
+| 4 | **Decision: no change.** Keep the generated house-rules tail in each SKILL.md. | None | Closed. Reason: the tail has one source and a drift check. It keeps each skill self-contained for subagents, for other AI tools that load a skill without the session hook, and for skills copied alone. A pointer would save tokens only when the session already holds the full rules, which the 12-line session hook does not. |
+| 5 | Split am-safe-change into the gate SKILL.md plus recipe packs inside the skill: `recipes/<pack>/` folders (sheets and views, annotation and dimensions, graphics and materials, datums and geometry, families and content, data and parameters), each with an `INDEX.md`. Scripts stay in `scripts/` with the same names, so tests, other skills and installed users keep working. | Medium: recipe links move; scripts do not | Link check (every recipe link resolves) and the skill's tests stay green. Moving packs into separate skills or plugins waits for plugin-split PR 2. |
 
 ## 8. Fit with the plugin split
 
