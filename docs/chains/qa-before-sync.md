@@ -29,3 +29,7 @@ Use before Sync to Central, to find and fix model problems.
 - Steps 2 and 4: no hand-off file yet. Pass results by hand.
 
 See `docs/chains/README.md` for the full command list.
+
+## Live run
+
+One run in Revit 2026 (pyRevit 7.0.0) on a template copy. `am-model-health` read the model. Its `handoff.py write` made a `findings` hand-off with 2 items. `am-safe-change` read it with `handoff.py latest`, `show` and `read`. One row (a room that is not enclosed) went through the preview, the dry run, the apply and the re-read. The re-read matched the preview.

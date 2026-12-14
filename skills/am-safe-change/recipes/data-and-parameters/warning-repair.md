@@ -27,4 +27,6 @@ The reader supports two native warning cases. It checks unhosted furniture dupli
 8. After Keep, run a fresh query with `mode: "verify"` and the approved `plan`. Save it as `verified.json`. Run `python warning_repair_preview.py verify-keep plan.json final.json --fresh verified.json`.
 9. After Discard, repeat the original query and save its response as `restored.json`. Run `python warning_repair_preview.py verify-discard plan.json final.json --fresh restored.json`. Follow the worksharing handoff if elements remain borrowed.
 
+Live result (Revit 2026 build 26.5.10.38, pyRevit 7.0.0, IronPython 2.7.12, template copy, no worksharing): one pair of duplicate furniture and one pair of coincident room separation lines. The preview said both warning counts drop from 1 to 0. The dry run, the fresh query (`verify-dry-run`), the real apply and `verify-keep` all passed, and the two warnings were gone. Revit also deleted two bare data elements (no category) with the removals. The receipt lists them in `deleted_internal`. Worksharing borrowing was not run.
+
 Treat an unresolved transaction as an unresolved model state. Ask the user to check Revit before continuing. Record the verification on a disposable model before using this procedure on a project model.
