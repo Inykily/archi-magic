@@ -1611,3 +1611,14 @@ export function petApply(model, p) {
   shadow.position.z = 0.02 - o.drop - o.bob; shadow.rotation.set(-o.roll, -th, 0);
   return model;
 }
+
+// ---- Source application metadata (Revit vs Rhino) ----
+// Legacy files with no source.app read as Revit so existing exports keep their Revit hand-off.
+export function sourceApp(data) {
+  const app = data && data.source && typeof data.source.app === 'string' ? data.source.app.trim().toLowerCase() : '';
+  return app || 'revit';
+}
+
+export function isRevitSource(data) {
+  return sourceApp(data) === 'revit';
+}

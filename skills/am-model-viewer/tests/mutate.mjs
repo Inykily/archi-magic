@@ -94,8 +94,9 @@ const MUTANTS = [
   ['flat: sloped meshes count as flat (tolerance far too large)', '<= xy * 1e-4;', '<= xy * 10;'],
   ['offset: one shared rank for every category', 'return { factor: 1 - rank, units: 1 - rank };', 'return { factor: 1, units: 1 };'],
   ['offset: thin finishes behind thick ones (rank sign flipped)', 'return { factor: 1 - rank, units: 1 - rank };', 'return { factor: 1 + rank, units: 1 + rank };'],
+  ['source: Rhino models treated as Revit (Revit hand-off stays shown)', "return sourceApp(data) === 'revit';", 'return true;'],
 ];
-const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs', 'pet.test.mjs', 'scope.test.mjs', 'flat.test.mjs'].map(f => join(here, f));
+const tests = ['orientation.test.mjs', 'camera-input.test.mjs', 'interaction.test.mjs', 'gumball.test.mjs', 'typed.test.mjs', 'viewcube.test.mjs', 'walk.test.mjs', 'adaptive.test.mjs', 'pet.test.mjs', 'scope.test.mjs', 'flat.test.mjs', 'source.test.mjs'].map(f => join(here, f));
 let survivors = 0;
 for (const [name, from, to] of MUTANTS) {
   let text = source;
