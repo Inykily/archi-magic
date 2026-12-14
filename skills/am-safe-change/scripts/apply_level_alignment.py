@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""EXECUTE step for the level-alignment recipe (run_modify). Not run in Revit yet.
+"""EXECUTE step for the level-alignment recipe (run_modify).
 
 inputs: {"plan": {...}, "approved_basis_sha256": "<64 hex>"}
     plan = the output of `python level_alignment_preview.py snapshot.json --probe-plan`

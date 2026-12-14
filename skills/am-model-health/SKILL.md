@@ -1,6 +1,13 @@
 ---
 name: am-model-health
 description: Read-only health check of the open Revit model through the pyRevit Agent Runtime, as a short ranked report in plain words or as an interactive HTML dashboard with trends across saved snapshots. Checks Revit warnings by type, linked models (loaded, pinned, shared-coordinates hints), in-place families, unplaced, not-enclosed and redundant rooms, duplicate Marks, a CAD link audit (path, status, personal sync folders, placement, views that show it), views with heavy 2D content ranked by severity, views not on sheets, file size, and color fill scheme usage by view, template and legend. Use when the user asks "check my model", "model health", "is my model clean", "how many warnings", "BIM QC", "link status", "where are the DWG files", "CAD link audit", "heavy 2D views", "model dashboard", "what is using these color schemes", before a submission or when the model is slow. Also reads local DWG and DXF files for layer, external reference, block and unit audits. Use when the user asks "audit this DWG file". NOT for checking that required parameter values are filled in (use am-param-qa), NOT for worksets (use am-workset-audit), NOT for a Revit crash (use am-revit-crash-doctor), and NOT for setting up the Revit connection (use am-pyrevit7-setup).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change am-issue-board"
 ---
 
 # am-model-health
@@ -85,6 +92,10 @@ Run the script. Then write, in plain words for an architect:
 6. Give the user the path of `report.html`. Tell them: the page cannot talk to Revit. They click **Copy element IDs** and paste the text here. Then you select those elements with `show_elements`.
 7. Give the short report from Step 2a as well.
 
+
+## Step 3: Hand-off (after the report)
+
+After the short report, write one `findings` hand-off for `am-safe-change` and `am-issue-board`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
 
 ## Source and license
 

@@ -3,7 +3,7 @@
 
 run_modify: dry run first, then the real run with the same inputs.
 The request, proposal and preview come from scripts/read_color_parameter_values.py
-and scripts/view_color_preview.py. See recipes/color-by-parameter.md.
+and scripts/view_color_preview.py. See recipes/graphics-and-materials/color-by-parameter.md.
 
 inputs: {"request": {...}, "proposal": {...}, "preview": {...},
          "allow_borrowing": false}

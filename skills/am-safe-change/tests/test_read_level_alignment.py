@@ -60,19 +60,19 @@ def model(monkeypatch):
     def add(id_value, angle, offset, *, pinned=False):
         item = FamilyInstance(
             Id=ElementId(id_value), UniqueId="element-" + str(id_value), Document=doc, ViewSpecific=False,
-            Location=LocationPoint(Point=xyz(100 + offset), Rotation=angle), LevelId=lower.Id, Offset=offset,
+            Location=LocationPoint(Point=xyz(offset), Rotation=angle), LevelId=lower.Id, Offset=offset,
             Host=None, HostFace=None, GroupId=ElementId(-1), Pinned=pinned,
             Symbol=NS(UniqueId="type-a", Family=NS(FamilyPlacementType="OneLevelBased")),
         )
 
         def set_level(value):
             item.LevelId = value
-            item.Location.Point.Z = doc.base.Position.Z + doc.GetElement(value).ProjectElevation + item.Offset
+            item.Location.Point.Z = doc.GetElement(value).ProjectElevation + item.Offset
             return True
 
         def set_offset(value):
             item.Offset = value
-            item.Location.Point.Z = doc.base.Position.Z + doc.GetElement(item.LevelId).ProjectElevation + value
+            item.Location.Point.Z = doc.GetElement(item.LevelId).ProjectElevation + value
             return True
 
         parameters = {
@@ -120,8 +120,8 @@ def verified_frame(snapshot):
         "project": snapshot["project"],
         "frame": snapshot["frame"],
         "anchors": [
-            {"id": "1", "uid": "lower", "internal_z_ft": 100},
-            {"id": "2", "uid": "upper", "internal_z_ft": 112},
+            {"id": "1", "uid": "lower", "internal_z_ft": 0},
+            {"id": "2", "uid": "upper", "internal_z_ft": 12},
         ],
     }
 
@@ -130,7 +130,7 @@ def test_revit_query_drives_rotation_preview_and_preserves_reference(model):
     query, _, target, reference = model
     snapshot = read(query, operation="rotation", target_ids=["101"], reference_id="102")
     preview = compute(snapshot)
-    assert preview["after"] == [["101", 2, 3, 110, pytest.approx(0.5), "lower", None]]
+    assert preview["after"] == [["101", 2, 3, 10, pytest.approx(0.5), "lower", None]]
     assert snapshot["reference"]["pinned"] is True
     assert preview["ownership_ids"] == ["101"]
     assert target.Location.Rotation == 0.2
@@ -148,7 +148,7 @@ def test_relevel_requires_exact_reviewed_frame_and_pins_native_metadata(model):
     reviewed = read(query, **request, verified_frame=verified)
     assert reviewed["frame_verified"]
     assert reviewed["targets"][0]["offset_contract"]["offset_parameter_id"] == "-1001360"
-    assert compute(reviewed)["after"] == [["101", 2, 3, 110, 0.2, "upper", -2]]
+    assert compute(reviewed)["after"] == [["101", 2, 3, 10, 0.2, "upper", -2]]
 
     unmeasured = read(query, **request, verified_frame={"project": first["project"], "frame": first["frame"]})
     assert not unmeasured["frame_verified"]
@@ -167,7 +167,7 @@ def test_pinned_reference_can_supply_a_comparable_offset(model):
     request = {"operation": "offset", "target_ids": ["101"], "reference_id": "102"}
     first = read(query, **request)
     snapshot = read(query, **request, verified_frame=verified_frame(first))
-    assert compute(snapshot)["after"] == [["101", 2, 3, 97, 0.2, "lower", -3]]
+    assert compute(snapshot)["after"] == [["101", 2, 3, -3, 0.2, "lower", -3]]
 
 
 def test_unsupported_or_foreign_target_cannot_enter_the_write_scope(model):
@@ -341,7 +341,7 @@ def test_late_target_failure_restores_earlier_target_before_commit(probe):
     query, document, run, mode, log = probe
     source = document.elements[101]
     document.elements[103] = FamilyInstance(**dict(vars(source), Id=ElementId(103), UniqueId="element-103",
-                                                   Location=LocationPoint(Point=xyz(111), Rotation=0.3)))
+                                                   Location=LocationPoint(Point=xyz(11), Rotation=0.3)))
     request = {"operation": "rotation", "target_ids": ["101", "103"], "reference_id": "102"}
     baseline = read(query, **request)
     mode.fail_target = 103

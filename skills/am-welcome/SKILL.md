@@ -1,6 +1,13 @@
 ---
 name: am-welcome
 description: Introduce archi-magic to an architect with no software background, and teach how to use Claude with Revit. Explains in plain words what archi-magic can do, builds a live 'what you can ask -> what happens' table from the installed am-* skills and the pyRevit MCP built-in skills, checks if pyRevit 7 and the Revit connection are set up, gives a safe first-run path, and teaches how to ask well. Also records where the office template and libraries live (on this computer only) and reads that record before any file search. Also saves the language that skills use to talk to the user (on this computer only). Use when the user asks "what is archi-magic", "how do I use archi-magic", "what can archi-magic do", "what can you do in Revit", "how do I use Claude with Revit", "getting started with archi-magic", "I'm new to archi-magic", "where do I start with Revit", "where is our office template", "remember where our office standards are", "change my archi-magic language", "talk to me in Chinese". NOT for general help unrelated to archi-magic or Revit, NOT for a broken setup (use am-doctor), and NOT for running the pyRevit install (use am-pyrevit7-setup).
+metadata:
+  layer: "L0"
+  app: "none"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-welcome

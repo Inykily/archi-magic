@@ -1,6 +1,13 @@
 ---
 name: am-adobe-scripting
 description: Read and safely script Adobe Illustrator 2026 and Adobe Photoshop 2026 on Windows through COM and ExtendScript. Read-only inventory first (documents, artboards, layers, links, fonts, image size, resolution, color mode), then a plan, then the user's approval, then output to NEW files in a new folder only. It never saves over a source file. A helper script runs the work in a child process with a watchdog, so a blocking Adobe dialog cannot hang the session. Use when the user asks "export the artboards", "list the layers of this .ai file", "batch resize these images in Photoshop", "convert the images to sRGB for the portfolio", "what fonts does this Illustrator file use", "are any links missing in this .ai file", "what is the color mode of this PSD". NOT for InDesign layout (use am-portfolio-layout), NOT for combining sheet PDFs (use am-pdf-set-compile), and NOT for reading review markups (use am-markup-intake).
+metadata:
+  layer: "L1"
+  app: "adobe"
+  mode: "write"
+  consumes: ""
+  produces: "image-set"
+  next: "am-portfolio-layout"
 ---
 
 # am-adobe-scripting

@@ -40,8 +40,8 @@ class Entity:
 
 
 @pytest.mark.parametrize("outcome", [
-    "committed", "offset_mismatch", "provenance_missing", "unqualified_schema", "stale_profile",
-    "modified_existing", "unrelated_add", "missing_root", "commit_changed",
+    "committed", "committed_housekeeping", "offset_mismatch", "provenance_missing", "unqualified_schema", "stale_profile",
+    "modified_existing", "modified_other_room", "unrelated_add", "missing_root", "commit_changed",
     "workflow_commit", "workflow_stale", "workflow_existing", "workflow_owned", "workflow_mapping_changed", "workflow_wall_incomplete",
 ])
 def test_room_finish_batch_checks_native_geometry_and_rolls_back_as_one_unit(monkeypatch, outcome):
@@ -87,7 +87,7 @@ def test_room_finish_batch_checks_native_geometry_and_rolls_back_as_one_unit(mon
 
         def Commit(self):
             events.append(status.Committed)
-            original_ids = {10, 20, 30, 40, 50, 1}
+            original_ids = {10, 20, 30, 40, 50, 1, 60, 61, 62}
             added = set(self.document.elements) - original_ids
             if outcome == "unrelated_add":
                 added.add(999)
@@ -97,7 +97,9 @@ def test_room_finish_batch_checks_native_geometry_and_rolls_back_as_one_unit(mon
                 created[0].values["floor-offset"] += 1
             event = NS(GetDocument=lambda: self.document, GetTransactionNames=lambda: [self.name],
                        GetAddedElementIds=lambda: [ElementId(value) for value in added],
-                       GetModifiedElementIds=lambda: [ElementId(50)] if outcome == "modified_existing" else [],
+                       GetModifiedElementIds=lambda: [ElementId(value) for value in {
+                           "modified_existing": [50], "committed_housekeeping": [60, 61],
+                           "modified_other_room": [62]}.get(outcome, [])],
                        GetDeletedElementIds=lambda: [])
             for handler in self.document.Application.DocumentChanged.handlers:
                 handler(None, event)
@@ -211,6 +213,12 @@ def test_room_finish_batch_checks_native_geometry_and_rolls_back_as_one_unit(mon
     document = NS(IsFamilyDocument=False, IsReadOnly=False, IsModifiable=False,
                   Application=NS(ShortCurveTolerance=0.01, DocumentChanged=ChangeEvent()), Regenerate=lambda: None,
                   elements={10: level(), 20: NS(UniqueId="phase"), 30: floor_type(), 40: ceiling_type(), 50: wall_type()})
+    room_class = type("RoomClass", (), {})
+    db.Architecture = NS(Room=room_class)
+    reviewed_room, other_room = room_class(), room_class()
+    reviewed_room.UniqueId, other_room.UniqueId = "room", "other-room"
+    housekeeping = type("Element", (), {"Category": None, "GetType": lambda self: NS(Name="Element")})()
+    document.elements.update({60: reviewed_room, 61: housekeeping, 62: other_room})
     document.GetElement = lambda element_id: (
         next((item for item in document.elements.values() if getattr(item, "UniqueId", None) == element_id), None)
         if isinstance(element_id, str) else document.elements.get(element_id.Value)
@@ -391,7 +399,7 @@ def test_room_finish_batch_checks_native_geometry_and_rolls_back_as_one_unit(mon
         return
     receipt = placement.place_room_finishes(document, pieces)
     assert not document.Application.DocumentChanged.handlers
-    if outcome == "committed":
+    if outcome in ("committed", "committed_housekeeping"):
         assert events == ["started", "committed"] and receipt["status"] == "ok"
         assert group_events == ["started", "committed"]
         assert receipt["added_sketch_element_ids"] == ["210", "211", "300", "301"]
@@ -399,8 +407,8 @@ def test_room_finish_batch_checks_native_geometry_and_rolls_back_as_one_unit(mon
         assert [json.loads(item.record.value)["kind"] for item in created] == ["floor", "ceiling", "wall"]
         assert created[-1].values["bounding"] == 0 and created[-1].joins == [False, False]
     else:
-        post_commit = outcome in ("modified_existing", "unrelated_add", "missing_root", "commit_changed")
+        post_commit = outcome in ("modified_existing", "modified_other_room", "unrelated_add", "missing_root", "commit_changed")
         assert receipt["target_rollback_verified"] is True and not created
         assert events == ["started", "committed" if post_commit else "rolled-back"]
         assert group_events == ["started", "rolled-back"]
-        assert sorted(document.elements) == [10, 20, 30, 40, 50]
+        assert sorted(document.elements) == [10, 20, 30, 40, 50, 60, 61, 62]

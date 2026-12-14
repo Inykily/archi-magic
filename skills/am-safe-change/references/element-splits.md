@@ -46,7 +46,7 @@ After the separate deletion approval, run `probe_element_split.py` in dry-run mo
 
 ## Apply a wall or column split (issue #151)
 
-Status: **not run in Revit.** The apply logic has tests with fake objects. The Revit calls need the live check below. Tell the user this before the first real run. Issue #151 stays open until the live check passes.
+Status: **partly verified live** (Live check on a copy of the default template: Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython engine). The evidence query works for walls and a point-located column. The dry run now splits the walls and the column up to the reviewed readback, then stops and rolls back: the readback differs from the approval (an empty adjustment list), and Revit reports helper elements and, for the column, one deleted element. No split is verified as kept yet. Issue #151 stays open.
 
 Scope: walls and straight vertical columns, split at levels. The script stops when a floor is in the scope. A floor split deletes and recreates the floor, so a floor needs the reviewed replacement trial above. Splitting at a grid is not done by this script.
 

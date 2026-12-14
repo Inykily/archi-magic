@@ -49,6 +49,9 @@ param(
     [switch]$LibraryOnly          # test hook: define the functions, run nothing
 )
 Set-StrictMode -Version Latest
+
+# Shared watched-process runner (a checked copy of scripts/lib/am-run-watched.ps1).
+. (Join-Path $PSScriptRoot 'lib\am-run-watched.ps1')
 $ErrorActionPreference = 'Stop'
 
 $ManualHint = 'Export the summary from Revu by hand instead: open the PDF in Revu, open the Markups list, choose Summary, and save it as CSV or XML. Then run: python bluebeam_summary.py <file>. The skill reads that file.'
@@ -110,44 +113,12 @@ function New-PageCountScript([string]$PdfPath) {
 }
 
 # Run the engine with the script on standard input. Watchdog: end only the child
-# that this function started. Returns an object: ExitCode, Stdout, Stderr, TimedOut, Pid.
+# that this function started (shared runner, scripts/lib/am-run-watched.ps1).
+# Returns an object: ExitCode, Stdout, Stderr, TimedOut, Pid.
 function Invoke-Engine([string]$Exe, [string]$ArgText, [string]$StdinText, [int]$Seconds) {
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $Exe
-    $psi.Arguments = $ArgText
-    $psi.UseShellExecute = $false
-    $psi.RedirectStandardInput = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.CreateNoWindow = $true
-    $p = [System.Diagnostics.Process]::Start($psi)
-    $childId = $p.Id
-    $timedOut = $false
-    try {
-        $so = $p.StandardOutput.ReadToEndAsync()
-        $se = $p.StandardError.ReadToEndAsync()
-        try {
-            $p.StandardInput.Write($StdinText)
-            $p.StandardInput.Close()
-        } catch { }   # the child may end before it reads all input
-        if (-not $p.WaitForExit($Seconds * 1000)) {
-            $timedOut = $true
-            try { $p.Kill() } catch { }
-            [void]$p.WaitForExit(5000)
-        } else {
-            $p.WaitForExit()   # flush the output readers
-        }
-        $out = ''
-        $err = ''
-        if ($so.Wait(5000)) { $out = $so.Result }
-        if ($se.Wait(5000)) { $err = $se.Result }
-        $code = -1
-        if ($p.HasExited) { $code = $p.ExitCode }
-        return New-Object psobject -Property @{
-            ExitCode = $code; Stdout = $out; Stderr = $err; TimedOut = $timedOut; Pid = $childId
-        }
-    } finally {
-        $p.Dispose()
+    $r = Invoke-CliWatched -Exe $Exe -ArgumentString $ArgText -TimeoutSec $Seconds -StdinText $StdinText
+    return New-Object psobject -Property @{
+        ExitCode = $r.ExitCode; Stdout = $r.Stdout; Stderr = $r.Stderr; TimedOut = $r.TimedOut; Pid = $r.ProcId
     }
 }
 

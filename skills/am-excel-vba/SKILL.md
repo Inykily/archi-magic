@@ -1,6 +1,13 @@
 ---
 name: am-excel-vba
 description: Read, check and safely edit the VBA macros in an Excel macro workbook (.xlsm, .xlsb, .xlam, .xls) that architects use beside Revit, for example a keynote master or a sheet list. It finds the workbook in shallow folders, prints every VBA module without Excel and without extra packages, flags modules without Option Explicit and likely undeclared variables, previews each code edit as a diff, and applies an approved edit to a new copy in a hidden Excel with macros disabled, then reads the copy back. It never changes the source workbook and never changes Excel security settings. Use when the user asks "fix my Excel macro", "Compile error Variable not defined", "show the VBA code in this workbook", "dump the macros", "check this xlsm for errors", or "edit the VBA in this workbook". NOT for Excel cell data or tables (use am-markup-intake for a project document, or the xlsx skill), NOT for keynote text files (use am-shared-text-check), and NOT for Revit model changes (use am-safe-change).
+metadata:
+  layer: "L1"
+  app: "office"
+  mode: "write"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-excel-vba

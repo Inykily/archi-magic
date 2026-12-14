@@ -41,5 +41,17 @@ $AmSharedFiles = @(
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-model-health/tests/test_script_loader.py' },
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-param-qa/tests/test_script_loader.py' },
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-safe-change/tests/test_script_loader.py' },
-    @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-workset-audit/tests/test_script_loader.py' }
+    @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-workset-audit/tests/test_script_loader.py' },
+    # Hand-off files (docs/plans/2026-12-13-skill-family-tree.md, section 3). One writer and reader; the
+    # scripts/lib file is the source. Each skill that writes or reads a hand-off holds a copy.
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-markup-intake/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-model-health/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-safe-change/scripts/handoff.py' },
+    # Phase 3: watched runner
+    # Watched child process runner (ConvertTo-ArgString, Invoke-CliWatched). Every app helper uses its own
+    # copy. scripts/revit-auto-test.ps1 lives in the repo and dot-sources the source directly.
+    @{ Source = 'scripts/lib/am-run-watched.ps1'; Copy = 'skills/am-adobe-scripting/scripts/lib/am-run-watched.ps1' },
+    @{ Source = 'scripts/lib/am-run-watched.ps1'; Copy = 'skills/am-autocad-scripting/scripts/lib/am-run-watched.ps1' },
+    @{ Source = 'scripts/lib/am-run-watched.ps1'; Copy = 'skills/am-sketchup-scripting/scripts/lib/am-run-watched.ps1' },
+    @{ Source = 'scripts/lib/am-run-watched.ps1'; Copy = 'skills/am-markup-intake/scripts/lib/am-run-watched.ps1' }
 )

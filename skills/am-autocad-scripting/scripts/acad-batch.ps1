@@ -42,6 +42,9 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Shared watched-process runner (a checked copy of scripts/lib/am-run-watched.ps1).
+. (Join-Path $PSScriptRoot 'lib\am-run-watched.ps1')
+
 function Find-AccoreConsole {
     # Newest AutoCAD year first. -Base is a test hook.
     param([string]$Base = '')
@@ -238,20 +241,10 @@ function Test-OutputFolder {
 function Invoke-AcadChild {
     # Runs one child process with a watchdog. On timeout, ends that child tree only.
     param([string]$ExePath, [string[]]$Arguments, [string]$LogPath, [int]$TimeoutSec = 300)
-    $sw = [Diagnostics.Stopwatch]::StartNew()
-    $p = Start-Process -FilePath $ExePath -ArgumentList $Arguments -PassThru -NoNewWindow -RedirectStandardOutput $LogPath
-    $null = $p.Handle
-    $timedOut = $false
-    if (-not $p.WaitForExit($TimeoutSec * 1000)) {
-        $timedOut = $true
-        & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null
-        $null = $p.WaitForExit(10000)
-    } else {
-        $p.WaitForExit()
-    }
+    $r = Invoke-CliWatched -Exe $ExePath -ArgumentString (@($Arguments) -join ' ') -TimeoutSec $TimeoutSec -StdoutFile $LogPath
     $code = $null
-    if (-not $timedOut) { $code = $p.ExitCode }
-    return [pscustomobject]@{ ExitCode = $code; TimedOut = $timedOut; Seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1); LogPath = $LogPath; Pid = $p.Id }
+    if (-not $r.TimedOut) { $code = $r.ExitCode }
+    return [pscustomobject]@{ ExitCode = $code; TimedOut = $r.TimedOut; Seconds = $r.ElapsedSec; LogPath = $LogPath; Pid = $r.ProcId }
 }
 
 function Read-LogProblems {

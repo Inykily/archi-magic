@@ -1,6 +1,13 @@
 ---
 name: am-floor-drain
 description: "Use to add floor drains to the toilet rooms on one Revit floor plan (for example \"put floor drains on the 3rd floor\"). Single-user rooms: the drain goes in the corner between the WC (water closet) and the nearer side wall (or, on request, in front of the WC, snapped to the floor tile grid). Multi-stall rooms: one drain in a corner of the lavatory alcove (or in a stall aisle), out of sight from the entry door. It dry runs first, then Keep/Discard in Revit. NOT for roof drains, shower drains, area drains, or other plumbing families, and NOT for reading a model (use am-model-health)."
+metadata:
+  layer: "L3"
+  app: "revit"
+  mode: "write"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-floor-drain

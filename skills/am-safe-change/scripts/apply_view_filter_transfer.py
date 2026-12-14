@@ -4,7 +4,7 @@
 run_modify: dry run first, then the real run with the same inputs.
 The plan and the preview come from scripts/view_filter_transfer_preview.py
 (run it on the saved read of scripts/read_view_filter_graphics.py).
-See recipes/view-filter-transfer.md.
+See recipes/graphics-and-materials/view-filter-transfer.md.
 
 inputs, mode "apply" (default):
     {"plan": {...view-filter-transfer-plan...}, "preview": {...change-preview...},

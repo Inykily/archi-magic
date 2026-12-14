@@ -1,6 +1,13 @@
 ---
 name: am-markup-intake
 description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Can also publish the tracker as a private claude.ai artifact (row status, assignee, comments, CSV) after the user agrees. Also answers one written review comment (RFI style): "how do I answer this review comment", "I did not understand this RFI comment". Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
+metadata:
+  layer: "L2"
+  app: "bluebeam"
+  mode: "read"
+  consumes: ""
+  produces: "tracker"
+  next: "am-safe-change am-issue-board"
 ---
 
 # am-markup-intake
@@ -112,6 +119,7 @@ Use this when the user has a Bluebeam PDF, or a Markup Summary export (CSV or XM
 11. **Hand off.**
     - Rows with the next step "Model change -> am-safe-change" go to `am-safe-change`, one change at a time, with its preview and the Revit Keep/Discard. This skill never changes the model. A pasted prompt such as "Apply tracker rows 3, 5, 8 with am-safe-change" names rows by their `n` in `tracker.json`. Look each one up there.
     - Rows with the next step "Check in model (read-only)" are questions that name a room, door, window, grid, detail or sheet. Look up the answer with a read-only `run_query` (never `run_modify`), as in step 6. Then give the user the answer for the reviewer.
+    - Write the `tracker` hand-off for the next skill, after the list is confirmed. Read [references/handoff.md](references/handoff.md) first.
     - Other rows stay a checklist: drawing edits, answers to reviewers, RFIs (requests for information) to consultants.
     - Ask with AskUserQuestion: **Save the tracker next to the markups (Recommended)** copies `tracker.csv`, `tracker.json` and `tracker.html` to the markup folder (and `tracker.artifact.json` and `tracker.artifact-keys.json`, if you published) / **Keep it in the work folder only**. Without the two artifact files in the markup folder, the next run publishes a new page, not a new version of the same page.
 

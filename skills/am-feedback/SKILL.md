@@ -1,6 +1,13 @@
 ---
 name: am-feedback
 description: Look back over a session of any architect work (Revit, Rhino, PDF sets, Word and Excel, research, email), find what cost time or went wrong or what archi-magic is missing, remove private data, check for duplicates, and post a GitHub issue (or comment) on the archi-magic repo after the user says yes, or by itself in auto-post mode after more than 10 approved posts. Use when the user asks to "send feedback to archi-magic", "reflect on this session", "report this to the archi-magic team", or "post what went wrong to GitHub", or types /am-feedback. Also use when the user requests feedback about a saved session incident. NOT for fixing the problem itself (use am-doctor for a broken setup) and NOT for changing the Revit model (use am-safe-change).
+metadata:
+  layer: "L0"
+  app: "none"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-feedback
