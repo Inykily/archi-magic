@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import stat
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -34,8 +35,8 @@ def fake_reparse(monkeypatch, *bad):
     def lstat(path, *args, **kwargs):
         info = real(path, *args, **kwargs)
         if os.path.normcase(str(path)) in names:
-            values = list(info)
-            return os.stat_result(values, {"st_file_attributes": REPARSE})
+            # os.stat_result has no st_file_attributes field off Windows, so use a plain object.
+            return SimpleNamespace(st_mode=info.st_mode, st_file_attributes=REPARSE)
         return info
 
     monkeypatch.setattr(staging.os, "lstat", lstat)
