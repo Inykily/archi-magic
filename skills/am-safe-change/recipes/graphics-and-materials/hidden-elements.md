@@ -12,3 +12,5 @@ Use the active graphical view. Select the scope by element IDs or up to five top
 8. Read the same scope after Keep. Run `python hidden_elements_preview.py compare preview.json kept-read.json`. After Discard, run the baseline check on a fresh read. Verify visible elements separately in Revit.
 
 The report covers configured host-view hides. Other conditions can still hide an element. It does not assess linked geometry, imports, temporary overrides, or rendered visibility.
+
+Live check (Revit 2026 build 26.5.10.38, pyRevit 7.0.0, IronPython 2.7, throwaway template copy): the report separated a direct hide, a filter hide and a template-controlled category hide. A direct unhide through `apply` kept the filter and template hides. The category and filter unhide actions are not verified in Revit.

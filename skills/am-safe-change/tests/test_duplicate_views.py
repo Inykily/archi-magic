@@ -29,6 +29,11 @@ class View:
         self.controls = [Id(-1)]
         self.children = []
         self.parent = Id(-1)
+        self.Category = None
+        self.OwnerViewId = Id(-1)
+
+    def GetType(self):
+        return NS(FullName="Autodesk.Revit.DB.ViewPlan")
 
     def GetTemplateParameterIds(self):
         return self.controls
@@ -291,6 +296,92 @@ def write_runtime(runtime, monkeypatch):
     return main, document
 
 
+class Internal:
+    """An internal element that Revit 2026 adds with a view duplicate (live check, #143)."""
+    def __init__(self, key, kind, category=None, owner=-1):
+        self.Id, self.OwnerViewId = Id(key), Id(owner)
+        self.Category = NS(Id=Id(category)) if category is not None else None
+        self._kind = kind
+
+    def GetType(self):
+        return NS(FullName=self._kind)
+
+
+ELEMENT = "Autodesk.Revit.DB.Element"
+INTERNAL_KINDS = [
+    (ELEMENT, None, -1), ("Autodesk.Revit.DB.SketchPlane", None, 100),
+    ("Autodesk.Revit.DB.SunAndShadowSettings", -2009609, 100), (ELEMENT, -2009609, 100),
+    (ELEMENT, -2000055, -1),
+]
+
+
+def add_internal(document, monkeypatch, extra=()):
+    """Make the fake duplicate add the five internal kinds, as Revit 2026 does, plus any extra element."""
+    def duplicate(_mode):
+        document.elements[100] = View(100, "Native fallback")
+        document.added.append(100)
+        for offset, (kind, category, owner) in enumerate(list(INTERNAL_KINDS) + list(extra), 101):
+            document.elements[offset] = Internal(offset, kind, category, owner)
+            document.added.append(offset)
+        return Id(100)
+    monkeypatch.setattr(document.elements[9], "Duplicate", duplicate, raising=False)
+
+
+def test_internal_revit_elements_are_listed_not_rejected(write_runtime, monkeypatch):
+    _, document = write_runtime
+    add_internal(document, monkeypatch)
+    document.elements[200] = Internal(200, ELEMENT)
+    document.modified = [200]
+    result = apply_request(write_runtime)
+    assert result["status"] == "ok", result
+    receipt = json.loads(result["receipt_json"])
+    assert receipt["housekeeping"] == {"added": ["101", "102", "103", "104", "105"], "modified": ["200"]}
+    assert receipt["changes"]["modified"] == ["200"]
+
+
+@pytest.mark.parametrize("stray", [
+    (ELEMENT, -2000011, -1),                          # a model element with a real category (a wall)
+    ("Autodesk.Revit.DB.Wall", None, -1),             # a model class
+    ("Autodesk.Revit.DB.SketchPlane", None, 555),     # owned by a view outside the batch
+    (ELEMENT, -2009609, -1),                          # sun path element outside the new view
+])
+def test_stray_added_element_still_stops_the_run(write_runtime, monkeypatch, stray):
+    _, document = write_runtime
+    add_internal(document, monkeypatch, extra=[stray])
+    assert apply_request(write_runtime)["status"] == "stopped"
+    assert set(document.elements) == {8, 9}
+
+
+def test_stray_modified_element_still_stops_the_run(write_runtime, monkeypatch):
+    _, document = write_runtime
+    add_internal(document, monkeypatch)
+    document.elements[200] = Internal(200, ELEMENT, -2000011)
+    document.modified = [200]
+    assert apply_request(write_runtime)["status"] == "stopped"
+
+
+def test_internal_element_count_is_capped(write_runtime, monkeypatch):
+    _, document = write_runtime
+    add_internal(document, monkeypatch, extra=[(ELEMENT, None, -1)] * 8)
+    assert apply_request(write_runtime)["status"] == "stopped"
+
+
+def test_dry_run_record_accepts_listed_internal_elements(write_runtime, monkeypatch):
+    _, document = write_runtime
+    add_internal(document, monkeypatch)
+    plan, display = preview.compute(read(write_runtime, mode="plain"))
+    result = apply_request(write_runtime, plan, display)
+    added = [{"id": 100 + index} for index in range(6)]
+    record = rollback_record("dry_run", "view-dry-run", result, {
+        "added_count": 6, "added": added, "modified_count": 0, "deleted_count": 0,
+        "by_category": {"Views": 6}, "other_documents": [],
+    })
+    assert preview.verify_dry_run(plan, record)["housekeeping"]["added"] == ["101", "102", "103", "104", "105"]
+    record["changes"]["added"] = added[:-1] + [{"id": 777}]
+    with pytest.raises(ValueError, match="runtime change record"):
+        preview.verify_dry_run(plan, record)
+
+
 def apply_request(runtime, plan=None, display=None):
     if plan is None:
         plan, display = preview.compute(read(runtime, mode="plain"))
@@ -458,7 +549,7 @@ def test_dependent_marker_must_point_to_new_view_in_reviewed_host(write_runtime,
         view.ViewTemplateId = Id(8)
         primary.children.append(new_id)
         document.elements[101] = NS(Id=Id(101), UniqueId="marker-101", ViewSpecific=True, OwnerViewId=Id(12),
-                                    Category=NS(Id=Id(-200)), target=Id(9) if marker_case == "wrong_target" else new_id)
+                                    Category=NS(Id=Id(-200)), GetType=lambda: NS(FullName="Autodesk.Revit.DB.FamilyInstance"), target=Id(9) if marker_case == "wrong_target" else new_id)
         document.added.append(101)
         return new_id
 

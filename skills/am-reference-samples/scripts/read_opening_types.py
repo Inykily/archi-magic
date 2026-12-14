@@ -25,6 +25,14 @@ def element_id(identifier):
         return str(identifier.IntegerValue)
 
 
+def element_name(element):
+    """Element.Name raises AttributeError on a type in IronPython (Revit 2026 live check, #147)."""
+    try:
+        return element.Name
+    except AttributeError:
+        return DB.Element.Name.GetValue(element)
+
+
 def dimension(owner, parameter, include_display=True):
     value = owner.get_Parameter(parameter)
     if value is None:
@@ -40,14 +48,14 @@ def dimension(owner, parameter, include_display=True):
 
 
 def opening_type(symbol, key, label, width_param, height_param):
-    if not isinstance(symbol, DB.FamilySymbol) or not symbol.UniqueId or not symbol.FamilyName or not symbol.Name:
+    if not isinstance(symbol, DB.FamilySymbol) or not symbol.UniqueId or not symbol.FamilyName or not element_name(symbol):
         raise ValueError("A placed opening type could not be identified.")
     parameter = symbol.get_Parameter(DB.BuiltInParameter.ALL_MODEL_TYPE_MARK)
     if parameter is not None and parameter.StorageType != DB.StorageType.String:
         raise ValueError("A type mark has an unexpected storage type.")
     mark = parameter.AsString() if parameter is not None and parameter.HasValue else None
     return {"id": key, "uid": str(symbol.UniqueId), "category": label,
-            "family": symbol.FamilyName, "type": symbol.Name, "type_mark": mark,
+            "family": symbol.FamilyName, "type": element_name(symbol), "type_mark": mark,
             "width": dimension(symbol, width_param), "height": dimension(symbol, height_param),
             "placements": 0, "instance_dimension_counts": {"width": 0, "height": 0},
             "instance_dimension_ranges_ft": {"width": None, "height": None},
@@ -289,7 +297,7 @@ def layout_snapshot(document, request, target, types, clock):
     return {"source_legend_id": source_id, "source_legend_uid": source["uid"], "source_scale": source["scale"],
             "source_frame": {key: source[key] for key in ("origin_ft", "right", "up")},
             "seed": seeds[0], "title_block_category_id": str(int(DB.BuiltInCategory.OST_TitleBlocks)),
-            "text_type": {"id": text_id, "uid": str(text_type.UniqueId), "name": text_type.Name},
+            "text_type": {"id": text_id, "uid": str(text_type.UniqueId), "name": element_name(text_type)},
             "target_graphics": graphics, "sheet_placements": sheet_placements(document, target["id"], clock, budget),
             "front_elevation_coverage": coverage_report(types, target["components"],
                                                         target["directions_verified_for_year"], front_only=True)}
