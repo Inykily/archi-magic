@@ -113,11 +113,11 @@ def test_same_second_does_not_overwrite(runs):
 # --- privacy ------------------------------------------------------------------
 
 def test_document_hash_has_no_title_or_path(runs):
-    title = "Secret Tower Phase 2"
-    path = "C:/Users/someone/Secret Tower Phase 2.rvt"
+    title = "Example Building B"
+    path = "D:/models/Example Building B.rvt"
     p = H.write("am-model-health", "findings", [], document_id=title + "|" + path, now=at(2))
     raw = Path(p).read_text(encoding="utf-8")
-    assert "Secret" not in raw and "someone" not in raw and ".rvt" not in raw
+    assert "Example" not in raw and "models" not in raw and ".rvt" not in raw
     data = json.loads(raw)
     expect = "sha256:" + hashlib.sha256((title + "|" + path).encode("utf-8")).hexdigest()
     assert data["source"]["document"] == expect
