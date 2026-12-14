@@ -31,6 +31,28 @@ Facts come from `providers-research.md` (2026-12-12). The Cursor docs could not 
 - Restart Cursor after a change.
 - Rhino: no source says how to register rhino-mcp in Cursor. Add the entry from `providers/shared/mcp-servers.json` to `mcp.json` by hand (unconfirmed).
 
+## Usage guard
+
+The usage guard watches your plan limits and asks the agent to wrap up before a limit. It is a soft guard. It never blocks a tool or a prompt.
+
+**Cursor has no hook entry for it.** Each way to add text by hook is broken, or it costs usage:
+
+- A `sessionStart` or `postToolUse` hook can return `additional_context`. Forum reports say the text never reaches the model (unconfirmed).
+- A `beforeSubmitPrompt` hook cannot add context (unconfirmed).
+- A `stop` hook can return `followup_message`. Cursor sends it as a new user message. That costs one model turn and can loop (unconfirmed).
+
+**The rule reaches the model without a hook.** `archi-magic.mdc` (always apply) or the `AGENTS.md` block points to `providers/shared/ARCHI-MAGIC.md`. That file holds the usage guard line and the path of `hooks/usage-guard/RULES.md`.
+
+**There is no usage source.** The CLI `/usage` panel is interactive. The dashboard is a web page. No file or JSON gives the numbers (unconfirmed). So the agent asks you for the numbers of the usage page (the settings page or the web dashboard). It records only a percent that is clearly percent used. It records nothing for a monthly budget amount. The command:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File hooks\usage-guard\usage-guard.ps1 -Record -Weekly <percent> -WeeklyResetsAt <iso> -Source user -Adapter cursor
+```
+
+**Resume is a notice.** Cursor has no local timer. The agent tells you the reset time and the handoff note path. After the reset, run `agent resume` in the project folder (unconfirmed).
+
+**Opt out:** set `ARCHI_MAGIC_NO_USAGE_GUARD=1`, or run `usage-guard.ps1 -Disable`.
+
 ## Quick start
 
 1. Install pyRevit 7 (skill `am-pyrevit7-setup`).
