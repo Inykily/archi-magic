@@ -514,3 +514,95 @@ def test_new_outer_failure_or_other_document_prevents_dry_run_verification(write
     record["changes"]["other_documents"] = [{"deleted_count": 1}]
     with pytest.raises(ValueError, match="exactly the approved deletions"):
         preview.check_runtime_receipt(plan, record, "rolled_back")
+
+
+def test_live_revit_2026_self_dependents_and_empty_mep_model_stay_eligible(runtime):
+    """Live check (issue #139): Revit 2026 lists the element itself and bare data elements as dependents,
+    and returns an MEPModel with no connector manager for plain furniture."""
+    script, document = runtime
+    internal = type("Element", (), {"Category": None, "GetType": lambda self: NS(Name="Element")})()
+    document.elements[900] = internal
+    for item in (document.elements[1], document.elements[2]):
+        item.MEPModel = NS(ConnectorManager=None)
+        item.GetDependentElements = lambda _, item=item: [item.Id, Id(900)]
+    snapshot = read(runtime, DUPLICATE, 1, 2)
+    assert snapshot["elements"]["1"]["eligible"] and snapshot["elements"]["2"]["eligible"]
+    assert not preview.compute(snapshot)[0]["blocked"]
+    # A real dependent (an element with a category) still blocks the repair.
+    document.elements[901] = NS(Category=NS(Id=Id(-9)), GetType=lambda: NS(Name="IndependentTag"))
+    document.elements[2].GetDependentElements = lambda _: [Id(2), Id(901)]
+    assert not read(runtime, DUPLICATE, 1, 2)["elements"]["2"]["eligible"]
+    # A real MEP instance (connector manager present) still blocks the repair.
+    document.elements[2].GetDependentElements = lambda _: [Id(2)]
+    document.elements[2].MEPModel = NS(ConnectorManager=object())
+    assert not read(runtime, DUPLICATE, 1, 2)["elements"]["2"]["eligible"]
+
+
+def test_live_revit_2026_ifc_guid_is_ignored_when_comparing_duplicates(runtime):
+    """Live check (issue #139): every element has its own IfcGUID, so it must not block a duplicate pair."""
+    _, document = runtime
+    for item in (document.elements[1], document.elements[2]):
+        item.Parameters = list(Instance.Parameters) + [
+            NS(Id=Id(-1019000), StorageType="String", IsShared=False, HasValue=True,
+               AsString=lambda item=item: "guid-%d" % item.Id.Value)]
+    snapshot = read(runtime, DUPLICATE, 1, 2)
+    assert all(row[0] != "-1019000" for row in snapshot["elements"]["1"]["equivalence"]["parameters"])
+    plan, _ = preview.compute(snapshot)
+    assert not plan["blocked"] and plan["steps"][0]["remove_id"] == "2"
+    document.elements[2].Parameters[0] = NS(Id=Id(50), StorageType="String", IsShared=False, HasValue=True,
+                                            AsString=lambda: "Other")
+    assert preview.compute(read(runtime, DUPLICATE, 1, 2))[0]["blocked"]
+
+
+def test_digest_drops_float_text_noise_that_differs_between_engines():
+    """Live check (issue #139): IronPython writes 22.6 as 22.600000000000001, CPython as 22.6.
+    The digest turns each float into 12 significant digits, so both engines give the same digest."""
+    assert preview.canonical_numbers({"a": [22.600000000000001, 0.1 + 0.2], "n": 3, "ok": True}) == {
+        "a": ["f:22.6", "f:0.3"], "n": 3, "ok": True}
+    # IronPython 2.7 prints "%.12g" % 15.248119212962649 as 15.2481192130 (trailing zero kept).
+    assert [preview.float_text(v) for v in (15.248119212962649, 5.0, -0.0, 1e-17, 1.5e20)] == [
+        "f:15.248119213", "f:5", "f:0", "f:1e-17", "f:1.5e20"]
+    assert preview.snapshot_digest({"x": 22.6}) != preview.snapshot_digest({"x": 22.7})
+    assert preview.snapshot_digest({"x": 3}) != preview.snapshot_digest({"x": True})
+
+
+def test_live_revit_2026_deletes_the_internal_data_element_with_the_removal(writer):
+    """Live check (issue #139): Revit 2026 deletes a bare data element together with a duplicate."""
+    _, doc = writer
+    doc.elements[900] = type("Element", (), {"Category": None, "GetType": lambda self: NS(Name="Element")})()
+    for item in (doc.elements[1], doc.elements[2]):
+        item.GetDependentElements = lambda _, item=item: [item.Id] + ([Id(900)] if 900 in doc.elements else [])
+
+    def delete(native_id):
+        doc.elements.pop(native_id.Value)
+        doc.elements.pop(900, None)
+        doc.deleted.extend([native_id, Id(900)])
+        doc.warnings[:] = [row for row in doc.warnings
+                           if native_id.Value not in {member.Value for member in row.GetFailingElements()}]
+        return [native_id, Id(900)]
+
+    doc.Delete = delete
+    result = apply_plan(writer)
+    assert result["status"] == "ok", result
+    assert json.loads(result["receipt_json"])["deleted"] == ["2"]
+    assert 1 in doc.elements and 2 not in doc.elements
+
+
+def test_verifier_accepts_only_the_internal_deletions_that_the_receipt_names(writer):
+    """Live check (issue #139): the runtime record lists the data element that Revit deleted with the removal."""
+    script, doc = writer
+    plan, display = preview.compute(read(writer, DUPLICATE, 1, 2))
+    receipt = script["main"](doc, {"mode": "apply", "plan": plan, "preview": display})
+    payload = json.loads(receipt["receipt_json"])
+    assert payload["deleted_internal"] == []
+    payload["deleted_internal"] = ["900"]
+    record = wrap_repair({"status": "ok", "receipt_json": json.dumps(payload)}, "rolled_back")
+    record["changes"].update(deleted_count=2, deleted=[2, 900])
+    assert preview.check_runtime_receipt(plan, record, "rolled_back")["deleted_internal"] == ["900"]
+    record["changes"].update(deleted_count=2, deleted=[2, 901])
+    with pytest.raises(ValueError, match="exactly the approved deletions"):
+        preview.check_runtime_receipt(plan, record, "rolled_back")
+    payload["deleted_internal"] = ["2"]
+    record = wrap_repair({"status": "ok", "receipt_json": json.dumps(payload)}, "rolled_back")
+    with pytest.raises(ValueError, match="invalid internal deletion"):
+        preview.check_runtime_receipt(plan, record, "rolled_back")

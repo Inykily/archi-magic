@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Placement transaction for reviewed room finishes, pending native host qualification."""
+"""Placement transaction for reviewed room finishes (floor placement qualified live in Revit 2026)."""
 
 import json
 import math
@@ -116,11 +116,23 @@ def finish_sketch_dependencies(document, element):
     return ids
 
 
+def reviewed_modification(document, identifier, room_uids):
+    """Allow only what Revit changes by itself when a finish is added: a reviewed room, or bare housekeeping data."""
+    element = document.GetElement(native_id(identifier))
+    if element is None:
+        return False
+    if isinstance(element, DB.Architecture.Room):
+        return str(element.UniqueId) in room_uids
+    return getattr(element, "Category", 0) is None and element.GetType().Name == "Element"
+
+
 def checked_commit(document, pieces, receipts, changes, schema, field):
     if len(changes) != 1 or changes[0] is None:
         raise ValueError("Revit did not report the reviewed finish transaction.")
     added, modified, deleted = changes[0]
-    if (modified - added) or deleted:
+    room_uids = {piece["room_uid"] for piece in pieces}
+    # Live check, Revit 2026: a new floor also modifies its room and two internal data elements.
+    if deleted or not all(reviewed_modification(document, item, room_uids) for item in modified - added):
         raise ValueError("The finish transaction changed an existing element.")
     roots = {receipt["id"] for receipt, _ in receipts}
     dependencies = set()

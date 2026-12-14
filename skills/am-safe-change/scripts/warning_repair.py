@@ -83,10 +83,16 @@ def writable(state):
                              and state[1] in ("CurrentWithCentral", "NotYetInCentral"))
 
 
+# BuiltInParameter.IFC_GUID: Revit gives each element its own value, so two true duplicates always differ here.
+IFC_GUID_PARAMETER = -1019000
+
+
 def typed_parameters(element, budget, clock):
     rows = []
     for parameter in element.Parameters:
         clock_check(clock)
+        if parameter.Id.Value == IFC_GUID_PARAMETER:
+            continue
         budget["parameters"] -= 1
         if budget["parameters"] < 0:
             raise ValueError("More than 4,000 parameter values in the repair batch.")
@@ -105,14 +111,33 @@ def typed_parameters(element, budget, clock):
     return sorted(rows, key=lambda row: json.dumps(row, ensure_ascii=True, allow_nan=False))
 
 
-def empty_relationships(element, budget, clock):
+def is_internal_element(element):
+    # Revit 2026 lists the element itself and bare data elements (no category, no name) as dependents.
+    return element is not None and getattr(element, "Category", 0) is None and element.GetType().Name == "Element"
+
+
+def empty_relationships(document, element, budget, clock):
     dependents = element.GetDependentElements(None)
     entities = element.GetEntitySchemaGuids()
     clock_check(clock)
     budget["relationships"] -= len(dependents) + len(entities)
     if budget["relationships"] < 0:
         raise ValueError("More than 4,000 relationship records in the repair batch.")
-    return not len(dependents) and not len(entities)
+    real = [item for item in dependents
+            if item.Value != element.Id.Value and not is_internal_element(document.GetElement(item))]
+    return not real and not len(entities)
+
+
+def internal_dependents(document, element):
+    """Keys of the bare data elements that Revit deletes together with this element (live check, Revit 2026)."""
+    return set(key(item) for item in element.GetDependentElements(None)
+               if item.Value != element.Id.Value and is_internal_element(document.GetElement(item)))
+
+
+def has_connectors(element):
+    # Live check, Revit 2026: MEPModel is an object (not None) for plain furniture. Only a connector manager marks MEP.
+    model = element.MEPModel
+    return model is not None and model.ConnectorManager is not None
 
 
 def furniture_state(document, element):
@@ -122,7 +147,7 @@ def furniture_state(document, element):
             or element.Symbol is None or element.Symbol.Family.IsInPlace
             or element.Symbol.Family.FamilyPlacementType != DB.FamilyPlacementType.OneLevelBased
             or element.Host is not None or element.HostFace is not None or element.SuperComponent is not None
-            or element.MEPModel is not None or len(element.GetSubComponentIds())):
+            or has_connectors(element) or len(element.GetSubComponentIds())):
         return None
     level = document.GetElement(element.LevelId)
     if not isinstance(level, DB.Level):
@@ -175,7 +200,7 @@ def describe_element(document, value, recipe, budget, clock):
         return {"eligible": False}
     result = {"uid": str(element.UniqueId), "recipe": recipe, "eligible": False}
     if (element.Pinned or element.ViewSpecific or element.GroupId.Value != -1
-            or element.AssemblyInstanceId.Value != -1 or not empty_relationships(element, budget, clock)):
+            or element.AssemblyInstanceId.Value != -1 or not empty_relationships(document, element, budget, clock)):
         return result
     if recipe == "duplicate-furniture":
         shape = furniture_state(document, element)
@@ -427,6 +452,7 @@ def apply(document, plan, display, approved_borrowing):
     expected_keepers = {step["keep_id"]: snapshot["elements"][step["keep_id"]] for step in plan["steps"]}
     application = document.Application
     events = []
+    allowed_deleted = set(removals)
 
     def record_change(_sender, event):
         try:
@@ -439,7 +465,7 @@ def apply(document, plan, display, approved_borrowing):
                 return
             added, modified = event.GetAddedElementIds(), event.GetModifiedElementIds()
             deleted = event.GetDeletedElementIds()
-            if len(added) or len(modified) or len(deleted) != len(removals):
+            if len(added) or len(modified):
                 events.append("unexpected")
                 return
             events.append({key(item) for item in deleted})
@@ -467,8 +493,10 @@ def apply(document, plan, display, approved_borrowing):
                 if state != live_ownership[item] or not writable(state):
                     raise ValueError("Ownership or central state changed before deletion.")
                 clock_check(clock)
-                deleted = document.Delete(element.Id)
-                if len(deleted) != 1 or key(next(iter(deleted))) != item:
+                extras = internal_dependents(document, element)
+                allowed_deleted.update(extras)
+                deleted = {key(member) for member in document.Delete(element.Id)}
+                if item not in deleted or not deleted <= (extras | {item}):
                     raise ValueError("Revit returned an unapproved deletion set.")
                 clock_check(clock)
             state = transaction.Commit()
@@ -481,14 +509,15 @@ def apply(document, plan, display, approved_borrowing):
             raise ValueError("Revit did not commit the inner repair transaction.")
         if "other_document" in events:
             raise ValueError("Revit reported a change in another document. Review it separately.")
-        if events != [removals]:
+        if len(events) != 1 or not isinstance(events[0], set) or not removals <= events[0] <= allowed_deleted:
             raise ValueError("Revit did not report exactly the approved deletions with no other effects.")
         clock_check(clock)
         kept, rooms, warnings = inspect_result(document, plan, clock, expected_rooms is not None)
         if kept != expected_keepers or rooms != expected_rooms:
             raise ValueError("A survivor or room boundary differs from the approved state.")
         receipt = {"document": plan["document"], "basis_sha256": plan["basis_sha256"],
-                   "deleted": sorted(removals, key=int), "kept_sha256": preview.snapshot_digest(kept),
+                   "deleted": sorted(removals, key=int), "deleted_internal": sorted(events[0] - removals, key=int),
+                   "kept_sha256": preview.snapshot_digest(kept),
                    "rooms_sha256": preview.snapshot_digest(rooms), "warnings": warnings,
                    "borrowed_after_dry_run": borrowed}
         payload = json.dumps(receipt, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
