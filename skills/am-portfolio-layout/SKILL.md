@@ -78,6 +78,8 @@ Exit code 0 means every image is OK. Exit code 1 means at least one finding. Exi
 
 Report each finding to the user **before** the image enters the storyboard. Do not use the image until the user answers. A file that passes can still be wrong, so look at each key image once.
 
+If an image has the wrong shape (too narrow for the page), or the user wants a still from a video, read `references/image-recipes.md`. It has two recipes: extend an image and keep the original pixels (`scripts/extend_check.py` checks that the original area has a difference of 0), and take a still from a video with or without ffmpeg. Both mark the new image in the storyboard as generated or as a video still.
+
 ## 4. Build the HTML mockup
 
 1. Make one HTML file for each page, or one file with all pages. Each page is a box with the template page size (use `mm` units in CSS).

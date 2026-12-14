@@ -58,8 +58,30 @@ def warning_rows(counts):
             for _ in range(counts[(kind, failing, additional)])]
 
 
+def float_text(value):
+    # IronPython 2.7 keeps trailing zeros in "%.12g" (15.2481192130), CPython drops them. Drop them here.
+    mantissa, _, exponent = ("%.12g" % value).partition("e")
+    if "." in mantissa:
+        mantissa = mantissa.rstrip("0").rstrip(".")
+    if exponent:
+        mantissa += "e%d" % int(exponent)
+    return "f:" + ("0" if mantissa == "-0" else mantissa)
+
+
+def canonical_numbers(value):
+    # Live check, Revit 2026: IronPython writes 22.6 as 22.600000000000001, CPython as 22.6.
+    # The digest must be the same in both engines, so it uses 12 significant digits for each float.
+    if isinstance(value, float):
+        return float_text(value)
+    if isinstance(value, dict):
+        return dict((key, canonical_numbers(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return [canonical_numbers(item) for item in value]
+    return value
+
+
 def snapshot_digest(snapshot):
-    raw = json.dumps(snapshot, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    raw = json.dumps(canonical_numbers(snapshot), ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False)
     if len(raw) > MAX_BYTES:
         raise ValueError("The repair snapshot exceeds 2 MiB.")
     return hashlib.sha256(raw.encode("ascii")).hexdigest()
@@ -210,12 +232,17 @@ def check_runtime_receipt(plan, record, outcome):
         raise ValueError("Use an unblocked reviewed warning repair plan.")
     receipt = read_payload(record, "receipt_json")
     expected = sorted((step["remove_id"] for step in plan["steps"]), key=int)
+    # Live check, Revit 2026: Revit deletes bare data elements (no category) with a duplicate. The receipt names them.
+    internal = [element_id(str(item)) for item in receipt.get("deleted_internal", [])]
+    if len(set(internal)) != len(internal) or set(internal) & set(expected):
+        raise ValueError("The inner transaction receipt lists an invalid internal deletion.")
+    every = sorted(expected + internal, key=int)
     changes = record["changes"]
     deleted = changes["deleted"]
     if (not isinstance(deleted, list) or any(type(item) not in (int, type(u""), str) for item in deleted)
             or type(changes["deleted_count"]) is not int
-            or changes["deleted_count"] != len(expected)
-            or sorted((element_id(str(item)) for item in deleted), key=int) != expected
+            or changes["deleted_count"] != len(every)
+            or sorted((element_id(str(item)) for item in deleted), key=int) != every
             or changes["added_count"] != 0 or changes["modified_count"] != 0
             or changes.get("other_documents") or changes.get("added") or changes.get("modified")
             or changes.get("by_category")):

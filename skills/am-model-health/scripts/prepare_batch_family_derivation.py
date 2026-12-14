@@ -3,7 +3,6 @@
 import argparse
 from contextlib import contextmanager
 import math
-import os
 import sys
 from time import monotonic
 from uuid import uuid4
@@ -15,7 +14,7 @@ from family_library_discovery import (
 )
 from family_placement_preview import load_json
 from read_family_library import encode_record, staged_pair
-from stage_family_library import HEADROOM, check_file_record, free_bytes, make_directory, new_file, parts, verify_pair
+from stage_family_library import HEADROOM, check_file_record, free_bytes, make_directory, new_file, parts, require_private_windows_parent, verify_pair
 
 
 def ready_rows(lookup, preview, source_path):
@@ -38,8 +37,6 @@ def ready_rows(lookup, preview, source_path):
 def create_working_copy(lookup, project_read, preview, staging, source_path, raw_destination):
     """Copy the exact staged RFA without its sidecar, then verify the writable copy."""
     parts(source_path)
-    if os.name == "nt" and sys.version_info < (3, 13):
-        raise ValueError("Use Python 3.13 or newer for a private Windows working copy.")
     rebuilt = build_preview(lookup, project_read)
     if rebuilt != preview or preview["blocked"]:
         raise ValueError("Use the matching unblocked preview, or review a new eligible subset.")
@@ -60,6 +57,7 @@ def create_working_copy(lookup, project_read, preview, staging, source_path, raw
     library = root_path(request["root"])
     staged_root = root_path(staging["workspace"])
     destination = root_path(raw_destination)
+    require_private_windows_parent(destination)
     if destination.is_relative_to(library) or destination.is_relative_to(staged_root):
         raise ValueError("Put the working copy outside the library and protected staging.")
     live = discover(str(library))

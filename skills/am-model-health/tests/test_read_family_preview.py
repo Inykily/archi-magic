@@ -213,6 +213,31 @@ def test_runtime_reports_preview_view_and_transformed_solid_without_changing_doc
     assert str(staged) not in response["snapshot_json"] and not document.IsModified
 
 
+def test_runtime_hashes_the_staged_file_once_for_ironpython(host, monkeypatch):
+    # IronPython hashlib resets its state after hexdigest(), so a second call
+    # returns the hash of empty input (seen in live Revit 2026 tests).
+    execute, _, request, _, _ = host
+    real = hashlib.sha256
+
+    class OneShot:
+        def __init__(self, *args):
+            self.inner = real(*args)
+            self.spent = False
+
+        def update(self, data):
+            self.inner.update(data)
+
+        def hexdigest(self):
+            if self.spent:
+                return real(b"").hexdigest()
+            self.spent = True
+            return self.inner.hexdigest()
+
+    monkeypatch.setattr(hashlib, "sha256", OneShot)
+    snapshot = json.loads(execute()["snapshot_json"])
+    assert snapshot["identity"]["staged_file_sha256"] == request["staged_file_sha256"]
+
+
 def test_runtime_stops_for_wrong_path_changed_bytes_and_incomplete_read(host):
     execute, _, request, staged, clock = host
     assert execute(dict(request, staged_path_sha256="a" * 64))["message"] == (
@@ -309,6 +334,19 @@ def test_writer_validates_run_scope_and_reads_kept_thumbnail_independently(host,
     dry = [sys.executable, str(planner), str(record_path), str(plan_path), "--verify-run"]
     valid = subprocess.run(dry, capture_output=True, text=True)
     assert valid.returncode == 0, valid.stderr
+    # Live Revit 2026 adds companion elements with a new 3D view and touches the owner Family.
+    changes.update(added_count=3, modified_count=1, by_category={"Views": 1, "Cameras": 1, "Sun Path": 1, "": 0},
+                   added=[{"id": 54, "category": "Cameras"}, {"id": 56, "category": "Views"},
+                          {"id": 58, "category": "Sun Path"}],
+                   modified=[{"id": 9, "class": "Family"}])
+    changes["by_category"] = {"Views": 1, "Cameras": 1, "Sun Path": 2}
+    record_path.write_text(json.dumps(run))
+    companion = subprocess.run(dry, capture_output=True, text=True)
+    assert companion.returncode == 0, companion.stderr
+    changes["added"][0]["category"] = "Walls"
+    record_path.write_text(json.dumps(run))
+    assert subprocess.run(dry, capture_output=True, text=True).returncode == 2
+    changes.update(added_count=1, modified_count=0, by_category={"Views": 1}, added=[{"id": 56}], modified=[])
     changes["added"] = [{"id": 57}]
     record_path.write_text(json.dumps(run))
     invalid = subprocess.run(dry, capture_output=True, text=True)

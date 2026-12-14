@@ -155,6 +155,8 @@ def records_by_room(document, selected):
 
 
 def nearby_finish_scopes(document, row):
+    # Return a list, not a generator: IronPython 2.7 cannot compile a generator that holds try/finally.
+    scopes = []
     edges = [edge for loop in row["boundary_loops"] for edge in loop]
     if row["horizontal_finishes"]:
         points = [point for edge in edges for point in (edge["start_ft"], edge["end_ft"])]
@@ -177,8 +179,8 @@ def nearby_finish_scopes(document, row):
             if not 0 < width < float("inf"):
                 raise ValueError("The selected finish type has no known thickness.")
             elevation = finish["project_elevation_ft"]
-            yield (finish["kind"], finish["type_id"],
-                   (min_x, min_y, elevation - width), (max_x, max_y, elevation + width))
+            scopes.append((finish["kind"], finish["type_id"],
+                           (min_x, min_y, elevation - width), (max_x, max_y, elevation + width)))
     if row.get("wall_finish", {}).get("status") == "reported":
         wall = row["wall_finish"]
         if "height_ft" in wall:
@@ -197,9 +199,10 @@ def nearby_finish_scopes(document, row):
                 dx, dy = b[0] - a[0], b[1] - a[1]
                 length = math.hypot(dx, dy)
                 pad_x, pad_y = abs(dy) * half_width / length, abs(dx) * half_width / length
-                yield ("wall", wall["type_id"],
-                       (min(a[0], b[0]) - pad_x, min(a[1], b[1]) - pad_y, low_z),
-                       (max(a[0], b[0]) + pad_x, max(a[1], b[1]) + pad_y, high_z))
+                scopes.append(("wall", wall["type_id"],
+                               (min(a[0], b[0]) - pad_x, min(a[1], b[1]) - pad_y, low_z),
+                               (max(a[0], b[0]) + pad_x, max(a[1], b[1]) + pad_y, high_z)))
+    return scopes
 
 
 def nearby_finishes(document, row, recorded_ids):

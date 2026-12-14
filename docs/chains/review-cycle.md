@@ -24,6 +24,10 @@ Use when a reviewer sends markups and the team must act on them and reissue the 
 - Step 4: the user reads the changed text note before Sync to Central.
 - Step 5: the user approves the output folder and the file name before the set is saved.
 
-## Phase 1
+## Hand-off commands
 
-Hand-off files are not written yet. Pass results by hand.
+- Step 1: `am-markup-intake` writes a `tracker` hand-off (`handoff.py write --kind tracker ...`). It prints the path.
+- Step 3: `am-safe-change` runs `handoff.py latest --kind tracker`, then `handoff.py show <path>`. The user picks the rows. The 8 steps run as usual, with the preview and Keep/Discard.
+- Steps 2, 4 and 5: no hand-off file yet. Pass results by hand.
+
+See `docs/chains/README.md` for the full command list.

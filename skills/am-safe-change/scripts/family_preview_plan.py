@@ -181,14 +181,31 @@ def verify_run(plan, record, kept=False):
     changes = envelope.get("changes") or response.get("changes") or {}
     view_id = receipt["preview_view"]["id"]
     created = plan["steps"][0]["action"] == "create"
-    added = [str(value) for value in changes.get("added_ids", [row["id"] for row in changes.get("added", [])])]
-    modified = [str(row["id"]) for row in changes.get("modified", [])]
+    rows = changes.get("added", [])
+    added = [str(value) for value in changes.get("added_ids", [row["id"] for row in rows])]
+    modified_rows = changes.get("modified", [])
+    modified = [str(row["id"]) for row in modified_rows]
     categories = changes.get("by_category")
-    if (changes.get("added_count") != int(created) or changes.get("deleted_count") != 0
+    # Revit 2026 adds companion elements with a new 3D view (camera, section
+    # box, sun settings, viewport, work plane grid, reference plane data) and
+    # touches the owner Family element. Allow only those, and only with a view.
+    companion = [row for row in rows if str(row["id"]) != view_id]
+    allowed = (None, "", "Cameras", "Section Boxes", "Sun Path", "Viewports", "Work Plane Grid", "Views")
+    if (created and rows and added and view_id in added
+            and all(row.get("category") in allowed for row in companion) and len(added) <= 16):
+        extra_ok = True
+    else:
+        extra_ok = False
+    other_modified = [row for row in modified_rows if str(row["id"]) != view_id]
+    modified_ok = (modified in ([], [view_id]) or (
+        len(other_modified) == 1 and other_modified[0].get("class") == "Family"
+        and set(modified) <= {view_id, str(other_modified[0]["id"])}))
+    if (changes.get("deleted_count") != 0
             or changes.get("other_documents") or changes.get("deleted") != []
-            or added != ([view_id] if created else [])
+            or not (added == ([view_id] if created else []) or extra_ok)
+            or changes.get("added_count") != len(added)
             or type(changes.get("modified_count")) is not int or len(modified) != changes["modified_count"]
-            or modified not in ([], [view_id]) or not isinstance(categories, dict)
+            or not modified_ok or not isinstance(categories, dict)
             or any(type(value) is not int or value < 0 for value in categories.values())
             or sum(categories.values()) != len(added) + len(modified)):
         raise ValueError("The runtime changes do not match the reviewed view scope.")
