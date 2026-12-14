@@ -101,11 +101,26 @@ try {
         Assert-Equal "adapter ${name}: Name equals the file name" { $ad.Name } $name
         Assert-True "adapter ${name}: file is ASCII" { Test-Ascii ([IO.File]::ReadAllText($file.FullName)) } 'non-ASCII character'
 
+        # Do not use $name in a test block: Assert-True has a local variable $name. Use $an and $isClaude.
+        $an = $name
+        $isClaude = ($name -match '^claude-')
         foreach ($action in $actions) {
             $n = ''
             try { $n = New-UsageGuardNudge ([pscustomobject]@{ Action = $action; Reason = 'test' }) $pausedState $ad $spaced $utcMinus5 } catch { $n = 'error: ' + $_.Exception.Message }
             $words = Get-WordCount $n
             Assert-True "adapter ${name}: $action nudge has 1 to 60 words" { $words -ge 1 -and $words -le 60 } "words $words : $n"
+            # The word budget by the core counter (a text in double quotes counts as one word). It holds for every file, with the -Adapter text.
+            $coreWords = Get-UsageGuardWordCount $n -QuotedAsOne
+            Assert-True "adapter ${name}: $action nudge has 60 words or fewer by Get-UsageGuardWordCount -QuotedAsOne" { $coreWords -ge 1 -and $coreWords -le 60 } "words $coreWords : $n"
+            # A Claude adapter gets no -Adapter text. Any other adapter gets -Adapter <name> on the -Record line (check, resume) and on the -Status line (wrapup).
+            if ($action -eq 'check' -or $action -eq 'resume') {
+                if ($isClaude) { Assert-True "adapter ${name}: $action nudge has no -Adapter text (Claude adapter)" { -not $n.Contains('-Adapter') } $n }
+                else { Assert-True "adapter ${name}: $action nudge has -Adapter $name after -Source <tool>" { $n.Contains(' -Source <tool> -Adapter ' + $an) } $n }
+            }
+            if ($action -eq 'wrapup') {
+                if ($isClaude) { Assert-True "adapter ${name}: wrapup nudge has no -Adapter text (Claude adapter)" { -not $n.Contains('-Adapter') } $n }
+                else { Assert-True "adapter ${name}: wrapup nudge has -Adapter $name after -Status" { $n.Contains('" -Status -Adapter ' + $an + ' ') } $n }
+            }
             Assert-True "adapter ${name}: $action nudge ends with the quoted RULES.md path" { $n.EndsWith('"' + $rulesPath + '"') } $n
             Assert-True "adapter ${name}: $action nudge is ASCII (for an ASCII path)" { Test-Ascii $n } $n
             Assert-True "adapter ${name}: $action nudge is one line" { $n -notmatch "[\r\n]" } $n
@@ -193,10 +208,10 @@ try {
     $p = @(Test-UsageGuardAdapter (Import-UsageGuardAdapter 'fifty' $bad) 'fifty')
     Assert-Equal 'temp descriptor, a text of 50 words: no problems' { $p.Count } '0'
 
-    $longFirst = ((1..21) | ForEach-Object { 'word' }) -join ' '
+    $longFirst = ((1..14) | ForEach-Object { 'word' }) -join ' '
     Write-Descriptor $bad 'longfirst' ($okBody -replace "'Call the usage tool.'", "'$longFirst. Next.'" -replace "'good'", "'longfirst'")
     $p = @(Test-UsageGuardAdapter (Import-UsageGuardAdapter 'longfirst' $bad) 'longfirst')
-    Assert-True 'temp descriptor, first sentence of ReadUsage over 20 words: reported' { $p.Count -ge 1 -and ($p -join ' ') -match 'first sentence' } ($p -join '; ')
+    Assert-True 'temp descriptor, first sentence of ReadUsage over 13 words: reported' { $p.Count -ge 1 -and ($p -join ' ') -match 'first sentence' } ($p -join '; ')
 
     Write-Descriptor $bad 'notbool' ($okBody -replace '\$true', "'yes'" -replace "'good'", "'notbool'")
     $p = @(Test-UsageGuardAdapter (Import-UsageGuardAdapter 'notbool' $bad) 'notbool')
@@ -226,6 +241,32 @@ try {
         Assert-True "long ReadUsage adapter: $action nudge still has the first sentence of ReadUsage" { $n.Contains('Call the usage tool.') } $n
     }
 
+    # Worst case with the -Adapter text: an adapter named codex (the nudge adds " -Adapter codex", 2 words),
+    # ReadUsage with a first sentence of exactly 13 words (the contract limit) and 50 words in total. The fallback
+    # (first sentence only) must keep the check, resume, wrapup and nosource nudges at 60 words or fewer.
+    $worstFirst = (((1..12) | ForEach-Object { 'word' }) -join ' ') + ' tool.'
+    $worstRest = (((1..36) | ForEach-Object { 'more' }) -join ' ') + ' end.'
+    $worst = @{
+        Name = 'codex'; HasUsageSource = $true; ReadUsage = ($worstFirst + ' ' + $worstRest)
+        ResumeInSession = ''; ResumeScheduled = ''; ResumeNotify = 'Tell the user.'; Hooks = @()
+    }
+    Assert-Equal 'worst case codex adapter: the first sentence has 13 words' { Get-UsageGuardWordCount (Get-UsageGuardFirstSentence $worst.ReadUsage) } '13'
+    Assert-Equal 'worst case codex adapter: ReadUsage has 50 words' { Get-UsageGuardWordCount $worst.ReadUsage } '50'
+    Assert-Equal 'worst case codex adapter: the contract has no problems' { @(Test-UsageGuardAdapter $worst 'codex').Count } '0'
+    foreach ($action in @('check', 'resume', 'wrapup', 'nosource')) {
+        $n = New-UsageGuardNudge ([pscustomobject]@{ Action = $action }) $pausedState $worst $spaced $utcMinus5
+        $coreWords = Get-UsageGuardWordCount $n -QuotedAsOne
+        Assert-True "worst case codex adapter: $action nudge has 60 words or fewer" { $coreWords -le 60 } "words $coreWords"
+        if ($action -ne 'wrapup') {
+            Assert-True "worst case codex adapter: $action nudge uses the first sentence of ReadUsage only (fallback)" { $n.Contains($worstFirst) -and -not $n.Contains($worstRest) } $n
+        }
+        if ($action -eq 'check') {
+            Assert-True 'worst case codex adapter: check nudge has -Adapter codex' { $n.Contains(' -Source <tool> -Adapter codex Steps:') } $n
+        }
+        if ($action -eq 'resume') {
+            Assert-True 'worst case codex adapter: resume nudge has -Adapter codex' { $n.Contains(' -Source <tool> -Adapter codex Resume only') } $n
+        }
+    }
     # ------------------------------------------------------------------
     # 5. Nudge text, one action at a time (desktop adapter)
     # ------------------------------------------------------------------

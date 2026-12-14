@@ -530,12 +530,13 @@ function Get-ResumePlan($State, [datetime]$Now, $Adapter, [TimeZoneInfo]$TimeZon
 #   ResumeScheduled  text, or empty when the provider has no scheduled task
 #   ResumeNotify     text for the fallback: tell the user
 #   Hooks            array of hook event names the adapter uses (can be empty)
-# Limits: each text has at most 50 words. The first sentence of ReadUsage has at most 20
+# Limits: each text has at most 50 words. The first sentence of ReadUsage has at most 13
 # words (a nudge has at most 60 words and must hold the command line, see New-UsageGuardNudge).
+# 13 words is the most that fits the resume nudge, which has the most fixed words.
 # A text has ASCII characters only.
 
 function Get-UsageGuardLimits {
-    return @{ TextWords = 50; NudgeWords = 60; FirstSentenceWords = 20; NoSourceDays = 7; NotApplicableHours = 24; NoResetFiveHourHours = 5; NoResetWeeklyDays = 7 }
+    return @{ TextWords = 50; NudgeWords = 60; FirstSentenceWords = 13; NoSourceDays = 7; NotApplicableHours = 24; NoResetFiveHourHours = 5; NoResetWeeklyDays = 7 }
 }
 
 function Get-UsageGuardWordCount([string]$Text, [switch]$QuotedAsOne) {
@@ -745,14 +746,22 @@ function New-UsageGuardNudge($Decision, $State, $Adapter, [string]$GuardDir, [Ti
     # check, resume and nosource use ReadUsage. When the whole text would pass
     # 60 words, only the first sentence of ReadUsage goes in (Test-UsageGuardAdapter limits that
     # sentence so the nudge always fits). $TimeZone (default: local) is for the resume time.
+    # The CLI script uses a Claude adapter when no -Adapter is given. So, when the adapter Name
+    # is a plain name that does not start with "claude-" (any case), the text " -Adapter <Name>"
+    # goes at the END of the -Record line and of the -Status line. For a Claude adapter, an
+    # adapter with no Name and an adapter with a Name that is not a plain name, the text does not change.
     $action = [string](Get-UsageGuardProp $Decision 'Action')
     if (@('check', 'wrapup', 'paused', 'resume', 'nosource') -notcontains $action) { return '' }
     if (-not $GuardDir) { $GuardDir = $PSScriptRoot }
 
+    $adapterFlag = ''
+    $adapterName = [string](Get-UsageGuardProp $Adapter 'Name')
+    if ($adapterName -match '^[A-Za-z0-9][A-Za-z0-9_-]*$' -and $adapterName -notmatch '^claude-') { $adapterFlag = ' -Adapter ' + $adapterName }
+
     $rules = '"' + (Join-Path $GuardDir 'RULES.md') + '"'
     $command = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $GuardDir 'usage-guard.ps1') +
-        '" -Record -FiveHour <pct> -FiveHourResetsAt <iso> -Weekly <pct> -WeeklyResetsAt <iso> -Overage <pct> -Source <tool>'
-    $statusCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $GuardDir 'usage-guard.ps1') + '" -Status'
+        '" -Record -FiveHour <pct> -FiveHourResetsAt <iso> -Weekly <pct> -WeeklyResetsAt <iso> -Overage <pct> -Source <tool>' + $adapterFlag
+    $statusCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $GuardDir 'usage-guard.ps1') + '" -Status' + $adapterFlag
     $readings = Get-UsageGuardProp $State 'readings'
     $fiveHour = Format-UsageGuardPercentText (Get-UsageGuardProp $readings 'fiveHour')
     $weekly = Format-UsageGuardPercentText (Get-UsageGuardProp $readings 'weekly')
@@ -823,4 +832,132 @@ function Set-UsageGuardNudged($State, $Decision, [datetime]$Now, [string]$Sessio
     if ($action -eq 'wrapup') { $s.wrapupAnnouncedAt = $nowText }
     if ($action -eq 'nosource') { $s.noSourceSession = ConvertTo-UsageGuardText $SessionId }
     return $s
+}
+
+# ---------------------------------------------------------------------------
+# Hook entry helpers (one call for a hook script of any provider)
+# ---------------------------------------------------------------------------
+
+function Invoke-UsageGuardHook {
+    # The whole hook flow in one call. Returns [pscustomobject]@{ Action; Reason; Nudge }.
+    # Action is none, check, wrapup, paused, resume, nosource or skip. It never prints.
+    # skip means: the state file cannot be read, there is no state file path, or a save that
+    # was needed did not work. A skip has an empty Nudge and sends no nudge.
+    # $Reading is optional. Its keys are the keys of Update-UsageGuardState (FiveHour,
+    # FiveHourResetsAt, Weekly, WeeklyResetsAt, Overage, PlanStatus, Source). The hook script
+    # reads it from the provider and passes it in. $Adapter is the adapter table.
+    # $Now is a UTC time. $TimeZone (default: local) is for the resume time in the nudge.
+    #
+    # Order (rule D6):
+    #   1. Read the state. A state that cannot be read gives skip. The file is not changed.
+    #   2. Decide on the OLD state (Get-UsageGuardDecision).
+    #   3. The action is resume: build the nudge from the OLD state (so the model still
+    #      hears about the resume). Then record the reading (Update-UsageGuardState).
+    #      Any other action: record the reading first, then decide again on the NEW state,
+    #      then build the nudge.
+    #   4. Mark the nudge (Set-UsageGuardNudged) on the state that holds the reading, so the saved
+    #      state has both the reading and the nudge marks. Then save it (Save-UsageGuardState).
+    #      A save that did not write (false or an error) gives skip and an empty Nudge.
+    #   5. The final action is none: when a reading was recorded, save the state. A save
+    #      that fails then is not an error. The action stays none.
+    #
+    # Choices where the plan was not exact (simplest reading):
+    #   - An empty $Reading (null or no key) counts as no reading: nothing is recorded.
+    #   - A guard that is disabled still records a reading. The decision is then none.
+    #   - A save error that is thrown counts as a save that did not write.
+    param(
+        [string]$HookEvent,
+        [string]$SessionId,
+        [hashtable]$Adapter,
+        [string]$GuardDir,
+        [string]$StatePath,
+        [datetime]$Now,
+        [hashtable]$Reading,
+        [TimeZoneInfo]$TimeZone
+    )
+    $result = {
+        param([string]$Action, [string]$Reason, [string]$Nudge)
+        return [pscustomobject][ordered]@{ Action = $Action; Reason = $Reason; Nudge = $Nudge }
+    }
+    if (-not $StatePath) { return (& $result 'skip' 'no state file path' '') }
+    if ($null -ne $Now) { $t = ConvertTo-UsageGuardTime $Now; if ($null -ne $t) { $Now = $t } }
+
+    $state = Read-UsageGuardState $StatePath
+    if ($state.Unreadable) { return (& $result 'skip' 'the state file cannot be read' '') }
+
+    $haveReading = ($null -ne $Reading -and $Reading.Count -gt 0)
+    $decision = Get-UsageGuardDecision $state $Now $Adapter $HookEvent $SessionId
+    $work = $state
+    $nudge = ''
+    if ([string]$decision.Action -eq 'resume') {
+        $nudge = New-UsageGuardNudge $decision $state $Adapter $GuardDir $TimeZone
+        if ($haveReading) { $work = Update-UsageGuardState $work $Reading $Now }
+    }
+    else {
+        if ($haveReading) { $work = Update-UsageGuardState $work $Reading $Now }
+        $decision = Get-UsageGuardDecision $work $Now $Adapter $HookEvent $SessionId
+        $nudge = New-UsageGuardNudge $decision $work $Adapter $GuardDir $TimeZone
+    }
+
+    # A known action always has a nudge text. An empty text is handled as none.
+    if ([string]$decision.Action -eq 'none' -or [string]::IsNullOrEmpty($nudge)) {
+        if ($haveReading) { try { [void](Save-UsageGuardState $StatePath $work) } catch { } }
+        return (& $result 'none' ([string]$decision.Reason) '')
+    }
+
+    $work = Set-UsageGuardNudged $work $decision $Now $SessionId
+    $saved = $false
+    try { $saved = [bool](Save-UsageGuardState $StatePath $work) } catch { $saved = $false }
+    if (-not $saved) { return (& $result 'skip' 'the state file was not written' '') }
+    return (& $result ([string]$decision.Action) ([string]$decision.Reason) $nudge)
+}
+
+function ConvertTo-UsageGuardAsciiJson([string]$Json) {
+    # A JSON text can hold a character above 127 only inside a string. Write each such
+    # character as \uXXXX (lower-case hex, 4 digits). A pair of surrogate characters gives two escapes.
+    if ([string]::IsNullOrEmpty($Json)) { return '' }
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($c in $Json.ToCharArray()) {
+        if ([int]$c -gt 127) { [void]$sb.Append('\u' + ([int]$c).ToString('x4')) }
+        else { [void]$sb.Append($c) }
+    }
+    return $sb.ToString()
+}
+
+function Get-UsageGuardUserLine([string]$Action) {
+    # The one fixed line for the user, or an empty text. Only wrapup, paused and resume have one.
+    # The three lines are the same as the lines in adapters/claude-code-hook.ps1.
+    switch ($Action) {
+        'wrapup' { return 'archi-magic usage guard: a plan limit is over. Claude wraps up and plans the resume.' }
+        'paused' { return 'archi-magic usage guard: work is paused until the reset.' }
+        'resume' { return 'archi-magic usage guard: the reset time passed. Claude checks usage before it resumes.' }
+    }
+    return ''
+}
+
+function Get-UsageGuardHookOutput($Result, [string]$HookEvent, [string]$Style = 'additionalContext') {
+    # The text for stdout of a hook script: ONE compact JSON object, ASCII only, no trailing
+    # new line. An empty text when $Result has no Nudge (or the style is not known).
+    # The output has no field that blocks or allows a tool or a prompt. It is a soft guard.
+    #   additionalContext  { systemMessage?, hookSpecificOutput: { hookEventName, additionalContext } }
+    #                      systemMessage is the fixed user line, only for wrapup, paused and resume.
+    #                      hookEventName is $HookEvent.
+    #   injectSteps        { injectSteps: [ { systemMessage: { systemMessage: <nudge> } } ] }
+    #                      There is no user line.
+    $nudge = [string](Get-UsageGuardProp $Result 'Nudge')
+    if ([string]::IsNullOrEmpty($nudge)) { return '' }
+    $out = [ordered]@{}
+    switch ($Style) {
+        'additionalContext' {
+            $line = Get-UsageGuardUserLine ([string](Get-UsageGuardProp $Result 'Action'))
+            if ($line) { $out['systemMessage'] = $line }
+            $out['hookSpecificOutput'] = [ordered]@{ hookEventName = $HookEvent; additionalContext = $nudge }
+        }
+        'injectSteps' {
+            $out['injectSteps'] = @([ordered]@{ systemMessage = [ordered]@{ systemMessage = $nudge } })
+        }
+        default { return '' }
+    }
+    $json = New-Object PSObject -Property $out | ConvertTo-Json -Compress -Depth 4
+    return (ConvertTo-UsageGuardAsciiJson $json)
 }
