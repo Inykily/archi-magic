@@ -192,5 +192,45 @@ finally {
     $script:Exe = $savedExe
     Remove-Item -LiteralPath $stubDir -Recurse -Force -ErrorAction SilentlyContinue
 }
+# -NoDocument: a Revit with no open document runs only family worker scripts (the worker opens its own documents).
+Write-Host 'Case: scripts that may run in a Revit with no document'
+$fnAst = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Test-NoDocumentScript' }, $true) | Select-Object -First 1
+Check ($null -ne $fnAst) 'function Test-NoDocumentScript found'
+$allowAst = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -eq '$script:NoDocumentScripts' }, $true) | Select-Object -First 1
+Check ($null -ne $allowAst) 'allow list $script:NoDocumentScripts found'
+$ndDir = Join-Path $env:TEMP ('am-nodoc-test-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $ndDir -Force | Out-Null
+try {
+    if ($fnAst -and $allowAst) {
+        . ([scriptblock]::Create($allowAst.Extent.Text))
+        . ([scriptblock]::Create($fnAst.Extent.Text))
+        $worker = Join-Path $ndDir 'read_family_library.py'
+        Set-Content -LiteralPath $worker -Encoding ASCII -Value 'print(1)'
+        $wrap = Join-Path $ndDir 'wrap.py'
+        Set-Content -LiteralPath $wrap -Encoding ASCII -Value @('import os', 'exec(compile(open(r"C:\\repo\\scripts\\READ_FAMILY_LIBRARY.PY").read(), "x", "exec"))')
+        $model = Join-Path $ndDir 'rename_sheets.py'
+        Set-Content -LiteralPath $model -Encoding ASCII -Value @('t = Transaction(doc, "x")', 't.Start()')
+        $other = Join-Path $ndDir 'family_placement_probe.py'
+        Set-Content -LiteralPath $other -Encoding ASCII -Value 'x = 1'
+        Check (Test-NoDocumentScript $worker) 'no document: the family worker script by its file name passes'
+        Check (Test-NoDocumentScript $wrap) 'no document: a wrapper that runs the worker by path passes (name match ignores case)'
+        Check (-not (Test-NoDocumentScript $model)) 'no document: a model script that needs a document does not pass'
+        Check (-not (Test-NoDocumentScript $other)) 'no document: a script that only has a similar name does not pass'
+        Check (-not (Test-NoDocumentScript (Join-Path $ndDir 'missing.py'))) 'no document: a missing file does not pass'
+        Check (-not (Test-NoDocumentScript '')) 'no document: an empty path does not pass'
+    }
+}
+finally {
+    Remove-Item -LiteralPath $ndDir -Recurse -Force -ErrorAction SilentlyContinue
+}
+$src = Get-Content -LiteralPath $helper -Raw
+Check ($src -match '\[switch\]\$NoDocument') 'static: the switch -NoDocument exists'
+Check ($src -match 'if \(\$NoDocument -and -not \$Start\) \{ Stop-Check') 'static: -NoDocument without -Start stops'
+Check ($src -match 'if \(\$NoDocument -and \$Template\) \{ Stop-Check') 'static: -NoDocument with -Template stops'
+$iStart = $src.IndexOf('$proc = Start-Process -FilePath $revitExe -WindowStyle $style -PassThru')
+$iNo = $src.IndexOf('if ($NoDocument) {', $src.IndexOf('# ---- Start mode'))
+Check ($iNo -gt 0 -and $iStart -gt $iNo) 'static: -NoDocument starts Revit with no file argument'
+Check ($src -match '"has_document": d is not None') 'static: the preflight reports has_document'
+Check ($src -match 'Test-SafeDocument -ScriptFiles \$scriptPaths' -and $src -match 'Test-SafeDocument -ScriptFiles @\(\$p\)') 'static: attach mode checks the scripts against a Revit with no document before and between runs'
 Write-Host "$($script:Checks) checks, $($script:Fail) failed"
 if ($script:Fail -gt 0) { exit 1 }

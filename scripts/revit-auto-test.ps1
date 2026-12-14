@@ -9,7 +9,7 @@
   "auto", Revit commits each modify run without a Keep/Discard click. This
   script is the only approved way to set "auto" for a test. It has four modes.
 
-  -Start -RevitYear <yyyy> [-Template <path>]
+  -Start -RevitYear <yyyy> [-Template <path>] [-NoDocument]
     Copies a default template (.rte) into -TestDir and starts Revit with the
     COPY. Never open the template in ProgramData directly: that is the real
     template file. Waits until the agent host lists the new Revit and answers
@@ -97,6 +97,15 @@
   C:\ProgramData\Autodesk\RVT <year>\Templates, else the first Default_*.rte
   there.
 
+.PARAMETER NoDocument
+  With -Start: starts Revit with no file argument (home screen, no open
+  document) and copies no template. Prints RevitPid=<pid> and an empty
+  TestModel=. Everything else of -Start stays (Do Not Load answer, stale pid
+  filter, wait for the agent host, -Minimized). For the family worker, which
+  needs a Revit with no open documents. In attach mode, a Revit with no
+  document runs only scripts that name a family worker script (see
+  Test-NoDocumentScript); any other script stops with CHECK FAILED.
+
 .PARAMETER KeepAddinPrompts
   With -Start: do not answer the add-in security dialog. Without this switch,
   -Start answers it with Do Not Load in the test Revit it started (only that
@@ -166,6 +175,7 @@ param(
     [string]$RevitYear,
     [string]$Template,
     [switch]$KeepAddinPrompts,
+    [switch]$NoDocument,
     [switch]$Stop,
     [switch]$Restore,
     [Alias('WhatIf')]
@@ -471,6 +481,23 @@ function Get-RevitYearFromPath([string]$Path) {
 
 $script:Exe = Find-PyRevit
 if ($Minimized -and -not $Start) { Stop-Check '-Minimized is only for -Start.' }
+if ($NoDocument -and -not $Start) { Stop-Check '-NoDocument is only for -Start.' }
+if ($NoDocument -and $Template) { Stop-Check '-NoDocument and -Template cannot be used together.' }
+
+# A Revit with no open document runs only the family worker scripts (they open their own background
+# documents and need none). Other scripts need a model document, so they must not run. A wrapper
+# script passes when its text names one of these files (it runs the repo script by path).
+$script:NoDocumentScripts = @('read_family_library.py', 'batch_family_export.py', 'family_parameter_transfer_export.py', 'read_family_parameter_transfer.py')
+function Test-NoDocumentScript([string]$Path) {
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $leaf = [System.IO.Path]::GetFileName($Path)
+    $text = ''
+    try { $text = [System.IO.File]::ReadAllText($Path) } catch { return $false }
+    foreach ($n in $script:NoDocumentScripts) {
+        if ($leaf -ieq $n -or $text.IndexOf($n, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+    }
+    return $false
+}
 
 # ---- Restore mode ---------------------------------------------------------
 if ($Restore) {
@@ -507,7 +534,9 @@ if ($Start) {
         Stop-Check "A Revit with the agent host already runs (found $($running.Count)). Close it first: the policy is one setting for the whole computer."
     }
 
-    if ($Template) {
+    if ($NoDocument) {
+        $tplFile = $null
+    } elseif ($Template) {
         if (-not (Test-Path -LiteralPath $Template -PathType Leaf)) { Stop-Check "-Template file not found: $Template" }
         $tplFile = (Resolve-Path -LiteralPath $Template).Path
     } else {
@@ -537,15 +566,20 @@ if ($Start) {
         }
     }
 
-    $copy = Join-Path $TestDir ('test-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.rte')
+    $copy = ''
+    if (-not $NoDocument) { $copy = Join-Path $TestDir ('test-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.rte') }
     # Read only: which add-in will show the Security dialog at the start of this Revit.
     $askMsg = 'WARNING: a Security dialog can block Revit. -KeepAddinPrompts is set: this script will NOT answer it. Answer it in the test Revit by hand.'
     if (-not $KeepAddinPrompts) { $askMsg = 'The test Revit will show the Security dialog for these add-ins. This script answers it with Do Not Load, so they are skipped in the test Revit only.' }
     Write-AddinSecurityReport $RevitYear $askMsg
     if ($DryRun) {
         Write-Host 'WhatIf plan (nothing is changed, no Revit starts):'
-        Write-Host "  Template : $tplFile"
-        Write-Host "  Copy to  : $copy"
+        if ($NoDocument) {
+            Write-Host '  Template : none (-NoDocument: Revit starts with no file, no open document)'
+        } else {
+            Write-Host "  Template : $tplFile"
+            Write-Host "  Copy to  : $copy"
+        }
         Write-Host "  Revit    : $revitExe"
         if ($KeepAddinPrompts) {
             Write-Host '  Security dialog: not answered (-KeepAddinPrompts)'
@@ -555,15 +589,25 @@ if ($Start) {
         if ($Minimized) { Write-Host '  Window   : minimized (not hidden)' }
         exit 0
     }
-    New-Item -ItemType Directory -Force -Path $TestDir | Out-Null
-    Copy-Item -LiteralPath $tplFile -Destination $copy
-    Write-Host "Starting Revit $RevitYear with the copy: $copy"
+    if ($NoDocument) {
+        Write-Host "Starting Revit $RevitYear with no document (home screen)."
+    } else {
+        New-Item -ItemType Directory -Force -Path $TestDir | Out-Null
+        Copy-Item -LiteralPath $tplFile -Destination $copy
+        Write-Host "Starting Revit $RevitYear with the copy: $copy"
+    }
     $startedAt = Get-Date
     $pidsBefore = @(Get-Process -Name Revit -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
     $style = 'Normal'
     if ($Minimized) { $style = 'Minimized' }   # never Hidden: a dialog must stay visible
-    $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -WindowStyle $style -PassThru
-    if ($script:AddinLibOk) { $script:PromptState = New-AddinPromptState -StartedPid $proc.Id -PidsBefore $pidsBefore -CopyName ([System.IO.Path]::GetFileName($copy)) }
+    if ($NoDocument) {
+        $proc = Start-Process -FilePath $revitExe -WindowStyle $style -PassThru   # no file argument: Revit opens the home screen
+    } else {
+        $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -WindowStyle $style -PassThru
+    }
+    $copyName = ''
+    if ($copy) { $copyName = [System.IO.Path]::GetFileName($copy) }
+    if ($script:AddinLibOk) { $script:PromptState = New-AddinPromptState -StartedPid $proc.Id -PidsBefore $pidsBefore -CopyName $copyName }
     $jTold = @{}
     $minDone = -not $Minimized   # one try after the main window is ready
 
@@ -672,7 +716,7 @@ if ($Start) {
     }
     Update-AddinPrompts
     Write-Host "RevitPid=$newPid"
-    Write-Host "TestModel=$copy"
+    Write-Host "TestModel=$copy"   # empty with -NoDocument
     if ($null -ne $script:PromptState -and $script:PromptState.Skipped.Count -gt 0) {
         Write-Host ('SkippedAddins={0}: {1}' -f $script:PromptState.Skipped.Count, ($script:PromptState.Skipped.ToArray() -join '; '))
     }
@@ -738,13 +782,17 @@ $oldPolicy = Get-Policy
 # ---- Preflight query script (IronPython 2.7 and CPython 3 safe) -----------
 $preflightPath = Join-Path $OutDir 'preflight.py'
 $preflightCode = @'
-d = doc
+try:
+    d = doc
+except NameError:
+    d = None
 def _get(name):
     try:
         return getattr(d, name)
     except Exception:
         return None
 result = {
+    "has_document": d is not None,
     "title": _get("Title"),
     "path_name": _get("PathName"),
     "is_workshared": _get("IsWorkshared"),
@@ -795,7 +843,7 @@ function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
 # Check 2: the active document must be new and unsaved, detached, or a file
 # inside TestDir. With -Strict (used by -Stop) a detached document outside
 # TestDir does not pass, and the one-Revit check is skipped (no policy change).
-function Test-SafeDocument([switch]$Strict) {
+function Test-SafeDocument([switch]$Strict, [string[]]$ScriptFiles = @()) {
     if (-not $Strict) {
         # The policy is one setting for the whole computer: check again that the
         # test Revit is still the only Revit with the agent host.
@@ -812,6 +860,17 @@ function Test-SafeDocument([switch]$Strict) {
     if ($r.TimedOut) { return "preflight query timed out after $RunTimeoutSec s" }
     if (-not $r.Response -or $r.Response.status -ne 'ok') { return "preflight query failed (exit $($r.ExitCode))" }
     $d = $r.Response.result
+    $noDoc = ($d.has_document -eq $false) -or ($null -eq $d.title -and $null -eq $d.path_name)
+    if ($noDoc) {
+        # No open document (a -NoDocument Revit, or the home screen). Stopping it loses nothing.
+        if ($Strict) { return $null }
+        foreach ($f in $ScriptFiles) {
+            if (-not (Test-NoDocumentScript $f)) {
+                return "Revit has no open document, and $([System.IO.Path]::GetFileName($f)) is not a family worker script. Only these scripts run without a document: $($script:NoDocumentScripts -join ', ')."
+            }
+        }
+        return $null
+    }
     $path = [string]$d.path_name
     $detached = ($d.is_detached -eq $true)
     $inside = Test-InsideDir $path $TestDir
@@ -877,7 +936,7 @@ $summary = @()
 $restored = $false
 try {
     # Preflight on the current document BEFORE we switch to auto.
-    $why = Test-SafeDocument
+    $why = Test-SafeDocument -ScriptFiles $scriptPaths
     if ($why) {
         Write-Host "CHECK FAILED: $why" -ForegroundColor Red
         $exit = 1
@@ -887,7 +946,7 @@ try {
         Write-Host "Policy is now auto (was $oldPolicy). Running $($scriptPaths.Count) script(s)."
         foreach ($p in $scriptPaths) {
             $name = Split-Path -Leaf $p
-            $why = Test-SafeDocument
+            $why = Test-SafeDocument -ScriptFiles @($p)
             if ($why) {
                 Write-Host "CHECK FAILED before ${name}: $why" -ForegroundColor Red
                 $summary += [pscustomobject]@{ script = $name; run_id = $null; status = 'skipped'; exit_code = $null; note = $why }

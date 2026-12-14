@@ -129,6 +129,11 @@ try {
     Assert-True 'A2: the list has exactly 2 pids (started + the new Revit with the copy name)' ($ids.Count -eq 2) $ids
     $ids = @(Get-TestRevitPids -StartedPid $pStarted.Id -Before @($pBefore.Id) -CopyName 'test-A.rte' -Extra $pNewB.Id)
     Assert-True 'A2: the pid that the agent host lists does not count when its command line shows another file' (-not ($ids -contains $pNewB.Id)) $ids
+    # -NoDocument has no copy name: the new pid that the agent host lists counts (a Revit that ran before never does).
+    $ids = @(Get-TestRevitPids -StartedPid $pStarted.Id -Before @($pBefore.Id) -CopyName '' -Extra $pNewB.Id)
+    Assert-True 'A2: no copy name (-NoDocument): the new pid that the agent host lists is in the list' ($ids -contains $pNewB.Id) $ids
+    $ids = @(Get-TestRevitPids -StartedPid $pStarted.Id -Before @($pBefore.Id) -CopyName '' -Extra $pBefore.Id)
+    Assert-True 'A2: no copy name: a pid that ran before the start is never in the list' (-not ($ids -contains $pBefore.Id)) $ids
     $ids = @(Get-TestRevitPids -StartedPid 0 -Before @() -CopyName '' -Extra 0)
     Assert-True 'A2: nothing started, no copy name -> empty list (no Revit is answered)' ($ids.Count -eq 0) $ids
     $st = New-AddinPromptState -StartedPid 123 -PidsBefore @(5, 6) -CopyName 'x.rte'
@@ -165,6 +170,13 @@ try {
     Assert-True 'A3: -Start -WhatIf -KeepAddinPrompts: the plan says the dialog is not answered' ($r.Code -eq 0 -and $r.Out -match 'not answered \(-KeepAddinPrompts\)') $r.Out
     $r = Invoke-AutoTest ($startArgs + '-Minimized')
     Assert-True 'A3: -Start -WhatIf -Minimized: both plan lines show (window minimized, dialog answered); both features work together' ($r.Code -eq 0 -and $r.Out -match 'Window\s+: minimized \(not hidden\)' -and $r.Out -match 'answered with Do Not Load in the test Revit only') $r.Out
+    $r = Invoke-AutoTest (@('-Start', '-RevitYear', '2099', '-NoDocument', '-TestDir', ('"' + (Join-Path $sd 'testdir') + '"'), '-PyRevit', ('"' + $stub + '"'), '-WhatIf'))
+    Assert-True 'A3: -Start -NoDocument -WhatIf: exit 0, the plan has no template and no copy, the dialog is still answered' ($r.Code -eq 0 -and $r.Out -match 'Template : none' -and $r.Out -notmatch 'Copy to' -and $r.Out -match 'answered with Do Not Load in the test Revit only') $r.Out
+    Assert-True 'A3: -Start -NoDocument -WhatIf: no test folder was created' (-not (Test-Path -LiteralPath (Join-Path $sd 'testdir'))) $r.Out
+    $r = Invoke-AutoTest (@('-Start', '-RevitYear', '2099', '-NoDocument', '-Template', ('"' + $tpl + '"'), '-PyRevit', ('"' + $stub + '"'), '-WhatIf'))
+    Assert-True 'A3: -NoDocument with -Template stops (exit 1)' ($r.Code -eq 1 -and $r.Out -match 'cannot be used together') $r.Out
+    $r = Invoke-AutoTest (@('-Stop', '-RevitPid', '1', '-NoDocument', '-PyRevit', ('"' + $stub + '"')))
+    Assert-True 'A3: -NoDocument without -Start stops (exit 1)' ($r.Code -eq 1 -and $r.Out -match 'only for -Start') $r.Out
     $src = [IO.File]::ReadAllText($AutoTest)
     Assert-True 'A3: static: -Start sets the window style (Minimized, never Hidden) and the prompt state in the same start block' ($src -match '\$style = ''Minimized''' -and $src -match '-WindowStyle \$style' -and $src -notmatch '-WindowStyle Hidden' -and $src -match 'New-AddinPromptState -StartedPid \$proc\.Id') $null
     Assert-True 'A3: static: the journal reader of attach mode does not skip the security dialog (attach mode answers nothing)' ($src -match 'Write-JournalDialogs \$year \$revitStart \$told \}') $null
