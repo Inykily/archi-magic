@@ -1,6 +1,6 @@
 # Standardize family thumbnails
 
-Use a disposable Revit session to qualify this workflow. The writer needs a Revit build with unlocked saved-orientation support. Work on one staged family at a time.
+Live check (Revit 2026 build 26.5.10.38, pyRevit 7.0.0, IronPython 2.7.12): steps 1 to 8 passed on one staged sample family. A new 3D view adds companion elements (camera, section box, sun settings, viewport, work plane grid) and touches the family element, and `--verify-run` and `--verify-kept` accept them. Steps 9 to 12 (Save As and the saved thumbnail) are not verified: Save As is a Revit user action. Use a disposable Revit session to qualify the rest of this workflow. The writer needs a Revit build with unlocked saved-orientation support. Work on one staged family at a time.
 
 1. Create separate local source, staging-parent and output folders. Keep the staging parent in your private user directory. Review the family names with `python skills/am-model-health/scripts/stage_family_previews.py inventory C:/work/library`.
 2. Stage only the reviewed names. Run `python skills/am-model-health/scripts/stage_family_previews.py stage C:/work/library --staging-parent C:/work/private-stage --output C:/work/exports --family "Example.rfa"`. Repeat `--family` for each selected file. Keep the manifest local.
