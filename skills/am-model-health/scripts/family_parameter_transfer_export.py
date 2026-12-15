@@ -20,7 +20,7 @@ from probe_family_parameter_transfer import pinned_copy
 from read_batch_models import normalized_path
 from read_family_library import encode_record, read_request_file, worker_document
 from read_family_parameter_transfer import snapshot
-from stage_family_library import HEADROOM, free_bytes, make_directory, new_file, parts
+from stage_family_library import HEADROOM, free_bytes, make_directory, new_file, parts, require_private_windows_parent
 from verify_family_parameter_transfer import read_audit, verify_decision
 
 EXPORT_ENV = "ARCHI_MAGIC_TRANSFER_EXPORT_DIR"
@@ -40,9 +40,8 @@ def reserve(transfer, before, trial, after, modify, fresh, raw_destination):
         additions[name] = {"data_type": field["data_type"], "storage": field["storage"],
                            "type_values": {type_name: values[identifier]
                                            for type_name, values in audit["state"]["types"].items()}}
-    if os.name == "nt" and sys.version_info < (3, 13):
-        raise ValueError("Use Python 3.13 or newer to reserve a private Windows export.")
     destination = root_path(raw_destination)
+    require_private_windows_parent(destination)
     name = "family-transfer-export-" + uuid4().hex
     workspace = destination / name
     ancestry = []

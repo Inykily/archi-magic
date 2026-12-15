@@ -22,6 +22,12 @@
   The feedback workflow claims it only when relevant. Nothing is ever filed
   automatically.
 
+  Context for the later reader (issue #479): the note also holds origin (headless when
+  the transcript entrypoint starts with sdk, interactive for any other entrypoint,
+  unknown when there is none), last_tool (the name of the tool whose result carried
+  the signal) and revit_pid (the Revit process id named in that result, else null).
+  These are short, checked values. No request text, path or name is copied.
+
   Speed: a SessionEnd hook from a plugin gets about 1.5 seconds (the plugin
   timeout in hooks.json cannot raise that budget). This script reads only the
   last 256 KB of the transcript and makes one regex pass. It never uses the
@@ -84,7 +90,14 @@ try {
     $toolActivities = @{}
     $failureActivities = @{}
     $failureTimes = @{}
+    $toolNames = @{}
+    $failureTools = @{}
+    $failurePids = @{}
+    $origin = 'unknown'
     foreach ($line in ($tail -split "`r?`n")) {
+        if ($origin -eq 'unknown' -and $line -match '"entrypoint"\s*:\s*"([A-Za-z0-9_-]{1,40})"') {
+            $origin = if ($Matches[1] -match '^sdk') { 'headless' } else { 'interactive' }
+        }
         if ($line -match 'note_sha256.{0,12}[0-9a-f]{64}') { continue }
         if ($line -match '"type"\s*:\s*"tool_(use|result)"') {
             $hasToolBlocks = $false
@@ -93,6 +106,7 @@ try {
             foreach ($block in @($event.message.content)) {
                 if ($block.type -eq 'tool_use' -and $block.id) {
                     $hasToolBlocks = $true
+                    $toolNames[$block.id] = [string]$block.name
                     switch -Regex ([string]$block.name) {
                         '^(mcp__pyrevit__)?run_query$' { $toolActivities[$block.id] = 'revit_query' }
                         '^(mcp__pyrevit__)?run_modify$' { $toolActivities[$block.id] = 'revit_modify' }
@@ -123,8 +137,13 @@ try {
                         if ($content -match 'no instances found') { 'no_instances_found' }
                         if ($block.is_error -eq $true -or $content -match 'invalid_params') { 'tool_failed' }
                     )
+                    $toolName = if ($block.tool_use_id) { [string]$toolNames[$block.tool_use_id] } else { '' }
+                    $pidText = ''
+                    if ($content -match '(?i)pid\W{0,6}(\d{2,7})') { $pidText = $Matches[1] }
                     foreach ($signal in $matched) {
                         if (-not $found.Contains($signal)) { $found.Add($signal) }
+                        if ($toolName) { $failureTools[$signal] = $toolName }
+                        if ($pidText) { $failurePids[$signal] = $pidText }
                         if ($stamp -ne [DateTimeOffset]::MinValue -and
                             (-not $failureTimes.ContainsKey($signal) -or $stamp -gt $failureTimes[$signal])) {
                             $failureTimes[$signal] = $stamp
@@ -181,9 +200,16 @@ try {
         if (-not $base) { exit 0 }
         $FeedbackFile = Join-Path $base 'archi-magic\session-feedback.json'
     }
+    $lastTool = $null
+    if ($failureTools.ContainsKey($primary) -and $failureTools[$primary] -match '^[A-Za-z0-9_.:-]{1,80}$') { $lastTool = $failureTools[$primary] }
+    $revitPid = $null
+    if ($failurePids.ContainsKey($primary)) { $revitPid = [int]$failurePids[$primary] }
     $note = [ordered]@{
         signals    = @($found)
         activity   = $activity
+        origin     = $origin
+        last_tool  = $lastTool
+        revit_pid  = $revitPid
         title      = $title
         body       = $body
         session_id = $sessionId

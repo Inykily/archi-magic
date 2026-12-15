@@ -1,6 +1,13 @@
 ---
 name: am-rhino-setup
 description: Connect Claude Code to Rhino 8 or 9 on Windows WITHOUT admin rights, with McNeel's official rhino-mcp plugin. Checks Rhino and Node.js, installs the Rhino-MCP-Platform Rhino package per-user with Yak, guides the `/plugin install rhino-mcp@archi-magic` step, and adds permission rules so Claude must ask before every Rhino tool that can change a file or the model (run_python, run_csharp, run_command, open/save/close document, layer materials, plugin commands, router tools that start or close Rhino, the install fallback, and every Grasshopper canvas change). Use when the user asks to "set up Rhino", "connect Claude to Rhino", "install the Rhino MCP", "rhino mcp", "Rhino-MCP-Platform", "let Claude model in Rhino", or when the Rhino tools do not appear in Claude Code. Also holds the Rhino working notes for after setup: slot and timeout errors, open_doc unit checks, viewport capture limits, RhinoCommon scripting gotchas, the RhinoCode fallback, a do-not-ask mode, and a Grasshopper reference page, and recipes for "next massing option in Rhino" and "repath Rhino textures". NOT for Revit or pyRevit setup (use am-pyrevit7-setup), and NOT for model checks (use am-rhino-model-health).
+metadata:
+  layer: "L1"
+  app: "rhino"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-rhino-setup
@@ -65,7 +72,7 @@ Use this only when the user says in their own words that Claude must not ask bef
 
 Read these pages before you script or model in Rhino:
 - `references/grasshopper.md`: the `g1_*` and `g2_*` Grasshopper tools (which ones only read, which ones change the canvas), the safe order, how to save a definition, and Grasshopper gotchas. From the RhinoAI source; not tested live.
-- `references/rhino-gotchas.md`: slot ids and renamed slots, the default slot rule, how to check the document, one slot for each agent session (never use the default auto-started slot), what to do after a timeout or a dropped call, commands that wait at a dialog, router error codes, unit and tolerance loss on `open_doc`, viewport capture size and mirror problems, the Raytraced hang (use Rendered for images, Shaded before every save, recovery with `-_Import`), and a RhinoCommon symptom-cause-fix table.
+- `references/rhino-gotchas.md`: slot ids and renamed slots, the default slot rule, how to check the document, one slot for each agent session (never use the default auto-started slot), what to do after a timeout or a dropped call, commands that wait at a dialog, router error codes, unit and tolerance loss on `open_doc`, viewport capture size and mirror problems, the Raytraced hang (use Rendered for images, Shaded before every save, recovery with `-_Import`), a RhinoCommon symptom-cause-fix table, and space morph and block unwrap notes (#422).
 - `references/massing-iteration.md`: make the next massing option in a new file (naming, hidden layers, Booleans, checks, units and tolerance).
 - `references/design-iteration-method.md`: change a block-based model one design comment at a time (read first, select by geometry, plan check, block-only edits, verify, new version). Also see `massing-iteration.md` (#290).
 - `references/texture-repath.md`: move texture images to a project folder and repath them without embedding them again.
@@ -140,3 +147,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

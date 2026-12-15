@@ -1,0 +1,30 @@
+{
+  "_note": "Neutral list of the MCP servers that archi-magic skills use. Each tool maps these fields to its own config file. No private paths: %APPDATA% is the per-user roaming folder of Windows.",
+  "servers": {
+    "pyrevit": {
+      "purpose": "Read and change the open Revit model. Needs pyRevit 7 and the pyRevit agent enabled (skill am-pyrevit7-setup).",
+      "transport": "stdio",
+      "command": "pyrevit",
+      "args": ["mcp"],
+      "command_path_note": "pyRevit 7 installs per user. The program is %APPDATA%\\pyRevit-Master\\bin\\pyrevit.exe. It is not on PATH by default, so use that full path as the command when your tool cannot find 'pyrevit'.",
+      "install_official": "pyrevit mcp install <client> [--project]",
+      "install_clients": ["claude", "codex", "cursor", "vscode", "opencode"],
+      "install_notes": "Without --project the server is registered for the user. With --project it is registered for the current folder only. Read 'pyrevit mcp --help' for the version you installed. Remove with 'pyrevit mcp uninstall <client> [--project]'.",
+      "safety": "Keep the agent policy at 'ask'. Keep/Discard in Revit is the approval of the user."
+    },
+    "rhino-mcp": {
+      "purpose": "Read and change the open Rhino 8 or 9 document. McNeel's official plugin. Needs Rhino, Node.js and the Rhino-MCP-Platform Rhino package (skill am-rhino-setup).",
+      "transport": "stdio",
+      "command": "node",
+      "args": ["<folder of the rhino-mcp plugin>/router-launcher.mjs"],
+      "source": {
+        "repository": "https://github.com/mcneel/RhinoAI.git",
+        "path": "cc-plugin",
+        "sha": "8c9693f7b85f7fecc52f0d6c93620bcfa400909a",
+        "note": "Same pinned commit as the rhino-mcp entry in .claude-plugin/marketplace.json."
+      },
+      "install_official": "Claude Code: /plugin install rhino-mcp@archi-magic. Other tools: clone the repository above at the pinned sha, then register the command with the config of your tool.",
+      "safety": "Ask the user before each tool that changes the model or a file (run_python, run_csharp, run_command, open_doc, save_doc, close_doc, router tools, Grasshopper canvas changes). Skill am-rhino-setup lists them."
+    }
+  }
+}

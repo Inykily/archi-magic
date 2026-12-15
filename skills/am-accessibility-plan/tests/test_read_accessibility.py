@@ -402,3 +402,63 @@ def test_script_has_no_f_strings():
     source = SCRIPT.read_text(encoding="utf-8")
     import re
     assert re.search(r"(?<![A-Za-z0-9_])[fF][rR]?[\"']", source) is None
+
+
+class CurtainDoor(Door):
+    """A door in a curtain panel: Location is None, the instance transform holds the centre."""
+    def __init__(self, i, level_id, mark, transform_origin=None, box=None):
+        Door.__init__(self, i, level_id, 3.0, None, None, mark)
+        self.Location = None
+        self._origin, self._box = transform_origin, box
+
+    def GetTransform(self):
+        if self._origin is None:
+            raise Exception("no transform")
+        return NS(Origin=self._origin)
+
+    def get_BoundingBox(self, view):
+        return self._box
+
+
+def test_curtain_panel_door_uses_the_transform_origin(run_doc):
+    doc = make_doc()
+    door = CurtainDoor(30, 1, "C1", transform_origin=pt(10.0, 3.0, 0.0))
+    door._cat = "doors"
+    doc.elements = doc.elements + [door]
+    out = json.loads(run_doc(doc, {"level_names": ["Level 1"]})["payload"])
+    doors = dict((d["mark"], d) for d in out["doors"])
+    assert doors["C1"]["location"] == [10.0, 3.0]
+    assert doors["C1"]["location_source"] == "transform_origin"
+    assert doors["D1"]["location_source"] == "location_point"
+
+
+def test_curtain_panel_door_falls_back_to_the_bounding_box_centre(run_doc):
+    doc = make_doc()
+    door = CurtainDoor(31, 1, "C2", box=NS(Min=pt(8.0, 2.0, 0.0), Max=pt(12.0, 4.0, 7.0)))
+    door._cat = "doors"
+    doc.elements = doc.elements + [door]
+    out = json.loads(run_doc(doc, {"level_names": ["Level 1"]})["payload"])
+    row = [d for d in out["doors"] if d["mark"] == "C2"][0]
+    assert row["location"] == [10.0, 3.0] and row["location_source"] == "bounding_box"
+
+
+def test_door_with_no_point_at_all_keeps_a_null_location(run_doc):
+    doc = make_doc()
+    door = CurtainDoor(32, 1, "C3")
+    door._cat = "doors"
+    doc.elements = doc.elements + [door]
+    out = json.loads(run_doc(doc, {"level_names": ["Level 1"]})["payload"])
+    row = [d for d in out["doors"] if d["mark"] == "C3"][0]
+    assert row["location"] is None and row["location_source"] is None
+
+
+def test_link_curtain_door_gets_a_level_from_its_transform_origin(run_doc):
+    link_doc = make_link_doc([])
+    door = CurtainDoor(33, 1, "LC1", transform_origin=pt(10.0, 3.0, 0.0))
+    door._cat = "doors"
+    link_doc.elements = link_doc.elements + [door]
+    link = LinkInstance(300, link_doc, dx=100.0, dz=0.0)
+    out = json.loads(run_doc(doc_with_links(link), {"level_names": ["Level 1"], "include_links": True})["payload"])
+    row = [d for d in out["doors"] if d["mark"] == "LC1"][0]
+    assert row["location"] == [110.0, 3.0] and row["location_source"] == "transform_origin"
+    assert row["level"] == "Level 1"

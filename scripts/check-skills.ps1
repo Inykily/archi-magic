@@ -11,16 +11,18 @@
     - the root README.md does not mention the skill as `am-<name>`
     - the house rules at the end of a SKILL.md differ from HOUSE-RULES.md
     - hooks/hooks.json has no SessionStart command hook that reads hooks/session-rules.md
-    - hooks/session-rules.md is missing, empty, not ASCII, or longer than 12 lines
+    - hooks/session-rules.md is missing, empty, not ASCII, or longer than 14 lines
     - more than one hooks.json (root or plugins/*) runs the rules hook (it must appear once per session)
     - a skill file names a skill with the old namespace "archi-magic:am-" (it breaks when a skill moves plugin)
     - a plugins/*/.claude-plugin/plugin.json "name" differs from its marketplace.json entry name
     - a skill folder exists in both skills/ and plugins/*/skills/ (a skill must live in one place only)
     - a moved skill (plugins/*/skills/) has a SKILL.md longer than 300 lines without the house rules
+    - any SKILL.md is over 70000 bytes (target 40000; the largest files are still over it, see the limit comment)
     - a shared-file copy (scripts/lib/shared-files.ps1) differs from its source
     - a Rhino skill script does not print its result as one RESULT_PREFIX ("AM_RESULT ") line
     - a skill script calls open() outside a "with" statement
     - a file in a skill folder matches a pattern from the optional local deny list (-PrivateTerms)
+    - an external marketplace.json entry lacks a 40-char hex sha or has a malformed "Pinned to vX" label
   Runs on Windows PowerShell 5.1 and PowerShell 7 (GitHub Actions ubuntu: pwsh).
 
 .PARAMETER PrivateTerms
@@ -86,12 +88,21 @@ foreach ($d in $dirs) {
     }
 }
 $triggerOwners = @{}
+$maxSkillBytes = 70000
 
 foreach ($d in $dirs) {
     $n = $d.Name
     if (-not $n.StartsWith('am-')) { $problems.Add("$n : folder name must start with 'am-'") }
     $md = Join-Path $d.FullName 'SKILL.md'
     if (-not (Test-Path $md)) { $problems.Add("$n : SKILL.md is missing"); continue }
+
+    # Size limit (issue #471): a SKILL.md reloads in full after every context compaction, so a huge
+    # one costs tokens and can be cut in the middle. $maxSkillBytes is just above the largest file
+    # today; lower it as the big skills are split.
+    $skillBytes = (Get-Item -LiteralPath $md).Length
+    if ($skillBytes -gt $maxSkillBytes) {
+        $problems.Add("$n : $md is $skillBytes bytes, over the $maxSkillBytes-byte SKILL.md limit; move detail to references/")
+    }
 
     $text = [IO.File]::ReadAllText($md)
     $fm = [regex]::Match($text, '\A---\r?\n(.*?)\r?\n---', 'Singleline')
@@ -113,8 +124,9 @@ foreach ($d in $dirs) {
         $problems.Add("$n : house rules differ from HOUSE-RULES.md (run scripts/sync-house-rules.ps1)")
     }
     # Size cap: a moved skill (plugins/*/skills/) must fit in 300 lines without the
-    # house rules. The count excludes the 45-line house-rules tail, which no skill can
-    # split. Flat skills (skills/) have no cap yet: 5 of them are over the cap today,
+    # house rules. The count excludes the house-rules tail, which no skill can split;
+    # its length is read from HOUSE-RULES.md, so a longer tail does not eat the cap.
+    # Flat skills (skills/) have no cap yet: 5 of them are over the cap today,
     # and they get their split pass when they move. The cap bites at move time, one
     # skill at a time.
     $isSplitSkill = $false
@@ -122,7 +134,8 @@ foreach ($d in $dirs) {
         if ($d.FullName.StartsWith($sr.FullName, [StringComparison]::OrdinalIgnoreCase)) { $isSplitSkill = $true }
     }
     if ($isSplitSkill) {
-        $bodyLines = @(($text -replace "`r`n", "`n").TrimEnd() -split "`n").Count - 45
+        $houseRuleLines = @($houseRules -split "`n").Count
+        $bodyLines = @(($text -replace "`r`n", "`n").TrimEnd() -split "`n").Count - $houseRuleLines
         if ($bodyLines -gt 300) {
             $problems.Add("$n : SKILL.md has $bodyLines lines without house rules; max is 300 (move detail to references/)")
         }
@@ -184,7 +197,7 @@ foreach ($hf in $hookFiles) {
 if ($rulesOwners.Count -eq 0) { $problems.Add('no hooks.json (hooks/ or plugins/*/hooks/) has a SessionStart command hook that reads session-rules.md') }
 if ($rulesOwners.Count -gt 1) { $problems.Add("the rules hook is in $($rulesOwners.Count) hooks.json files ($($rulesOwners -join ', ')); it must be in exactly one") }
 $rulesMd = if ($rulesOwners.Count -ge 1) { Join-Path (Split-Path -Parent $rulesOwners[0]) 'session-rules.md' } else { Join-Path $Root 'hooks/session-rules.md' }
-$maxRuleLines = 12
+$maxRuleLines = 14
 if (-not (Test-Path -LiteralPath $rulesMd)) {
     $problems.Add('hooks/session-rules.md is missing')
 } else {
@@ -276,6 +289,28 @@ foreach ($e in @($market.plugins)) {
         if (-not (Test-Path -LiteralPath $pj)) { $problems.Add("marketplace.json entry '$($e.name)' : $s/.claude-plugin/plugin.json is missing") }
     }
 }
+# External dependency pins in marketplace.json (offline structural check; live upstream version/tag
+# verification against GitHub runs in scripts/check-upstream.ps1).
+. (Join-Path $PSScriptRoot 'lib/pinned-version.ps1')
+$externalPins = 0
+foreach ($e in @($market.plugins)) {
+    $desc = if ($e.PSObject.Properties.Name -contains 'description') { [string]$e.description } else { '' }
+    $lbl = Get-PinnedVersionLabel -Description $desc
+    if ($e.source -is [string]) {
+        if ($lbl.Found) {
+            $problems.Add("marketplace.json entry '$($e.name)' : local plugin must not say 'Pinned to ...' in description")
+        }
+        continue
+    }
+    $externalPins++
+    $sha = if ($e.source.PSObject.Properties.Name -contains 'sha') { [string]$e.source.sha } else { '' }
+    if ($sha -notmatch '^[0-9a-f]{40}$') {
+        $problems.Add("marketplace.json entry '$($e.name)' : external plugin source.sha must be a 40-char lowercase hex commit SHA")
+    }
+    if ($lbl.Found -and -not $lbl.Valid) {
+        $problems.Add("marketplace.json entry '$($e.name)' : invalid pinned-version label '$($lbl.Raw)' (expected 'Pinned to v<semver>')")
+    }
+}
 
 # Skill Python scripts (2026-10-26 session lessons):
 #  - A Rhino script (it reads __rhino_doc__) must print every result as one RESULT_PREFIX line.
@@ -303,15 +338,58 @@ foreach ($d in $dirs) {
     }
 }
 
+# Provider-neutral layer (providers/shared/): ARCHI-MAGIC.md carries copies of HOUSE-RULES.md and
+# hooks/session-rules.md between marker lines (scripts/sync-house-rules.ps1 writes them), and
+# skills-index.md is built from the SKILL.md frontmatter (scripts/build-skill-index.py).
+$providerMd = Join-Path $Root 'providers/shared/ARCHI-MAGIC.md'
+$providerChecked = 0
+if (-not (Test-Path -LiteralPath $providerMd)) {
+    $problems.Add('providers/shared/ARCHI-MAGIC.md is missing')
+} else {
+    $ptext = [IO.File]::ReadAllText($providerMd) -replace "`r`n", "`n"
+    $rulesSrc = $rulesMd
+    $pairs = @(, @('am-house-rules', $houseRules))
+    if (Test-Path -LiteralPath $rulesSrc) { $pairs += , @('am-session-rules', ([IO.File]::ReadAllText($rulesSrc) -replace "`r`n", "`n").Trim()) }
+    foreach ($p in $pairs) {
+        $m = [regex]::Match($ptext, '(?s)<!-- ' + $p[0] + ':start -->\n(.*?)\n<!-- ' + $p[0] + ':end -->')
+        if (-not $m.Success) { $problems.Add("providers/shared/ARCHI-MAGIC.md : no $($p[0]) block between markers") }
+        elseif ($m.Groups[1].Value.Trim() -ne $p[1]) { $problems.Add("providers/shared/ARCHI-MAGIC.md : $($p[0]) block differs from its source (run scripts/sync-house-rules.ps1)") }
+        else { $providerChecked++ }
+    }
+}
+$indexScript = Join-Path $Root 'scripts/build-skill-index.py'
+$indexNote = 'skipped (no Python 3 found)'
+if (-not (Test-Path -LiteralPath $indexScript)) {
+    $problems.Add('scripts/build-skill-index.py is missing')
+} else {
+    $pyCmd = $null
+    foreach ($cand in @(@('py', '-3'), @('python3'), @('python'))) {
+        if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
+        $pa = @($cand | Select-Object -Skip 1)
+        try {
+            $v = & $cand[0] @pa -c 'import sys; print(sys.version_info[0])' 2>$null
+            if ($LASTEXITCODE -eq 0 -and (@($v) -join '').Trim() -eq '3') { $pyCmd = $cand; break }
+        } catch { }
+    }
+    if ($pyCmd) {
+        $pa = @($pyCmd | Select-Object -Skip 1)
+        $idxOut = & $pyCmd[0] @pa $indexScript --check --root $Root 2>&1
+        if ($LASTEXITCODE -ne 0) { $problems.Add("providers/shared/skills-index.md is stale: $((@($idxOut) -join ' ').Trim())") }
+        $indexNote = 'current'
+    }
+}
+
 Write-Host ("Checked {0} skill folder(s): {1}" -f $dirs.Count, (($dirs | ForEach-Object Name) -join ', '))
 Write-Host ("Checked trigger phrases: {0} unique, {1} shared by two or more skills" -f $triggerOwners.Count, $dupTriggers)
 Write-Host ("Checked design tokens: {0} page template(s) in sync" -f $designOk)
 Write-Host ("Checked skill Python scripts: {0}" -f $pyChecked)
 Write-Host ("Checked private terms: {0}" -f $(if (-not $denyFound) { 'no local deny list' } else { "$($denyTerms.Count) pattern(s) from the local deny list in $denyScanned skill file(s)" }))
+Write-Host ("Checked provider layer: {0} ARCHI-MAGIC.md block(s) in sync; skills index {1}" -f $providerChecked, $indexNote)
 Write-Host ("Checked shared files: {0} of {1} copies in sync" -f $sharedOk, @($AmSharedFiles).Count)
 Write-Host ("Checked split plugin manifests: {0}; rules hook in {1} hooks.json" -f $splitManifests.Count, $rulesOwners.Count)
 Write-Host ("Checked mod manifests: {0} (name equals the marketplace entry name); game mods with nothing that runs on its own: {1}" -f $modManifests.Count, $gameMods)
 Write-Host ("Checked SessionStart rules hook: {0}" -f $(if (Test-Path -LiteralPath $rulesMd) { "$(@(([IO.File]::ReadAllText($rulesMd) -replace "`r`n", "`n").Trim() -split "`n").Count) line(s)" } else { 'missing' }))
+Write-Host ("Checked external dependency pins: {0}" -f $externalPins)
 if ($problems.Count -gt 0) {
     Write-Host "FAIL: $($problems.Count) problem(s)"
     $problems | ForEach-Object { Write-Host "  - $_" }

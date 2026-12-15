@@ -1,0 +1,13 @@
+# Stage a batch of model audits (issue #174)
+
+Read this file from [SKILL.md](../SKILL.md) when the user wants to audit several model files in a disposable offline host. The core rules in SKILL.md still apply to everything here.
+
+## Stage a batch of model audits (issue #174)
+
+This is a development workflow for standalone Revit 2026 files. Use only disposable local models in a qualified offline Windows test host. The automatic Revit launcher still needs native verification.
+
+1. Prepare copies with `python scripts/batch_model_audit.py prepare models --workspace batch-work --revit 2026 > batch-plan.json`. Keep the plan outside the workspace. This copies regular RVT files without opening them. Numbered Revit backups stay out of the batch.
+2. Keep the host workspace private. It has a read-only worker, copies, and a manifest that omits the original paths. The worker checks local file metadata before opening each copy. It uses the existing health and parameter audits and closes each document without saving. For native qualification, use a disposable Windows host with no existing Revit session, an independently verified outbound block, and no access to the original model folder. Launch once with `python scripts/qualify_batch_host.py --pyrevit "<absolute pyrevit.exe path>" --workspace "<absolute batch-work path>" --offline-fixture-host`. The launcher waits for the assigned process tree to exit and validates the private receipt. Preserve the workspace if qualification fails.
+3. Collect only after the qualified host has exited. Use `python scripts/batch_model_audit.py collect --plan batch-plan.json --host-exited > batch-report.json`. The report checks the original file identities and the original and staged hashes again. Each original gets a row, including missing, failed, and partial audits.
+4. To read the report as a page, run `python scripts/batch_report_html.py batch-report.json --out batch-report.html`. The page is one static HTML file with inline styles. It has no script and no network use. It lists each model with its status, then the health checks and parameter checks side by side for all models. The command does not overwrite an existing file.
+5. Read the status and coverage for each row. The report gives named health checks, named parameter rule counts, and totals. For the five-model qualification, prepare a private expectations JSON with a `models` array in plan order. Give each row its `id`, `clean` flag, and the expected entries in `health_checks` and `parameter_checks`. Mark exactly one clean control. Add `--fixture-expectations expected.json` to the collect command. Keep the workspace until the host exits. Keep model files, plan, and reports private.

@@ -66,6 +66,7 @@ Every dry run lists the changed elements by category. Read it. Do not call it "r
    2. Run the apply script again as a dry run. Pass the same ids as `tag_ids` to `collect()`. Save it as `dryrun2.json`. This is the text after the change. The dry run rolls back.
    3. `python scripts/dry_run_checks.py annotation-text --before before.json --after dryrun2.json --out annotations.json`
    4. `python scripts/dry_run_checks.py change-list --preview preview.json --dryrun dryrun.json --annotations annotations.json`
+   For notes the run creates, pass the dry-run content files with `--content`. A new note has no text before. The check names it from the text in the content `tags`: `<id> (new): <text>`. Repeat `--content` for each file. It still stops for a new note with no text, and for a changed note without a before/after pair.
 5. Show the table of annotations to the user. Mark each text that changes, and each text that becomes empty.
 
 ## 3. Errors in failures
@@ -82,7 +83,7 @@ After Keep (or after a commit under policy `auto`):
 
 1. Run `scripts/read_values_by_id.py` with `run_query` and `inputs: {"preview_path": "<preview.json>"}`. It reads every preview row and every planned deletion by element id, with the preview's columns. Save it as `reread.json`. For a recipe with its own read script and `compare` command, you can use those instead.
 2. Run: `python scripts/verify_commit.py --preview preview.json --reread reread.json --run run.json`
-   - `--run` is the saved record of the real run. Its decision must be `committed`, with no Error in `failures`.
+   - `--run` is the saved record of the real run. Its decision must be `committed`, with no Error in `failures`. The run-record reader (`read_changes`) is verified against a real run record: it reads the real `changes` block (added, modified, deleted, counts, by_category).
 3. Copy its first line into the final summary. Every final summary has one of these lines:
    - `Verified by re-read: 23 of 23 elements match the preview (by element id).`
    - `Not verified: 2 of 23 elements differ from the preview; 1 not found by id.`
@@ -98,3 +99,17 @@ A probe is a test run that finds out what the API does, for example "can I make 
 ## 6. Do not guess the cause of drift
 
 When the model differs from the baseline, do not say "a teammate changed it" without evidence. Read the last-changed-by user of the element first (`WorksharingUtils.GetWorksharingTooltipInfo(doc, id).LastChangedBy`). Show it with the difference.
+
+## 7. 2D detail items in elevations (issue #428)
+
+A detail item, a filled region and a text note belong to one view. A parameter read-back does not prove that the drawing changed. In a field report, `Total_Height` read back correctly after the edit, but the drawn top did not move. The drawn top followed `Door_Height`.
+
+1. Before the compute, test which parameter drives the drawn edge. Change it on one element in a dry run. Compare `get_BoundingBox(view)` before and after. Pass the view object, not `None`. Test the next parameter if the box did not move. Verified in Revit 2026 for a detail item in an elevation: `get_BoundingBox(view)` returns a box. `get_BoundingBox(None)` (used by `scripts/dry_run_content.py`) returns None for a view-specific element. Use the view form for these elements.
+2. In the dry run, return the drawn extent (the box top and bottom in the view) for each edited item, before and after. Compare the boxes in the preview, not only the parameter values.
+3. Height above the finish floor: use `Level.ProjectElevation`, not `Level.Elevation` (see the failures table in `am-revit-api-docs`).
+4. Read the delete list. A dry run of this kind of edit can list deleted elements that the script did not delete. Run `scripts/read_delete_facts.py` (run_query, `inputs = {"ids": [<changes.deleted ids>]}`) after the dry run. Revit has rolled back, so the elements exist again. For each id it returns: is it a `FamilySymbol`, its family, how many elements use it, and whether `Family.GetFamilySymbolIds()` lists it. Pass `result["facts"]` to `side_effects.label_deletes()`. It labels a `FamilySymbol` of the edited family with 0 users that the family does not list "hidden family type variant, no users". It labels elements hosted on an edited element "hosted on an edited element". Show these two groups as expected, each with its one-line reason. Show every other deleted id as an unexplained delete, and ask the user before you apply.
+5. Live behaviour (Revit 2026 build, pyRevit 7.0.0, IronPython 2.7.12, test model from a default template, policy auto through `scripts/revit-auto-test.ps1`):
+   - Verified: a detail item family with one instance parameter that drives the top edge and one that does not. The parameter that does not drive (`Total_Height`) changed and read back, and `get_BoundingBox(view)` did not move. The driving parameter (`Door_Height`) moved the box top by the same amount in the dry run. After a committed run, a fresh read gave the same boxes as the dry run.
+   - Verified: `read_delete_facts.py` runs read-only and returns the facts for a symbol, an instance and a missing id.
+   - Not reproduced: the hidden type variant delete. Edits of an instance parameter and of a type parameter on a simple one-type detail family gave 0 deleted elements, and the symbol list did not change. Why the field report saw these deletes is not verified. It may depend on the family (nested families, several types, formulas). Treat the label as a fact check, not as a promise that the delete will appear.
+   - Not verified: elements hosted on an edited detail item (the outlet case).

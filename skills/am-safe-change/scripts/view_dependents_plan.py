@@ -14,7 +14,7 @@ Plan: point the markers to a target view, then delete the view:
   Exit 1 when the preview is BLOCKED: the target has no viewport on a sheet, a marker has no
   target, or the read has no dependents. Then apply the preview with detail_apply_markers.py and
   check it with detail_marker_plan.py compare, as the "Remove a detail view" section of
-  recipes/detail-views.md says.
+  recipes/sheets-and-views/detail-views.md says.
 
 Exit codes: 0 ok, 1 blocked, 2 bad input.
 """

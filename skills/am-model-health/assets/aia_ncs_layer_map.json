@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "standard": "AIA CAD Layer Guidelines and US National CAD Standard (default map, edit a copy for your office)",
+  "notes": "Match is case-insensitive on the layer name. A name from an xref (prefix before | or $0$) is read without that prefix. A rule matches a layer when the layer equals the pattern or starts with the pattern plus a hyphen. The first rule that matches wins. A minor group in skip_minor (for example A-WALL-PATT) is not geometry and gets the role annotation.",
+  "skip_minor": ["IDEN", "PATT", "TEXT", "DIMS", "NOTE", "HATCH", "SYMB", "TTLB", "REVC"],
+  "rules": [
+    {"pattern": "A-WALL", "role": "wall"},
+    {"pattern": "A-DOOR", "role": "door"},
+    {"pattern": "A-GLAZ", "role": "window"},
+    {"pattern": "A-AREA", "role": "room"},
+    {"pattern": "A-ROOM", "role": "room"},
+    {"pattern": "A-COLS", "role": "column"},
+    {"pattern": "A-FLOR-STRS", "role": "stair"},
+    {"pattern": "A-FLOR-RAIL", "role": "railing"},
+    {"pattern": "A-FLOR-LEVL", "role": "annotation"},
+    {"pattern": "A-FLOR", "role": "floor"},
+    {"pattern": "A-CLNG", "role": "ceiling"},
+    {"pattern": "A-ANNO", "role": "annotation"},
+    {"pattern": "S-COLS", "role": "column"},
+    {"pattern": "S-BEAM", "role": "beam"},
+    {"pattern": "S-GRID", "role": "grid"},
+    {"pattern": "A-GRID", "role": "grid"},
+    {"pattern": "M-EQUIP", "role": "equipment"},
+    {"pattern": "M-HVAC", "role": "mechanical"},
+    {"pattern": "P-FIXT", "role": "plumbing_fixture"},
+    {"pattern": "E-LITE", "role": "lighting"},
+    {"pattern": "E-POWR", "role": "power"},
+    {"pattern": "G-ANNO", "role": "annotation"}
+  ],
+  "preview_roles": {"wall": "walls", "door": "doors", "room": "room_layers"}
+}

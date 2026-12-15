@@ -1,6 +1,13 @@
 ---
 name: am-quantity-takeoff
 description: Read-only material takeoff for a whole scope of the open Revit model (for example all walls and floors, or every category with material quantities on two levels) through the pyRevit Agent Runtime. It lists the host elements of the scope by category and level without reading geometry, splits them into batches of up to 500, runs the am-material-audit quantity read once for each batch, checks that the batches cover the scope exactly once and come from one saved project, and merges them into one table of material area and volume by material, category and level, with totals and a CSV for the carbon estimate. Use when the user asks "quantity takeoff", "material takeoff for the whole model", "takeoff by category and level", "how much concrete is in the model", "total material volumes per level". NOT for up to 500 selected elements, a comparison with a Revit material takeoff schedule, or embodied carbon (use am-material-audit), NOT for room areas (use am-area-report), and NOT for a schedule or table inside the model (use am-safe-change).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: ""
 ---
 
 # am-quantity-takeoff
@@ -122,6 +129,10 @@ Issues that make the report incomplete:
 - **Estimate embodied carbon**: use am-material-audit, section "Estimate embodied carbon". Use `takeoff.csv` as the volumes file. Ask the user for the carbon factors.
 - **A schedule or a table in the model**: this is a change. Make it a separate task through am-safe-change.
 
+## Hand-off
+
+After Step 6 reports the merged takeoff, write one `findings` hand-off when you want to pass takeoff issues, notes or summary rows to another skill. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Data shapes
 
 The scope payload has `kind` (`takeoff-scope`), `status`, `project`, `request`, `element_count`, `excluded`, `categories`, `levels`, `groups`, `phases`, `batches` and `scope_sha256`. Each batch has `index`, `element_ids` (decimal text) and `groups` (category and level ID pairs). The `scope_sha256` is the SHA-256 of all element IDs in batch order.
@@ -134,12 +145,15 @@ The merge report has `kind` (`takeoff-report`), `status`, `scope`, `coverage`, `
 - `scripts/merge_takeoff.py`: the offline merge and coverage check.
 - `tests/`: synthetic-model tests. They run the scope read, the am-material-audit quantity read and the merge end to end, and feed the CSV to the am-material-audit carbon report.
 
+## Verified live
+
+- Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, IronPython 2.7.12, on a small test model: 21 walls on 2 levels, 2 floors, 3 finish floors. The scope read, one batch read, the re-read and the merge ran. The merge status was `complete` with 26 of 26 elements.
+- The merge totals matched a Revit material takeoff schedule for walls and for floors (same material names). The wall area and volume were equal. The largest difference was 0.15 percent in the floor area, caused by the rounding of the schedule cells (`109 SF` for `109.25`). The acceptance in issue #154 is a match within 1 percent.
+
 ## Not verified
 
-- No live Revit run. The tests use a synthetic model, not Revit.
-- The category collector, `GetPhaseStatus`, `DesignOption` and `Document.Phases` were checked against the Revit 2024 and 2026 API documentation only.
+- A model with more than one batch, linked models, design options or a phase filter.
 - The read time on a large model is not measured.
-- The scripts were not run under IronPython 2.7.
 
 ## House rules (all am-* skills)
 
@@ -186,3 +200,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

@@ -1,6 +1,13 @@
 ---
 name: am-modeling-helpers
 description: Read-only helpers for room finishing work in the open Revit model, through the pyRevit Agent Runtime. Finds sliver, ring and broken rooms (a small area-to-perimeter width, or a location point outside the room's own boundary). Finds room parameters that a room key schedule drives (the "parameter is read-only" error) and plans a new key or a key edit. Measures how much of each floor lies in each room with Revit solids, then plans one question per finish floor (retype it, or split it along the room boundaries) and never touches the structural slab. Plans door sill values from the floor finishes on both sides and the transition details. Writes a change preview for am-safe-change. Use when the user asks "which floors are in these rooms", "split the finish floor by room", "floor finish is read-only", "room key schedule check", "find sliver rooms", "ring room", "is this room safe to model a finish from", or "fill the door sill from the transition details". NOT for the model change itself (use am-safe-change), NOT for room area totals (use am-area-report), and NOT for unplaced or not-enclosed room counts (use am-model-health).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change"
 ---
 
 # am-modeling-helpers
@@ -60,7 +67,7 @@ These rules come from the user in the #132 field sessions. Follow them every tim
 
 ## Door sill values from the floor finishes
 
-To fill an empty door sill (threshold) parameter with the transition detail reference (`<detail>/<sheet>`), use [recipes/door-thresholds.md](recipes/door-thresholds.md). It matches the floor finish of the From Room and the To Room to the finish pair in each transition detail name, with a code-to-word map that the user confirms. Only clear matches go to the preview. Every other door is listed with its reason (issue #299). The write is the am-safe-change [door-sill.md](../am-safe-change/recipes/door-sill.md) recipe.
+To fill an empty door sill (threshold) parameter with the transition detail reference (`<detail>/<sheet>`), use [recipes/door-thresholds.md](recipes/door-thresholds.md). It matches the floor finish of the From Room and the To Room to the finish pair in each transition detail name, with a code-to-word map that the user confirms. Only clear matches go to the preview. Every other door is listed with its reason (issue #299). The write is the am-safe-change [door-sill.md](../am-safe-change/recipes/data-and-parameters/door-sill.md) recipe.
 
 ## Ceilings and floors that follow walls
 
@@ -69,6 +76,8 @@ When the user asks to stop ceilings or finish floors from following walls or fro
 ## Model writes go through am-safe-change
 
 This skill ships no apply script. The plan scripts write a change preview with `steps` and `ownership_ids`. Give it to `am-safe-change`. If `am-safe-change` has a recipe for the step, use that recipe. If not, follow its path for "a change with no recipe yet": one transaction, a stale-state guard (read the floors or keys again and compare them with the preview), and a result that lists the values after the change. The dry run is mandatory.
+
+After the checks finish, write one `findings` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
 
 Field notes for that apply script. They are not verified in this repository. Check each API with `lookup_revit_api` first.
 
@@ -87,7 +96,7 @@ Field notes for that apply script. They are not verified in this repository. Che
 | Match rotation or offset, or the nearest level (#168) | `am-safe-change`, recipe element-transforms, for moves and rotations. Look in the recipe list for a level recipe. |
 | Topography: align points, floors from a region (#167) | Look in the `am-safe-change` recipe list for a toposolid recipe. |
 | Split walls, columns and floors by level or grid (#151) | Look in the `am-safe-change` recipe list for a split recipe. |
-| Walls, doors and rooms from DWG layers (#166) | `am-model-health`, section "Preview a CAD layout" (`cad_layout_preview.py`). |
+| Walls, doors and rooms from DWG layers (#166) | `am-model-health`, `references/cad-layout-preview.md`, section "Preview a CAD layout" (`cad_layout_preview.py`). |
 | Openings and sleeves where MEP crosses walls and floors (#152) | Look in the `am-safe-change` and `am-issue-board` recipe lists for an MEP opening recipe. |
 
 If no recipe exists, follow the `am-safe-change` 8 steps for a change with no recipe yet.
@@ -141,3 +150,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

@@ -1,6 +1,13 @@
 ---
 name: am-welcome
 description: Introduce archi-magic to an architect with no software background, and teach how to use Claude with Revit. Explains in plain words what archi-magic can do, builds a live 'what you can ask -> what happens' table from the installed am-* skills and the pyRevit MCP built-in skills, checks if pyRevit 7 and the Revit connection are set up, gives a safe first-run path, and teaches how to ask well. Also records where the office template and libraries live (on this computer only) and reads that record before any file search. Also saves the language that skills use to talk to the user (on this computer only). Use when the user asks "what is archi-magic", "how do I use archi-magic", "what can archi-magic do", "what can you do in Revit", "how do I use Claude with Revit", "getting started with archi-magic", "I'm new to archi-magic", "where do I start with Revit", "where is our office template", "remember where our office standards are", "change my archi-magic language", "talk to me in Chinese". NOT for general help unrelated to archi-magic or Revit, NOT for a broken setup (use am-doctor), and NOT for running the pyRevit install (use am-pyrevit7-setup).
+metadata:
+  layer: "L0"
+  app: "none"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-welcome
@@ -146,7 +153,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<this skill dir>\scripts\of
 powershell -NoProfile -ExecutionPolicy Bypass -File "<this skill dir>\scripts\office-paths.ps1" -Action set -Name project_template -Value "\\fileserver\standards\Templates\Office.rte"
 ```
 
-- Names: `project_template`, `detail_library`, `family_library`, `standards_folder`.
+- Names: `project_template`, `detail_library`, `family_library`, `standards_folder`, `live_job_root`, `archive_roots`.
+- `live_job_root` is optional. It is the root folder where cloud document sites sync to this computer as shortcut folders. Live jobs are there. `archive_roots` is optional. It lists roots with archive copies only (an archive drive, an old network share). Separate several roots with a semicolon. Old record files without these names still work.
 - `-Action get` prints one `name<TAB>location<TAB>saved date` line for each saved name, or `none`. With `-Name`, it prints one line or `not-set`.
 - `-Action remove -Name <name>` deletes one location.
 - A location is one line of text. It can be a path or a place in a document platform, for example `Docs > Standards > Office Template.rvt`.
@@ -161,6 +169,7 @@ When the user asks for an office file (for example "where is our office template
 
 Rules for a file search:
 
+- To find a project by its number, check `live_job_root` first. Then check the archive roots. If `live_job_root` is not set, ask the user once where the cloud sites sync, and offer to save it.
 - Never search a whole network drive or mapped drive without asking first. Tell the user the folder, the depth limit and a time estimate. A network drive can take several minutes.
 - Search only a folder that the user names. Limit the depth, for example `Get-ChildItem -Depth 3`. Stop after about 1 minute. Then tell the user what you found and ask before you continue.
 - A file on an archive drive or in a personal folder can be an old copy. Show its date and folder. Ask the user if it is the live master.
@@ -211,3 +220,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

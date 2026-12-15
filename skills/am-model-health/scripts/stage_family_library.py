@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import sys
+import tempfile
 from time import monotonic
 from uuid import uuid4
 
@@ -65,6 +67,60 @@ def selected_rows(manifest, selected):
     if any(relative not in lookup for relative in selected):
         raise ValueError("A reviewed path is unavailable in the discovery manifest.")
     return [lookup[relative] for relative in selected]
+
+
+def windows_fallback_in_use():
+    """True on Windows with Python 3.10 to 3.12, where mkdir mode 0o700 sets no private ACL."""
+    return os.name == "nt" and sys.version_info < (3, 13)
+
+
+def private_user_roots():
+    roots = []
+    for raw in (os.environ.get("LOCALAPPDATA"), tempfile.gettempdir()):
+        if raw:
+            roots.append(Path(os.path.realpath(raw)))
+    return roots
+
+
+def is_link_or_reparse(path):
+    info = os.lstat(path)
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def require_private_windows_parent(raw_destination):
+    """Allow a Windows staging parent on Python 3.10 to 3.12 only inside the user's private folders.
+
+    Python 3.13 gives a new folder a private ACL for mode 0o700. Older Windows Python does not.
+    The per-user folders (%LOCALAPPDATA% and the user temp folder) have an ACL that only the
+    user can open, and a new folder inherits it. Any link on the way would break that, so
+    each component from the allowed folder down to the destination must be a plain folder.
+    """
+    if not windows_fallback_in_use():
+        return
+    if sys.version_info < (3, 10):
+        raise ValueError("Use Python 3.10 or newer for a private Windows folder.")
+    absolute = Path(os.path.abspath(raw_destination))
+    try:
+        resolved = Path(os.path.realpath(absolute))
+        roots = private_user_roots()
+        root = next((item for item in roots
+                     if os.path.normcase(str(resolved)) == os.path.normcase(str(item))
+                     or Path(os.path.normcase(str(resolved))).is_relative_to(os.path.normcase(str(item)))), None)
+        if root is None:
+            raise ValueError(
+                "On Python 3.10 to 3.12 for Windows, use a staging parent inside your private folders: "
+                + " or ".join(str(item) for item in roots) + ". Or use Python 3.13 or newer.")
+        if os.path.normcase(str(absolute)) != os.path.normcase(str(resolved)):
+            raise ValueError("The staging parent passes through a link or junction. Use its real folder.")
+        relative = resolved.relative_to(root) if resolved != root else Path()
+        current = root
+        for name in relative.parts:
+            current = current / name
+            if is_link_or_reparse(current):
+                raise ValueError("The staging parent passes through a link, junction or reparse point.")
+    except OSError as error:
+        raise ValueError(f"Cannot check the private staging parent: {error}") from error
 
 
 def make_directory(parent, name):
@@ -157,14 +213,13 @@ def stage_folder(source, workspace, directory, rows, budget, verify_budget):
 
 
 def stage(manifest, selected, raw_destination):
-    if os.name == "nt" and sys.version_info < (3, 13):
-        raise ValueError("Use Python 3.13 or newer for a private Windows staging workspace.")
     rows = selected_rows(manifest, selected)
     total = sum(row["rfa"]["bytes"] + (row["catalog"]["bytes"] if row["catalog"] else 0) for row in rows)
     if total > MAX_TOTAL_BYTES:
         raise ValueError("The selected sources exceed the staging byte limit.")
     source_root = root_path(manifest["root"])
     destination_root = root_path(raw_destination)
+    require_private_windows_parent(destination_root)
     if destination_root.is_relative_to(source_root):
         raise ValueError("Select an ordinary staging parent outside the family library.")
 

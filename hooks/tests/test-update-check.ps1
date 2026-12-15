@@ -22,6 +22,9 @@ function Invoke-Hook([string]$pluginRoot, [string[]]$extra = @(), [string]$json 
     if (-not $json) { $json = Join-Path $Root 'no-installed-plugins.json' }
     # Never the real GitHub skills call: default to a closed local port.
     if ($extra -notcontains '-SkillsApiUrl') { $extra = @($extra) + @('-SkillsApiUrl', $OfflineSkills) }
+    # Never the real marketplace clone: default to folders that do not exist.
+    if ($extra -notcontains '-MarketplacesDir') { $extra = @($extra) + @('-MarketplacesDir', (Join-Path $Root 'no-marketplaces')) }
+    if ($extra -notcontains '-KnownMarketplacesJson') { $extra = @($extra) + @('-KnownMarketplacesJson', (Join-Path $Root 'no-known-marketplaces.json')) }
     $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Hook -PluginRoot $pluginRoot -CacheDir $cache -InstalledPluginsJson $json @extra 2>&1 | Out-String
     return @{ Code = $LASTEXITCODE; Out = $out.Trim() }
 }
@@ -194,6 +197,73 @@ try {
     New-Skills (Join-Path $Root "sk\cache\archi-magic\archi-magic\$New") @('am-doctor', 'am-safe-change', 'am-feedback', 'am-new-two')
     $r = Invoke-Hook $skRoot @('-LatestTag', "r2026.10.22-$New")
     Assert-True 'latest commit folder on disk: names both new skills' ($r.Out -match 'Skills you do not have yet: am-feedback, am-new-two\.') $r.Out
+
+    # --- local marketplace clone (issue #482): installed older than the clone, no network ---
+    function New-Clone([string]$dir, [string]$sha40, [string]$mode) {
+        $git = Join-Path $dir '.git'
+        New-Item -ItemType Directory -Force (Join-Path $git 'refs\heads') | Out-Null
+        if ($mode -eq 'detached') { [IO.File]::WriteAllText((Join-Path $git 'HEAD'), "$sha40`n"); return }
+        [IO.File]::WriteAllText((Join-Path $git 'HEAD'), "ref: refs/heads/main`n")
+        if ($mode -eq 'loose') { [IO.File]::WriteAllText((Join-Path $git 'refs\heads\main'), "$sha40`n") }
+        if ($mode -eq 'packed') { [IO.File]::WriteAllText((Join-Path $git 'packed-refs'), "# pack-refs with: peeled`n$sha40 refs/heads/main`n") }
+    }
+    $mkts = Join-Path $Root 'mkts'
+    $newFull = ($New * 4).Substring(0, 40); $oldFull = ($Old * 4).Substring(0, 40)
+    $one = Write-Installed @{ 'archi-magic@archi-magic' = $Old }
+    Clear-Cache
+    Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $Root 'logs\*.jsonl')
+
+    # 21. Release call fails (offline), clone is ahead (loose ref): one short notice, no network needed.
+    New-Clone (Join-Path $mkts 'archi-magic') $newFull 'loose'
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', $mkts) $one
+    $x = Get-Msg $r
+    Assert-True 'clone ahead, offline: one notice names both commits' ($r.Code -eq 0 -and $x -and $x.systemMessage -match "archi-magic $Old" -and $x.systemMessage -match "marketplace lists $New") $r.Out
+    Assert-True 'clone ahead: steps shown, nothing updated by itself' ($x -and $x.systemMessage -match '/reload-plugins' -and $x.hookSpecificOutput.additionalContext -match 'only when the user asks') $r.Out
+    Assert-True 'clone ahead: valid SessionStart JSON' ($x -and $x.hookSpecificOutput.hookEventName -eq 'SessionStart') $r.Out
+
+    # 22. Release equals installed, clone is ahead (release trails main): notice still shown.
+    $r = Invoke-Hook $installedRoot @('-LatestTag', "r2026.10.22-$Old", '-MarketplacesDir', $mkts) $one
+    $x = Get-Msg $r
+    Assert-True 'release current, clone ahead: notice' ($x -and $x.systemMessage -match "marketplace lists $New") $r.Out
+
+    # 23. Release says stale: the release notice only, no second notice.
+    $r = Invoke-Hook $installedRoot @('-LatestTag', "r2026.10.22-$New", '-MarketplacesDir', $mkts) $one
+    Assert-True 'release stale: exactly one JSON object' (([regex]::Matches($r.Out, 'systemMessage')).Count -eq 1 -and $r.Out -match 'latest') $r.Out
+
+    # 24. Clone at the installed commit: no output. Packed ref and detached HEAD are read too.
+    New-Clone (Join-Path $mkts 'archi-magic') $oldFull 'loose'
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', $mkts) $one
+    Assert-True 'clone equals installed: no output' ($r.Code -eq 0 -and $r.Out -eq '') $r.Out
+    Remove-Item -Recurse -Force (Join-Path $mkts 'archi-magic')
+    New-Clone (Join-Path $mkts 'archi-magic') $newFull 'packed'
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', $mkts) $one
+    Assert-True 'packed-refs clone ahead: notice' ($r.Out -match "marketplace lists $New") $r.Out
+    Remove-Item -Recurse -Force (Join-Path $mkts 'archi-magic')
+    New-Clone (Join-Path $mkts 'archi-magic') $newFull 'detached'
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', $mkts) $one
+    Assert-True 'detached HEAD clone ahead: notice' ($r.Out -match "marketplace lists $New") $r.Out
+
+    # 25. known_marketplaces.json installLocation (a local repo) is used before the default folder.
+    $localRepo = Join-Path $Root 'localrepo'
+    New-Clone $localRepo $newFull 'loose'
+    $kmj = Join-Path $Root 'known.json'
+    [IO.File]::WriteAllText($kmj, (@{ 'archi-magic' = @{ installLocation = $localRepo } } | ConvertTo-Json -Depth 4))
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', (Join-Path $Root 'none'), '-KnownMarketplacesJson', $kmj) $one
+    Assert-True 'installLocation repo ahead: notice' ($r.Out -match "marketplace lists $New") $r.Out
+
+    # 26. No clone, a .git file, or an odd HEAD: no output (fail quiet), exit 0.
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', (Join-Path $Root 'none')) $one
+    Assert-True 'no clone: no output' ($r.Code -eq 0 -and $r.Out -eq '') $r.Out
+    $odd = Join-Path $Root 'odd'; New-Item -ItemType Directory -Force (Join-Path $odd 'archi-magic\.git') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $odd 'archi-magic\.git\HEAD'), 'ref: refs/heads/../../x')
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', $odd) $one
+    Assert-True 'odd HEAD: no output' ($r.Code -eq 0 -and $r.Out -eq '') $r.Out
+
+    # 27. Opt-out also silences the local notice. Speed: the local read stays far below the budget.
+    $env:ARCHI_MAGIC_NO_UPDATE_CHECK = '1'
+    $r = Invoke-Hook $installedRoot @('-ApiUrl', $Offline, '-MarketplacesDir', $mkts) $one
+    Remove-Item Env:\ARCHI_MAGIC_NO_UPDATE_CHECK
+    Assert-True 'opt-out: no local notice' ($r.Out -eq '') $r.Out
 } finally {
     Remove-Item Env:\ARCHI_MAGIC_LOG_DIR -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Root

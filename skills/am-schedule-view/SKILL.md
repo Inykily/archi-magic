@@ -1,6 +1,13 @@
 ---
 name: am-schedule-view
 description: Use when the user wants to see/compare/export a Revit schedule from the open model - show a door, room, area, sheet or any schedule as Revit displays it, search/sort/filter it, copy it as TSV, export CSV, or compare two schedules or two snapshots of one schedule. Also opens the bulk parameter editor for identity-bearing snapshots and renders previews for am-safe-change. Read only in Revit. Use when the user asks "show me the door schedule", "open the room schedule", "export the area schedule to CSV", "compare these schedules", "what changed in the schedule". NOT for room or area totals by level or department (use am-area-report), NOT for building new schedules (use pyRevit's scheduling skill), and NOT for model QA (use am-model-health).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "sheet-list"
+  next: "am-pdf-set-compile am-safe-change"
 ---
 
 # am-schedule-view
@@ -44,8 +51,12 @@ Two scripts in this skill do the work. Run them; do not rewrite them.
    - Add `-Json2 <later.json>` to compare two snapshots. The page labels the sets [A] and [B].
 7. **Show the page.** Open it in the app's Browser pane (`preview_start` with the file URL, or `navigate`). Tell the user the file path, so they can open it in their own browser.
    - A static snapshot (a local file outside the project folder) runs no page scripts. The page then shows its plain view: the same rows as plain tables, with no sort, filter or export. It is not empty. For the full page, copy the file into the project folder, or serve the folder on `127.0.0.1` and open that URL.
-   - Page tools cannot read a local-file tab. To check the page yourself, take a screenshot with headless Edge, then read the PNG: `msedge --headless=old --disable-gpu --user-data-dir=<new temp folder> --window-size=1400,1000 --screenshot=<file.png> file:///<page.html>`. A new `--user-data-dir` for each run keeps Edge from reusing an open window, which writes no file.
+   - Page tools cannot read a local-file tab. To check the page yourself, take a screenshot with the shared script, then read the PNG: `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\scripts\screenshot-html.ps1" -Page <page.html> -Out <file.png>`. It also works for an SVG page. It uses a new Edge profile folder for each run, stops only its own Edge processes, and gives up after `-TimeoutSec` (default 30). Exit 0 prints the PNG path. Exit 1 means timeout or no PNG. Exit 2 means a bad argument. Add `-Width` and `-Height` (default 1400 and 1000) to change the size.
 8. **Explain the result** in ASD-STE100: the schedule name, the row count, the group and total rows, and any cap note.
+
+## Hand-off
+
+After reading a sheet schedule (drawing list), write one `sheet-list` hand-off for `am-pdf-set-compile` and `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
 
 ## What the page does
 
@@ -81,7 +92,7 @@ Two scripts in this skill do the work. Run them; do not rewrite them.
 ## Rules
 
 - **Query mode only.** Never use `run_modify`. Never change the active view or the selection. Do not use `capture_view` or `show_elements`, because they can change the view.
-- If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait 20 to 30 seconds and try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
+- If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait with a background command or the tool's own wait feature, or ask the user to finish the Revit action (never a foreground sleep: Claude Code blocks it), then try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
 - If `list_revit_instances` returns an empty list after a pipe or connection error, Revit closed. Tell the user unsaved work may be lost. Offer to run `am-revit-crash-doctor` once Revit is closed. If `get_context` fails because no Revit answers, treat it the same way.
 - Row kinds (`body`, `group`, `total`, `blank`) come from the table layout, because Revit has no API for them. The JSON says `rowKindSource: "heuristic"`. If a row looks wrong, say so.
 - A cell shows the text Revit shows (`TableView.GetCellText`). This can differ from a parameter's own format. For example, the schedule shows "10219.89 SF" where the area parameter shows "10220 SF".
@@ -168,3 +179,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

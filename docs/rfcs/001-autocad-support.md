@@ -46,3 +46,15 @@ archi-magic currently interfaces with Revit and Rhino. Many architectural office
 4. Open each exported host in AutoCAD. Verify the sheet and placed schedule are legible, compare the recorded schedule values, measure the known dimension, and check that the linked geometry is present and the Xrefs match the selected export mode. A standalone schedule exported as delimited text does not qualify the DWG deliverable. [Revit schedule export API](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/8ba18e73-6daf-81b6-d15b-e4aa90bc8c22.htm)
 
 Record both application builds, the export options, the audited file list, and the measured results. Native execution is pending.
+
+## 4. Amendment: Option D, AutoCAD Core Console
+
+| Option | Method | Pros | Cons | Recommendation |
+|---|---|---|---|---|
+| **D. AutoCAD Core Console** | `accoreconsole.exe` runs a `.scr` or LISP script on one DWG, with no window | Headless. The real AutoCAD engine. Exact DWG read and write. No window and no COM | Needs a licensed AutoCAD on the PC. `.scr` and LISP are text automation. No Keep/Discard, so write only on copies | **Adopt as a Phase 1 helper**, not for live edits |
+
+- Phase 1: `skills/am-autocad-scripting` converts a DWG to DXF on a copy. `dwg_cad_audit.py` then reads exact data from the DXF, for example the Xref paths that the LibreDWG DWG-to-DXF export drops.
+- Batch audit, purge and plot run on copies in a new folder. The source DWG is never saved over.
+- Option D does not replace the Phase 2 .NET plug-in. Live edits in the open drawing still need Keep/Discard.
+- Option C (COM) stays rejected. Option D uses no COM.
+- Autodesk lists an AutoCAD MCP server (Tech Preview, Autodesk Assistant only, read-only in AutoCAD): https://help.autodesk.com/view/ADSKMCP/ENU/ . It is not a Phase 1 or 2 dependency.

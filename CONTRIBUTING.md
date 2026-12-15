@@ -13,9 +13,12 @@ Thank you for helping. This page is for people and for AI agents (such as Claude
 ## Before you start
 
 - Install git, gh and a real Python (README, "Prerequisites"). For the Python skill tests on Windows, see "Python skill tests on Windows" below.
+- **Write files with the file-writing tool, not with shell heredocs.** A multi-line `bash` heredoc or a `sed` one-liner with an apostrophe in it can fail with `unexpected EOF while looking for matching`. Write the file, then splice it with `head` and `tail`.
+- **`python` and `python3` can be the Microsoft Store alias on Windows** ("Python was not found", exit 49). Use `py -3`. Set `PYTHONIOENCODING=utf-8` and open text files with `encoding="utf-8"`, or a script that prints non-ASCII text fails with `UnicodeEncodeError`. Put these three habits (file tool instead of heredocs, `py -3`, UTF-8) in every brief for a worker agent.
 - Check your git identity before the first commit: `git config user.name` and `git config user.email`. On a new PC both can be empty, and the command then exits with code 1. Ask the user for the name and e-mail to use; do not invent them.
 - Read `README.md`, section "For maintainers" (how to add a skill, what the checks do).
 - Read `HOUSE-RULES.md`. Edit the rules only there. Every `SKILL.md` ends with a copy that `scripts/sync-house-rules.ps1` writes.
+- Every new `SKILL.md` needs a `metadata` block in its frontmatter (layer, app, mode, consumes, produces, next; values are strings, lists are space-separated). Copy a skill of the same kind and see `docs/plans/2026-12-13-skill-family-tree.md`, section 5. Then run `py -3 scripts/build-skill-index.py` to rebuild `providers/shared/skills-index.md` and `docs/skill-family-tree.md`. `--check` (run by `check-skills.ps1`) fails on a missing block, a wrong value, an unknown `next` skill, a consumed kind with no producer, or a `write` skill that names neither `am-safe-change` nor a copies-only rule.
 - For anything the user sees (the 3D viewer, tables, cursors, colors), read `design/DESIGN-SYSTEM.md` **first**, before you write the feature. See "Design".
 - Some files are copies. The 3D viewer files in `skills/am-model-viewer/viewer/` are copied from `mods/am-model-viewer/viewer/`. Edit the source, then run `scripts/sync-shared-files.ps1` (and `scripts/sync-design-tokens.ps1` first when you change tokens). The check fails when a copy differs from its source.
 
@@ -36,6 +39,52 @@ These are the checks CI runs (see `.github/workflows/check-skills.yml`). Run the
 | Every `.ps1` parses under Windows PowerShell 5.1 | CI runs it | scripts must be ASCII-only and 5.1-compatible |
 
 If you cannot run one of them, do not skip it silently. Write it under "Not verified" in the pull request and let CI decide.
+
+### Live Revit checks with pyRevit
+
+Use pyRevit to automate testing when a change needs a live Revit check. User consent is required.
+
+- A point can need a live Revit ("not verified in Revit"). If the pyRevit Agent Runtime is available (MCP server `pyrevit`, or the CLI `pyrevit agent run`), offer to test that point. Do not leave it under "Not verified" without the offer.
+- Ask the user once per test session, before the first pyRevit call. Name the test Revit, the test document and the scripts. Say that the agent policy goes to `auto` for the session and goes back after. No yes, no connection. A yes covers only that session and those scripts.
+- Use a safe model ONLY: a new document from a default template, or a detached copy (open it with "Detach from Central"). Never use a central model or a local copy of one. Never save the test document over a project file. Close it without saving.
+- Prefer a separate test Revit that you start for the test: `scripts/revit-auto-test.ps1 -Start -RevitYear <year>`. It copies the default template into a test folder, opens the copy, waits until the agent host answers, and prints `RevitPid=<pid>`. It answers the add-in security dialog with "Do Not Load" in this test Revit (see "Revit add-in security dialog" below). Never open the template in ProgramData directly: that is the real template file. When the test is done, run `scripts/revit-auto-test.ps1 -Stop -RevitPid <pid>`.
+- For a script-only batch test, `pyrevit run <script> <model> --revit=<year> --purge` starts Revit, runs the script and closes it.
+- Automated runs use the policy `auto`. Revit then commits each run with no Keep/Discard click. The policy is one setting for the whole computer. So use `scripts/revit-auto-test.ps1`. Do not set `auto` by hand. Never leave the policy on `auto`. If a test run stopped early, run `scripts/revit-auto-test.ps1 -Restore`.
+- Run a read-only `run_query` first where it makes sense.
+- Use the user's own open model only for a read-only check that needs real content, with the policy `ask` and the user's yes.
+- Starting a Revit also needs the user's yes. It uses a license and the screen.
+- Do not connect while a modal dialog is open in Revit. Keep the first queries light (see the `revit_busy` row in `am-revit-api-docs`).
+- One Revit, one tester. Subagents never run pyRevit tests at the same time against the same Revit.
+- Record the result under "Verified": Revit version, pyRevit version, engine (IronPython or CPython), what ran, and the result. Then change the "not verified" text in the skill to what you verified. Never copy model names, file paths, element ids or project data from the user's model into the PR, an issue or a skill.
+
+#### Revit add-in security dialog
+
+At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-In" for an add-in that it does not trust. Revit then waits for a click. A live test that attaches to this Revit can hang or fail.
+
+- Revit has no switch that turns this dialog off.
+- The Revit API event `DialogBoxShowing` cannot catch it. The dialog opens while Revit loads its add-ins.
+- pyRevit does not suppress the dialogs of other add-ins. `pyrevit run` adds its own runner manifest, and it answers only error dialogs by itself.
+- Do not set `DisableUserAddinsAndMacros=1` in the `[API]` section of `Revit.ini`. It also stops the per-user pyRevit 7 loader, so the archi-magic tests could not run.
+- "Do Not Load" is the default button, and Revit does not remember it. The dialog comes back at every start, and the add-in ends with `LoadCancelled` in the journal.
+- To find the add-in, run `scripts/revit-addin-security.ps1 -RevitYear <year>`. The script only reads. It reads the newest Revit journal, the `.addin` files, the `CodeSigning` registry key and the Trusted Publishers store. It never writes any of them.
+- `scripts/revit-auto-test.ps1` prints the same result as a warning before the run, and `am-doctor -Only addins` shows it as a finding. Neither one blocks.
+- `scripts/revit-auto-test.ps1 -Start` answers this dialog by itself, in the test Revit that it started. It presses "Do Not Load" and prints `SkippedAddin=<name>` for each add-in that it skipped. It also answers the dialog when `-Minimized` is set: the helper finds the dialog by process id, not by the foreground window, and it shows a hidden dialog again without activating it before it reads it. It never presses "Always Load" or "Load Once", and it never touches a Revit that was already running. Revit does not store a "Do Not Load" answer, so your normal Revit does not change. Add `-KeepAddinPrompts` to turn this off. In attach mode (`-RevitPid`) the script clicks nothing.
+- If the dialog is about pyRevit, `-Start` presses nothing and stops with exit 1. The agent host cannot load without pyRevit. Start Revit once by hand and choose "Always Load" for pyRevit. Then run `-Start` again.
+- To fix it: start Revit. Click "Always Load" for each add-in that you need. For an add-in that you do not need, rename its per-user `.addin` file to end in `.addin.disabled`. A machine-wide file in `%ProgramData%` needs IT.
+- The journal is the fact. It names the add-in that ended `LoadCancelled`. The scan is only a prediction. It expects a dialog for an unsigned add-in that has no Always Load value (a DWORD named by its AddInId). It also expects a dialog for an add-in that is signed by a publisher who is not in `Cert:\CurrentUser\TrustedPublisher`. Autodesk does not document these rules. So the check says "predicted", and it lists a weak prediction as `info`.
+
+### Headless and unattended runs
+
+"Headless" means Revit runs with no window. Desktop Revit cannot do this. Use these facts to plan an unattended test.
+
+- Desktop Revit 2026 has no headless or no-UI mode. The Revit 2026 folder has no `RevitCoreConsole.exe`. The Revit 2027 SDK notes list no such mode. This is a negative finding: https://blog.autodesk.io/revit-2027-sdk-net-10-api-changes-and-additions/
+- Design Automation for Revit (APS) is headless, but it runs in the cloud: https://aps.autodesk.com/en/docs/design-automation/v3/developers_guide/overview/ . Never upload a client model. `scripts/revit-auto-test.ps1` does not use it.
+- Revit Batch Processor and the DynamoDS RevitTestFramework are not used. The first needs a download and its author no longer supports it. The README of the second covers Revit 2017 to 2019.
+- To keep the screen free, start the test Revit with `scripts/revit-auto-test.ps1 -Start -RevitYear <year> -Minimized`. The window is minimized, never hidden, so a dialog stays visible in the task bar. Revit restores its own window after the splash, so the helper also minimizes the main window of the Revit it started (user32 `ShowWindowAsync`, once) and prints `IsIconic`. This is not yet verified live. The helper also ignores an agent session whose pid is not a running `Revit` process (a stale registry file) and prints a line for it.
+- Each run has a watchdog: `-RunTimeoutSec <seconds>` (default 1800). The script reads the Revit journal while the run waits. It prints each new TaskDialog once. The run waits, and the user can answer the dialog in Revit. After the time, the script ends only its own `pyrevit` child process, never Revit. It records the run as TIMEOUT, skips the remaining scripts, restores the policy and exits with code 4. `pyrevit agent run` has its own `--timeout=<seconds>` (default 300, maximum 3600) for the script inside Revit. The helper does not set it.
+- The unsigned add-in dialog (`TaskDialog_Security_Unsigned_File_Loading`) is not answered by the Revit API: `UIApplication.DialogBoxShowing` can set a result by dialog id, but it cannot catch dialogs shown before add-ins load. Only `-Start` answers it from outside, with "Do Not Load" and only in the test Revit that it started (see "Revit add-in security dialog" above). No tool ever presses "Always Load" or "Load Once": the user chooses "Always Load" once, by hand. `-RevitPid` (attach mode) answers nothing.
+- Possible later option: `pyrevit run <script> <model> --revit=<year> [--purge] [--allowdialogs]`. It starts Revit with a temporary journal and a temporary add-in manifest for `pyRevitRunner.dll`. It quits Revit without saving. The window still shows. It does not use the agent host, the policy or Keep/Discard, and the script output goes to a log file. Risks: it is untested with pyRevit 7 and Revit 2026, and the temporary manifest can raise the unsigned add-in dialog. Source: https://raw.githubusercontent.com/pyrevitlabs/pyRevit/develop/dev/pyRevitLabs/pyRevitLabs.PyRevit/PyRevitRunner.cs
+- All app helpers (Adobe, AutoCAD, SketchUp, Bluebeam, Revit) start and watch their child process with `scripts/lib/am-run-watched.ps1` (`Invoke-CliWatched`, `ConvertTo-ArgString`). Edit that source file only, then run `scripts/sync-shared-files.ps1` to update the skill copies.
 
 ### Python skill tests on Windows
 
@@ -67,6 +116,7 @@ If you cannot run one of them, do not skip it silently. Write it under "Not veri
   - **Verified**: what you ran or looked at, and what you saw.
   - **Not verified**: what you did not run, and why.
 - Link the issue (`Closes #nn`).
+- If the pull request covers issues that must stay open until acceptance, name every covered issue on one line: `Covers, keep open until acceptance: #nn, #nn`. Mark a partly covered issue as partly covered. Do not write only `Refs #nn`: in #230 that left the coverage unclear on the issue pages, and three agents repeated work the draft already covered.
 - Add a new commit when you change an open pull request. Do not rewrite its history (amend, force-push). A visible correction is more honest, and an agent session may be blocked from force-pushing anyway.
 - Skills: new skills follow the steps in the README ("Adding a skill"), including a row in both tables.
 
@@ -100,10 +150,16 @@ These steps come from sessions where a stale base, a missing write permission or
 
 These tips come from sessions where an agent did most of the work.
 
-- **Write files with the file-writing tool, not with shell heredocs.** A multi-line `bash` heredoc or a `sed` one-liner with an apostrophe in it can fail with `unexpected EOF while looking for matching`. Write the file, then splice it with `head` and `tail`.
 - **An agent session may not be allowed to run the repo's checks** (for example `check-skills.ps1`, `npm test`) in a cloned repo. If so, the agent checks the rules by hand (read the script), says so under "Not verified", and CI is the judge. A human can run them in a terminal.
 - **Use a fork and, for parallel work, `git worktree`.** Give each independent pull request its own worktree and branch. Do not touch the other branches.
-- **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. Auto-merge is off in this repo, so no tool can merge a PR when CI turns green. Follow these steps:
+- **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. Auto-merge is off in this repo, so no tool can merge a PR when CI turns green.
+  - The preferred way is the script: `bash scripts/merge-queue.sh <n> <n> ...`. Put all PR numbers in the planned order and start ONE run. After a review, use the pinned form `<n>:<sha>` (the head you reviewed, at least 7 characters). The script then stops if the head is a different commit. The script does the steps below for each PR and stops at the first problem.
+  - Never start a second run while one is active. Parallel runs make each other `BEHIND` again. The script refuses to start while it finds an active run.
+  - The script needs Write access on the repo. It stops if a PR head changes while it waits. Review the new commit, then run it again.
+  - If the script stops, fix the cause and run it again with the PRs that are left.
+  - `bash scripts/merge-queue.sh --dry-run <n> ...` shows the plan and changes nothing. `--help` shows all options.
+  - A maintainer with admin rights can later turn on the GitHub merge queue or auto-merge in the repo settings. The script does not need them.
+  - The manual steps are the reference for what the script does:
   1. Before the first merge, make a trial merge of the whole batch (for example `git merge-tree --write-tree`) and run the checks on the result. This shows conflicts early.
   2. Update the branch of the next PR (`gh pr update-branch`).
   3. Wait for both CI jobs on the new head SHA. Read the head SHA *after* the checks finish.
@@ -122,6 +178,11 @@ These tips come from sessions where an agent did most of the work.
 - **PowerShell 5.1 JSON size trap:** `ConvertFrom-Json` in Windows PowerShell 5.1 stops at about 2 MB of text. When the data can be large, read JSON with the shared helper `scripts/lib/am-json.ps1` (`Read-AmJson`, `Get-AmField`, `ConvertTo-AmScriptJson`), not `ConvertFrom-Json`. A skill uses a checked copy: list it in `scripts/lib/shared-files.ps1` and run `scripts/sync-shared-files.ps1`.
 - **PowerShell: call a quoted exe path with `&`.** `"<path>\gh.exe" auth login` fails with `Unexpected token 'auth'`. Write `& "<path>\gh.exe" auth login`. A tool that winget installed a moment ago is not on PATH in the current session, so you often need its full path.
 - **Show what you did not do.** If the agent could not test a feature live, say what it checked instead (state values, screenshots) and what it could not (sound, long motion).
+- **Several sessions, one Revit.** `HOUSE-RULES.md` ("Several sessions, one Revit") has the short rules every skill loads. The coordinator also does these things, from real sessions in #95:
+  - Say in your own reply which child session will ask the user for an approval, so the user knows where to answer. Ask for a merge approval only after the pull request is open, and name its number: an earlier "push and merge" did not count, and the user had to type it again.
+  - Treat every message to a busy session as late. A "do not open the pull request yet" message was read after the pull request was open, and a stop message arrived after the user clicked Keep. The only real stop for a running change is Discard in Revit, clicked by the user. A brief sent to an idle session can also sit unread; do not assume a session picked it up.
+  - The user's newest words in any session win. The session that hears them tells the other sessions, and the shared decisions file is updated.
+  - Expect usage limits to stop a session in the middle of a Revit step (about ten times in the sessions behind #95, once between a Keep and the sync). The one-line state note in the house rules is what lets a restarted session resume: read it, then re-read the model, before the next step.
 - **Browser pane quirks** (see the `am-model-viewer` skill for the viewer): a page outside the project folder is a static snapshot; opening the same URL again does not reload the page (use a new file name or close the tab); about nine open tabs block new ones.
 
 ## Design

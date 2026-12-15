@@ -24,8 +24,88 @@ keys come from the agent runtime, not from the apply script.
 """
 
 
+def _rows(changes, kind):
+    """Element ids and categories listed in changes[kind]: ([id], [category])."""
+    ids, cats = [], []
+    for row in changes.get(kind) or []:
+        if isinstance(row, dict):
+            rid = row.get("id", row.get("element_id"))
+            if rid is not None:
+                ids.append(int(rid))
+            cats.append(row.get("category") or "(no category)")
+        else:
+            ids.append(int(row))
+    return ids, cats
+
+
+def _changes_by_category(changes, listed_categories):
+    """{category: count} from changes["by_category"], flat or nested by kind."""
+    raw = changes.get("by_category") or {}
+    nested = any(k in raw for k in ("added", "modified", "deleted")) and all(
+        isinstance(v, dict) for v in raw.values())
+    out = {}
+    for part in (raw.values() if nested else [raw]):
+        for cat, n in part.items():
+            out[cat] = out.get(cat, 0) + int(n)
+    if not out:
+        for cat in listed_categories:
+            out[cat] = out.get(cat, 0) + 1
+    return out
+
+
+def read_changes(record):
+    """The "changes" block of a runtime run record, as one flat dict, or None.
+
+    The pyRevit agent runtime saves each run as a record with a top-level
+    "changes" block: added, added_count, modified, modified_count, deleted,
+    deleted_count, by_category and transactions. "added", "modified" and
+    "deleted" list element ids, or {"id", "category", "name"} rows. A
+    list can be shorter than its count: the record may cut it.
+
+    Returns {"added_ids", "modified_ids", "deleted_ids", "added_count",
+    "modified_count", "deleted_count", "total_count", "by_category"}.
+    A count that the record leaves out is the length of its list.
+    total_count is added + modified + deleted. It is the number of
+    elements the transaction changed, like the flat "modified_count".
+    """
+    if not isinstance(record, dict):
+        return None
+    if isinstance(record.get("response"), dict) and "changes" not in record:
+        record = record["response"]
+    changes = record.get("changes")
+    if not isinstance(changes, dict):
+        return None
+    out = {}
+    cats = []
+    for kind in ("added", "modified", "deleted"):
+        ids, kind_cats = _rows(changes, kind)
+        cats.extend(kind_cats)
+        out[kind + "_ids"] = ids
+        count = changes.get(kind + "_count")
+        out[kind + "_count"] = len(ids) if count is None else int(count)
+    out["total_count"] = (out["added_count"] + out["modified_count"]
+                          + out["deleted_count"])
+    out["by_category"] = _changes_by_category(changes, cats)
+    return out
+
+
 def unwrap_dryrun(data):
-    """The dry-run result dict, bare or inside the run envelope."""
+    """The dry-run result dict, bare or inside the run envelope.
+
+    A runtime run record (with a "changes" block) comes back as the flat
+    shape: "modified_count" (all changed elements) and
+    "modified_by_category". The flat shape stays as it was.
+    """
+    if isinstance(data, dict) and isinstance(data.get("response"), dict) \
+            and "result" not in data and "changes" not in data:
+        data = data["response"]
+    if isinstance(data, dict) and "modified_count" not in data:
+        ch = read_changes(data)
+        if ch is not None:
+            flat = dict(ch)
+            flat["modified_count"] = ch["total_count"]
+            flat["modified_by_category"] = ch["by_category"]
+            return flat
     if "result" in data and "modified_count" not in data:
         data = data["result"]
     if data is None:
@@ -120,4 +200,79 @@ def text_table(summary):
     out.append("Why: %s" % summary["explanation"])
     for w in summary["warnings"]:
         out.append("WARN: %s" % w)
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------
+# Deleted elements in a dry run (issue #428)
+#
+# A dry run can list deleted elements that the script did not delete. After
+# a type-driving edit of a detail item family, Revit can drop a cached type
+# variant: a FamilySymbol of the edited family that no element uses and that
+# GetFamilySymbolIds() does not list. Elements hosted on an edited element
+# can also be listed. The dry-run record names only the ids. A read-only
+# query gives the facts for each deleted id. This function labels them.
+# Not verified in Revit: why Revit drops the variant. The label only states
+# what the facts show.
+
+HIDDEN_VARIANT = "hidden family type variant, no users"
+HOSTED_DEPENDENT = "hosted on an edited element"
+UNEXPLAINED = "unexplained delete"
+
+
+def label_deletes(deleted_ids, facts, edited_families=None, edited_ids=None):
+    """Label each deleted id of a dry run.
+
+    deleted_ids     : ids from changes.deleted.
+    facts           : {id: {"is_symbol": bool, "family": name, "instances": int,
+                      "in_family_symbols": bool, "host_id": id or None}} from a
+                      read-only query. "instances" is the number of elements
+                      that use the type. "in_family_symbols" is True when
+                      Family.GetFamilySymbolIds() lists the id. An id with
+                      no facts stays unexplained.
+    edited_families : names of the families that the change edits.
+    edited_ids      : ids of the elements that the change edits.
+
+    Returns [{"id", "kind", "reason"}], kind one of HIDDEN_VARIANT,
+    HOSTED_DEPENDENT, UNEXPLAINED. Only the first two are expected.
+    Never report an UNEXPLAINED id as expected: show it to the user.
+    """
+    families = set(edited_families or [])
+    edited = set(int(i) for i in (edited_ids or []))
+    facts = facts or {}
+    out = []
+    for raw in deleted_ids or []:
+        i = int(raw)
+        f = facts.get(i) or facts.get(str(i)) or {}
+        if (f.get("is_symbol") and f.get("family") in families
+                and f.get("instances") == 0 and f.get("in_family_symbols") is False):
+            out.append({"id": i, "kind": HIDDEN_VARIANT,
+                        "reason": "A type of the edited family %s with no "
+                                  "users. Family.GetFamilySymbolIds() does not "
+                                  "list it." % f.get("family")})
+        elif f.get("host_id") is not None and int(f["host_id"]) in edited:
+            out.append({"id": i, "kind": HOSTED_DEPENDENT,
+                        "reason": "Its host %d is edited by this change."
+                                  % int(f["host_id"])})
+        else:
+            out.append({"id": i, "kind": UNEXPLAINED,
+                        "reason": "No fact explains this delete. Read the "
+                                  "element before you apply."})
+    return out
+
+
+def deletes_text(labels):
+    """Chat lines for label_deletes(): one line per kind, ids listed."""
+    if not labels:
+        return "No deleted elements."
+    out = []
+    for kind in (HIDDEN_VARIANT, HOSTED_DEPENDENT, UNEXPLAINED):
+        rows = [r for r in labels if r["kind"] == kind]
+        if not rows:
+            continue
+        ids = ", ".join(str(r["id"]) for r in rows[:10])
+        if len(rows) > 10:
+            ids += ", and %d more" % (len(rows) - 10)
+        line = "Deleted, %s (%d): %s. %s" % (kind, len(rows), ids, rows[0]["reason"])
+        out.append(("WARN: " if kind == UNEXPLAINED else "") + line)
     return "\n".join(out)

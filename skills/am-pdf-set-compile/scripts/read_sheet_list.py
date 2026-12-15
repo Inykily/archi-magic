@@ -32,6 +32,14 @@ Usage:
   --work-dir FOLDER: where the script puts a copy of the list when Excel has the file open
       (default: a folder am-pdf-set-compile in the temp folder).
 
+Rows that hold no sheet are never dropped in silence. A row with a title (and a mark, when a
+mark column is used) but no sheet number prints ORPHAN TITLE. When the next row holds a sheet
+number with no title, it prints ORPHAN NUMBER: the number and the title may sit on two rows.
+A TOTAL row, and a row whose number or mark cell holds a formula (for example =COUNTA(...)),
+is not a sheet: the script skips it and prints TOTAL ROW or FORMULA ROW. Sheet numbers with a
+dot (XX1.0) are read as written; compile_set.py and find_sources.py match them to file names
+with a dash (XX1-0) and print NUMBER FORMAT DIFFERS.
+
 The file is opened read-only. Nothing in the workbook changes. When the file is locked (open in
 Excel), the script prints LIST LOCKED, copies the file to the work folder, and reads the copy.
 Exit codes: 0 ok, 2 bad arguments or bad file, 3 openpyxl is missing.
@@ -80,6 +88,7 @@ def missing_message(package):
     return msg + ("\n" + hint if hint else "")
 
 SHEET_LIKE = re.compile(r"^[A-Z]{1,4}[\s\-._]?\d[0-9A-Z.\-]*$", re.I)
+TOTAL_LIKE = re.compile(r"^TOTAL\b", re.I)
 
 
 def col_index(letter):
@@ -136,13 +145,18 @@ def open_workbook(openpyxl, path, work_dir=None):
 
 
 def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None, headers=None, source_col=None,
-            name_col=None):
+            name_col=None, problems=None):
     """Return the marked sheets from a list of row tuples (pure logic, used by the tests).
     mark_col None means every row with a sheet number. Then a number cell that does not look
     like a sheet number is a group header: it is skipped, added to headers as (row, text), and
-    becomes "group" when there is no group_col."""
+    becomes "group" when there is no group_col. problems, when given, collects (kind, row, text)
+    for rows that hold no sheet but must not drop in silence: ORPHAN TITLE (a title, and a mark
+    when a mark column is used, but no number), ORPHAN NUMBER (a number with no title on the row
+    after an ORPHAN TITLE), TOTAL ROW and FORMULA ROW (a TOTAL word in the number or title cell,
+    or a formula in the number or mark cell: never a sheet, never a group)."""
     out = []
     group = ""
+    prev_orphan_title = False
     for i, r in enumerate(rows, start=1):
         if i <= header_rows:
             continue
@@ -150,14 +164,41 @@ def extract(rows, number_col, title_col, mark_col, header_rows=3, group_col=None
         if group_col is not None and get(group_col):
             group = get(group_col)
         num = get(number_col)
+        title = get(title_col)
+        mark = num if mark_col is None else get(mark_col)
+        # A sheet number wins over both guards: a title can start with TOTAL ("Total
+        # Demolition Plan") and a mark cell can hold a tick formula on a real sheet row.
+        if TOTAL_LIKE.match(num) or (TOTAL_LIKE.match(title) and not looks_like_sheet(num)):
+            if problems is not None:
+                problems.append(("TOTAL ROW", i, num or title))
+            prev_orphan_title = False
+            continue
+        if num.startswith("=") or (mark_col is not None and mark.startswith("=")
+                                   and not looks_like_sheet(num)):
+            if problems is not None:
+                problems.append(("FORMULA ROW", i, num if num.startswith("=") else mark))
+            prev_orphan_title = False
+            continue
         if mark_col is None and num and not looks_like_sheet(num):
             if headers is not None:
                 headers.append((i, num))
             if group_col is None:
                 group = num
+            prev_orphan_title = False
             continue
-        mark = num if mark_col is None else get(mark_col)
-        if not num or not mark or "series" in num.lower():
+        if not num:
+            # A title with no number: the sheet number may sit on the next row. Report it,
+            # or the sheet drops from the set with no message.
+            orphan = bool(title) and (mark_col is None or bool(mark))
+            if orphan and problems is not None:
+                problems.append(("ORPHAN TITLE", i, title))
+            prev_orphan_title = orphan
+            continue
+        if prev_orphan_title and not title and looks_like_sheet(num):
+            if problems is not None:
+                problems.append(("ORPHAN NUMBER", i, num))
+        prev_orphan_title = False
+        if not mark or "series" in num.lower():
             continue
         item = {"row": i, "sheet": num, "title": get(title_col), "mark": mark}
         if group_col is not None or mark_col is None:
@@ -179,13 +220,16 @@ def parse_block(text, mark_default=None):
     return col_index(parts[0]), col_index(parts[1]), mark
 
 
-def extract_blocks(rows, blocks, header_rows=3, group_col=None, headers=None, source_col=None, name_col=None):
+def extract_blocks(rows, blocks, header_rows=3, group_col=None, headers=None, source_col=None, name_col=None,
+                   problems=None):
     """Pure logic: read each (number, title, mark) block in order into one list. Each item gets
-    "block" (1-based) when there is more than one block. headers: {block: [(row, text)]}."""
+    "block" (1-based) when there is more than one block. headers: {block: [(row, text)]};
+    problems: {block: [(kind, row, text)]} (see extract)."""
     out = []
     for k, (num, title, mark) in enumerate(blocks, start=1):
         got = extract(rows, num, title, mark, header_rows, group_col,
-                      None if headers is None else headers.setdefault(k, []), source_col, name_col)
+                      None if headers is None else headers.setdefault(k, []), source_col, name_col,
+                      None if problems is None else problems.setdefault(k, []))
         if len(blocks) > 1:
             for g in got:
                 g["block"] = k
@@ -201,6 +245,32 @@ def sheet_columns(rows, header_rows=3, at_least=3):
             if looks_like_sheet(cell_text(v)):
                 count[c] = count.get(c, 0) + 1
     return sorted(c for c, n in count.items() if n >= at_least)
+
+
+def mark_formula_cells(openpyxl, path, tab, rows, cols):
+    """The workbook is read with data_only=True, so a formula cell gives its last calculated
+    value (a count), not the formula. Read the same tab once more without data_only and put the
+    formula text back into the number and mark columns, so extract can skip a TOTAL/COUNTA row
+    as a FORMULA ROW. Other columns keep their values. A failed second read changes nothing:
+    the TOTAL word still guards the common case."""
+    try:
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=False)
+        formula_rows = list(wb[tab].iter_rows(values_only=True))
+    except Exception:
+        return rows
+    out = []
+    for i, r in enumerate(rows):
+        r = list(r)
+        if i < len(formula_rows):
+            for c in cols:
+                if c is not None and c < len(formula_rows[i]):
+                    v = formula_rows[i][c]
+                    if isinstance(v, str) and v.startswith("="):
+                        while len(r) <= c:
+                            r.append(None)
+                        r[c] = v
+        out.append(tuple(r))
+    return out
 
 
 def main(argv=None):
@@ -239,7 +309,7 @@ def main(argv=None):
         ap.print_usage()
         return 2
     try:
-        wb, _, _ = open_workbook(openpyxl, a.xlsx, a.work_dir)
+        wb, read_path, _ = open_workbook(openpyxl, a.xlsx, a.work_dir)
     except OSError as e:
         print(e)
         return 2
@@ -288,13 +358,16 @@ def main(argv=None):
         return 2
     group = col_index(a.group_col) if a.group_col else None
     headers = {}
+    problems = {}
     try:
         source = col_index(a.source_col) if a.source_col else None
         name = col_index(a.name_col) if a.name_col else None
     except ValueError as e:
         print("Bad column:", e)
         return 2
-    sheets = extract_blocks(rows, blocks, a.header_rows, group, headers, source, name)
+    rows = mark_formula_cells(openpyxl, read_path, a.tab, rows,
+                              [c for num, _title, mk in blocks for c in (num, mk)])
+    sheets = extract_blocks(rows, blocks, a.header_rows, group, headers, source, name, problems)
     mark = blocks[0][2]
     head = "(all rows)" if mark is None else " | ".join(
         cell_text(rows[r][mark]) for r in range(min(a.header_rows, len(rows))) if mark < len(rows[r]) and cell_text(rows[r][mark]))
@@ -307,6 +380,8 @@ def main(argv=None):
                                                  sum(s.get("block") == k for s in sheets)))
         for row, text in headers.get(k, []):
             print("GROUP HEADER  %d %s" % (row, text))
+        for kind, row, text in problems.get(k, []):
+            print("%s  %d %s" % (kind, row, text))
     print("marked sheets:", len(sheets))
     if source is not None:
         counts = {}
@@ -318,9 +393,10 @@ def main(argv=None):
         filled = sum(1 for s in sheets if s["list_name"])
         print("LIST NAME COLUMN  %s  %d of %d sheets have a list name" % (col_letter(name), filled, len(sheets)))
     seen = {}
-    for s in sheets:
-        seen[s["sheet"].upper()] = seen.get(s["sheet"].upper(), 0) + 1
-    dups = sorted(k for k, v in seen.items() if v > 1)
+    for s in sheets:  # XX1.0 and XX1-0 are one sheet, listed twice
+        k = re.sub(r"[\s\-.]", "", s["sheet"]).upper()
+        seen.setdefault(k, []).append(s["sheet"])
+    dups = sorted("/".join(v) for v in seen.values() if len(v) > 1)
     if dups:
         print("WARNING: sheet numbers listed twice:", ", ".join(dups))
     return 0

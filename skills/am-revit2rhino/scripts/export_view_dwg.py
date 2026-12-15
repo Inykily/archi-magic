@@ -12,7 +12,8 @@ Options: solids as ACIS solids, coordinates from the internal origin, target uni
 
 result = {"status": "ok", "document", "view", "dwg_path", "dwg_bytes", "unit", "export_unit",
           "deleted_pcp": [...], "bbox_ft": {"min": [x, y, z], "max": [x, y, z]}, "bbox_elements": n,
-          "section_box": bool}
+          "section_box": bool,
+          "scriptVersion": "<SCRIPT_VERSION>"}
 or {"status": "not_3d_view" | "bad_inputs" | "export_failed", "error": "..."}.
 bbox_ft is the box of the model elements that the view shows, in Revit feet. Compare it with the
 box in Rhino after the import (transfer_units.py check-scale).
@@ -22,6 +23,10 @@ The Revit part runs only when the run_query globals doc and inputs exist.
 Runs under IronPython 2.7 and CPython 3 (no f-strings).
 """
 import os
+
+# Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
+# old or retyped copy shows a different value than the file.
+SCRIPT_VERSION = "2026-12-11"
 
 MAX_BBOX_ELEMENTS = 20000
 
@@ -152,7 +157,8 @@ def _run(doc, inp):
                 "deleted_pcp": deleted}
     return {"status": "ok", "document": doc.Title, "view": view.Name, "dwg_path": dwg_path.replace("\\", "/"),
             "dwg_bytes": int(os.path.getsize(dwg_path)), "unit": unit, "export_unit": export_unit,
-            "deleted_pcp": deleted, "bbox_ft": bbox, "bbox_elements": count, "section_box": section_box}
+            "deleted_pcp": deleted, "bbox_ft": bbox, "bbox_elements": count, "section_box": section_box,
+            "scriptVersion": SCRIPT_VERSION}
 
 
 if "doc" in globals() and "inputs" in globals():

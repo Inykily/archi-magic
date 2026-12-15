@@ -1,6 +1,13 @@
 ---
 name: am-markup-intake
 description: Use when the user has review markups/redlines/comments (PDF, Bluebeam, photos, scans) to turn into an action list - reads every markup file, extracts each comment verbatim (PDF annotation layer plus a visual read of each page and image), removes duplicates, flags conflicts between reviewers and low-confidence reads, optionally checks sheet, room and door references against the open Revit model (read only), and writes a prioritized tracker (JSON, CSV and an interactive table). Can also publish the tracker as a private claude.ai artifact (row status, assignee, comments, CSV) after the user agrees. Also answers one written review comment (RFI style): "how do I answer this review comment", "I did not understand this RFI comment". Triggers on "go through these markups", "what do the redlines say", "make an action list from the review comments", "intake the Bluebeam set". Also turns a local narrated MP4 into a numbered draft task list with timestamped frames and explicit review, prepares confirmed product PDF dimensions for family authoring, and checks local project document tables against a Revit schedule snapshot. NOT for applying changes (am-safe-change) or schedules (am-schedule-view).
+metadata:
+  layer: "L2"
+  app: "bluebeam"
+  mode: "read"
+  consumes: ""
+  produces: "tracker"
+  next: "am-safe-change am-issue-board"
 ---
 
 # am-markup-intake
@@ -14,6 +21,8 @@ A "markup" is one reviewer mark: a cloud, a callout, a text box, a strike-out, a
 | `scripts/inventory.ps1` | User's computer | Lists the markup files: type, size, PDF page count, files to convert first. Converts TIFF pages to PNG. |
 | `scripts/render-pdf-pages.ps1` | User's computer (Windows PowerShell 5.1) | Renders PDF pages to PNG with the PDF engine in Windows. Needs no Python and no poppler. |
 | `scripts/pdf_annots.py` | User's computer (Python) | Reads the PDF annotation layer: author, date, page, type, verbatim text, region. |
+| `scripts/bluebeam_summary.py` | User's computer (Python) | Reads a Bluebeam Markup Summary (CSV or XML) or a ScriptEngine dump. Same output as `pdf_annots.py`. |
+| `scripts/bluebeam-summary.ps1` | User's computer (Windows PowerShell 5.1) | Optional. Runs Bluebeam's `ScriptEngine.exe` on a copy of one PDF and saves the markup properties. Needs a Revu licence with scripting. |
 | `scripts/consolidate.py` | User's computer (Python) | Merges records: removes duplicates, finds conflicts, sets priority and next step, writes the tracker. |
 | `scripts/read_model_index.py` | Inside Revit, `run_query` only | Lists sheets (with placed views), rooms, door marks and window marks. |
 | `..\am-schedule-view\scripts\render-table.ps1` | User's computer | Shows the tracker as an interactive table page. |
@@ -45,6 +54,10 @@ Use this section for a narrated screen recording. Run the commands in a terminal
    ```
 
    The result lists the accepted and edited tasks with their evidence. An all-rejected review produces an empty list. Keep recording reports out of the still-markup consolidator. Use the separate `am-safe-change` preview, dry run and Keep/Discard before any later change to the model.
+
+## Bluebeam markups
+
+Use this when the user has a Bluebeam PDF, or a Markup Summary export (CSV or XML) from Revu. Read [references/bluebeam.md](references/bluebeam.md) first. It shows three routes: the annotation layer (`pdf_annots.py`), a summary that the user exports by hand (`bluebeam_summary.py`), and an optional ScriptEngine export (`bluebeam-summary.ps1`). Give the output files `annots-<n>.json` to `consolidate.py` as usual. Never run the ScriptEngine route on a PDF that the user did not name.
 
 ## Steps for still markups
 
@@ -86,7 +99,7 @@ Use this section for a narrated screen recording. Run the commands in a terminal
      - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
      - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\read_model_index.py" --mode=query --revit=<year>`. Do not retype the script.
    - Never use `run_modify`. Never change the active view or the selection. Do not use `capture_view` or `show_elements`.
-   - If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait 20 to 30 seconds and try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
+   - If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait with a background command or the tool's own wait feature, or ask the user to finish the Revit action (never a foreground sleep: Claude Code blocks it), then try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
    - If `list_revit_instances` returns an empty list after a pipe or connection error, Revit closed. Tell the user unsaved work may be lost. Offer to run `am-revit-crash-doctor` once Revit is closed. If `get_context` fails because no Revit answers, treat it the same way.
    - Copy `%APPDATA%\pyRevit\agent\runs\<date>-<time>-<run_id>\response.json` to `<work>\model-index.json`. Do not copy the data by hand. Then run step 5 again with `--model`.
    - Each tracker row then has a "Model check": the sheet, room, door, window and detail references that the model has, and "NOT FOUND" for the others. The `unmatched` list collects them.
@@ -106,6 +119,7 @@ Use this section for a narrated screen recording. Run the commands in a terminal
 11. **Hand off.**
     - Rows with the next step "Model change -> am-safe-change" go to `am-safe-change`, one change at a time, with its preview and the Revit Keep/Discard. This skill never changes the model. A pasted prompt such as "Apply tracker rows 3, 5, 8 with am-safe-change" names rows by their `n` in `tracker.json`. Look each one up there.
     - Rows with the next step "Check in model (read-only)" are questions that name a room, door, window, grid, detail or sheet. Look up the answer with a read-only `run_query` (never `run_modify`), as in step 6. Then give the user the answer for the reviewer.
+    - Write the `tracker` hand-off for the next skill, after the list is confirmed. Read [references/handoff.md](references/handoff.md) first.
     - Other rows stay a checklist: drawing edits, answers to reviewers, RFIs (requests for information) to consultants.
     - Ask with AskUserQuestion: **Save the tracker next to the markups (Recommended)** copies `tracker.csv`, `tracker.json` and `tracker.html` to the markup folder (and `tracker.artifact.json` and `tracker.artifact-keys.json`, if you published) / **Keep it in the work folder only**. Without the two artifact files in the markup folder, the next run publishes a new page, not a new version of the same page.
 
@@ -228,6 +242,7 @@ If the user's computer has no Python, do the same work in chat:
 - Keep the markup files unchanged. Write only to the work folder, and to the markup folder only after the user says yes.
 - A sheet number from the PDF text layer (`sheetCandidates`) is a hint. The title block on the page image decides.
 - If a page or an image is unreadable, say which one. Do not skip it in silence.
+- If a listed markup file gives "file does not exist" in a synced cloud folder, check the path length first (over 260 characters). Retry with the `\\?\` long-path prefix. Use a lower-quality copy only after the prefix fails. If the agent browser cannot save a download, say so early and ask the user where the file is.
 - In the still-markup workflow, everything read from the markups and the model goes to the AI provider. Use this skill only on projects where that is allowed.
 - Publish an artifact only after the user says yes in step 10. The tracker text then also goes to claude.ai. Never share the page for the user. Never put model data from `run_query` on a published page unless the user approved it.
 
@@ -266,7 +281,7 @@ python scripts/bep_document_cli.py "BEP.docx" --facts "model-facts.json"
 
 Review reported document locations against Word. Add `--field "body/block:3=central"` when that exact paragraph is the central model field. Use `current`, `central`, or `cloud` to select the corresponding observed host path. Use `--former-host "Old Project.rvt"` for a confirmed former host alias. An unfamiliar reference stays unresolved until its role or former alias is confirmed. Quote a filename containing spaces when it appears inside prose.
 
-The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
+Report `not_in_live_model_count` first, as "N model-file references are not in the live model." This count needs no `--field` or `--former-host`, so it also catches a stale name that the user does not know. It counts each `mismatch` and each `unrecognized_reference`. It does not count an `ambiguous_alias`, because that name is in the model. The `summary` object gives the count for each status and reason. The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
 
 To edit a BEP or other project document (Word, Excel, questionnaire), or to search all its deliverables for a changed fact, use `am-bep-docs`. This skill only reads.
 
@@ -346,3 +361,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

@@ -1,0 +1,945 @@
+<#
+.SYNOPSIS
+  Starts a test Revit on a throwaway copy of a default template, runs pyRevit
+  test scripts in it with the agent policy set to auto, sets the policy back,
+  and stops the test Revit.
+
+.DESCRIPTION
+  The pyRevit agent policy is ONE setting for the whole computer. With policy
+  "auto", Revit commits each modify run without a Keep/Discard click. This
+  script is the only approved way to set "auto" for a test. It has four modes.
+
+  -Start -RevitYear <yyyy> [-Template <path>]
+    Copies a default template (.rte) into -TestDir and starts Revit with the
+    COPY. Never open the template in ProgramData directly: that is the real
+    template file. Waits until the agent host lists the new Revit and answers
+    a context query. Prints RevitPid=<pid> and TestModel=<path>. It never
+    closes a window. If a dialog blocks, it prints the dialog name once and
+    keeps waiting: ask the user to close it. While it waits (and on timeout)
+    it also reads the newest Revit journal of that year (read only) and prints
+    each start-up TaskDialog id and title once, for example the add-in
+    "publisher could not be verified" dialog. The only dialog it answers is the
+    add-in security dialog ("Security - Unsigned Add-In" or "Security - Signed
+    Add-In") of the test Revit that it started: it presses Do Not Load (see
+    scripts\lib\revit-addin-prompt.ps1) and prints SkippedAddin=<name> for each
+    one. Revit does not store a Do Not Load answer, so the user's own Revit
+    does not change, and a Revit that was already running is never touched.
+    -KeepAddinPrompts turns the answering off. If the dialog is about pyRevit,
+    it presses nothing and stops with exit 1: the agent host cannot load
+    without pyRevit, so the user must start Revit once by hand and choose
+    Always Load for pyRevit. On timeout, when the started process never
+    registered with the agent host, it prints the exact Stop-Process command
+    for that one pid and does not run it.
+    With -Minimized the Revit window starts minimized, and the helper minimizes
+    the main window once more after the splash (never hidden, and never a
+    dialog). The dialog poll still runs: it finds the dialog by process id,
+    not by the foreground window.
+
+  (default) -RevitPid <pid> -Script <file.py>[,<file.py>...]
+    1. finds pyrevit.exe (pyRevit 7) and checks that exactly one Revit runs
+       and that its process id is -RevitPid;
+    2. before EACH script, runs a read-only preflight query. The active
+       document must be new and unsaved (empty PathName), detached
+       (IsDetached), or a file inside -TestDir. A workshared document that is
+       not detached stops the run;
+    3. writes a marker file with the old policy, sets "auto", runs each script
+       with --mode=modify, and in "finally" sets the old policy back, reads it
+       again to verify, and deletes the marker only when the policy is back.
+    4. each run has a watchdog (-RunTimeoutSec). The CLI runs as a child
+       process. Every 2 s the script reads the Revit journal and prints each NEW
+       TaskDialog once. The run then waits: the user can answer the dialog in
+       Revit. In this mode the script never answers a dialog (only -Start
+       does). When the time is over, it ends ONLY the CLI child process
+       (never Revit), records the run as TIMEOUT, skips the remaining
+       scripts and restores the policy.
+
+  -Stop -RevitPid <pid>
+    Runs the preflight. Stops the Revit only when its active document is a file
+    inside -TestDir, or is new and unsaved. Then it ends the process (the test
+    model is throwaway) and deletes test-*.rte copies created more than 1 day ago in
+    -TestDir. It deletes no other file.
+
+  -Restore
+    Sets the policy back from the marker file after a test stopped early.
+    With no marker file, prints the current policy and does nothing.
+
+  Use it only with the user's yes for this test session, and only on a safe
+  model: a copy in -TestDir, a new document from a default template, or a
+  detached copy. Never use it on a central model or on a local copy of one.
+
+.PARAMETER RevitPid
+  Process id of the test Revit (see "pyrevit agent status --json"). Required
+  for the default mode and for -Stop.
+
+.PARAMETER Script
+  One or more .py files. They run in the given order.
+
+.PARAMETER Engine
+  Optional: ironpython or cpython. Default: the configured agent engine.
+
+.PARAMETER OutDir
+  Folder for the preflight script, the run records and summary.json.
+  Default: a new folder under $env:TEMP.
+
+.PARAMETER TestDir
+  Folder for the throwaway template copies. Default:
+  %TEMP%\archi-magic-revit-test. A document whose file is inside this folder
+  counts as safe.
+
+.PARAMETER Start
+  Starts a test Revit on a copy of a template (needs -RevitYear).
+
+.PARAMETER RevitYear
+  Revit year for -Start, for example 2026.
+
+.PARAMETER Template
+  Optional template file for -Start. Default: Default_I_ENU.rte in
+  C:\ProgramData\Autodesk\RVT <year>\Templates, else the first Default_*.rte
+  there.
+
+.PARAMETER KeepAddinPrompts
+  With -Start: do not answer the add-in security dialog. Without this switch,
+  -Start answers it with Do Not Load in the test Revit it started (only that
+  process; never Always Load, never Load Once). Attach mode (-RevitPid) never
+  answers a dialog.
+
+.PARAMETER Minimized
+  With -Start: starts the Revit window minimized (Start-Process -WindowStyle
+  Minimized). Revit restores its own window after the splash, so the helper
+  also minimizes the main window of the Revit it started, once (user32
+  ShowWindowAsync, SW_SHOWMINNOACTIVE), and prints whether it worked. This is
+  not yet verified live. The window is never hidden. A dialog still shows in
+  the task bar.
+
+.PARAMETER RunTimeoutSec
+  Watchdog for each agent run, in seconds. Default 1800. When it passes, the
+  CLI child process ends and the run counts as TIMEOUT (exit code 4). Revit is
+  not touched. Note: "pyrevit agent run" has its own --timeout=<seconds>
+  (default 300, max 3600) that stops the script inside Revit. This helper does
+  not set it. The watchdog covers a run that waits on a Revit dialog.
+
+.PARAMETER Stop
+  Stops the test Revit with the given -RevitPid (see above).
+
+.PARAMETER Restore
+  Sets the policy back from the marker file.
+
+.PARAMETER DryRun
+  Alias: -WhatIf. Runs the read-only checks, prints the plan, changes nothing,
+  and starts no run, no Revit and no stop.
+
+.PARAMETER PyRevit
+  Optional path of pyrevit.exe. Default: %APPDATA%\pyRevit-Master\bin\pyrevit.exe,
+  then pyrevit on PATH. The file must support "agent status --json" (pyRevit 7).
+
+.EXAMPLE
+  .\scripts\revit-auto-test.ps1 -Start -RevitYear 2026
+
+.EXAMPLE
+  .\scripts\revit-auto-test.ps1 -RevitPid 12345 -Script .\test1.py,.\test2.py
+
+.EXAMPLE
+  .\scripts\revit-auto-test.ps1 -Stop -RevitPid 12345
+
+.EXAMPLE
+  .\scripts\revit-auto-test.ps1 -Restore
+
+.NOTES
+  Exit codes: 0 all runs ok (or Start/Stop done). 1 a check failed or Start
+  timed out, or Start found a Security dialog about pyRevit (nothing changed,
+  nothing closed). 2 a test run failed (policy restored). 3 the policy could
+  not be restored. 4 a run hit -RunTimeoutSec (policy restored).
+#>
+[CmdletBinding()]
+param(
+    [int]$RevitPid,
+    [string[]]$Script,
+    [ValidateSet('ironpython', 'cpython')]
+    [string]$Engine,
+    [string]$OutDir,
+    [string]$TestDir,
+    [switch]$Start,
+    [switch]$Minimized,
+    [ValidateRange(5, 86400)]
+    [int]$RunTimeoutSec = 1800,
+    [ValidatePattern('^\d{4}$')]
+    [string]$RevitYear,
+    [string]$Template,
+    [switch]$KeepAddinPrompts,
+    [switch]$Stop,
+    [switch]$Restore,
+    [Alias('WhatIf')]
+    [switch]$DryRun,
+    [string]$PyRevit
+)
+
+Set-StrictMode -Version 2
+$ErrorActionPreference = 'Stop'
+
+$MarkerDir = Join-Path $env:LOCALAPPDATA 'archi-magic'
+$MarkerFile = Join-Path $MarkerDir 'auto-test-policy.json'
+$RunsDir = Join-Path $env:APPDATA 'pyRevit\agent\runs'
+if (-not $TestDir) { $TestDir = Join-Path $env:TEMP 'archi-magic-revit-test' }
+$TestDir = [System.IO.Path]::GetFullPath($TestDir)
+
+# Shared runner (ConvertTo-ArgString, Invoke-CliWatched): scripts/lib/am-run-watched.ps1.
+. (Join-Path $PSScriptRoot 'lib\am-run-watched.ps1')
+
+function Stop-Check([string]$Message) {
+    Write-Host "CHECK FAILED: $Message" -ForegroundColor Red
+    Write-Host 'Nothing was changed.'
+    exit 1
+}
+
+function Find-PyRevit {
+    if ($PyRevit) {
+        if (-not (Test-Path -LiteralPath $PyRevit)) { Stop-Check "-PyRevit file not found: $PyRevit" }
+        return (Resolve-Path -LiteralPath $PyRevit).Path
+    }
+    $user7 = Join-Path $env:APPDATA 'pyRevit-Master\bin\pyrevit.exe'
+    if (Test-Path -LiteralPath $user7) { return $user7 }
+    $cmd = Get-Command pyrevit -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    Stop-Check 'pyrevit.exe not found. Install pyRevit 7 (see the am-pyrevit7-setup skill).'
+}
+
+function Get-Policy {
+    $out = (& $script:Exe configs agent policy) -join "`n"
+    $m = [regex]::Match($out, 'Agent policy:\s*(\w+)')
+    if (-not $m.Success) { throw "Cannot read the agent policy. Output: $out" }
+    return $m.Groups[1].Value.ToLowerInvariant()
+}
+
+function Set-Policy([string]$Value) {
+    & $script:Exe configs agent policy $Value | Out-Null
+}
+
+function Restore-Policy([string]$Wanted) {
+    # Returns $true when the policy is verified back.
+    try {
+        Set-Policy $Wanted
+        $now = Get-Policy
+        if ($now -eq $Wanted) { return $true }
+    } catch {
+        Write-Host "Restore error: $($_.Exception.Message)" -ForegroundColor Red
+    }
+    return $false
+}
+
+function Write-RestoreFailure([string]$Wanted) {
+    Write-Host ''
+    Write-Host '################################################################' -ForegroundColor Red
+    Write-Host 'THE AGENT POLICY IS STILL "auto". THIS IS NOT SAFE.' -ForegroundColor Red
+    Write-Host "Fix it now: `"$script:Exe`" configs agent policy $Wanted" -ForegroundColor Red
+    Write-Host 'Or run: scripts\revit-auto-test.ps1 -Restore' -ForegroundColor Red
+    Write-Host '################################################################' -ForegroundColor Red
+}
+
+# Reads "agent status --json". In Windows PowerShell 5.1 a JSON array can come
+# back as ONE element that is itself the array, so flatten it by hand.
+# "agent status" keeps an entry while its pid is alive, but Windows reuses pids:
+# after a Revit closes, another program can get the same pid, and the stale
+# entry then blocks -Start ("A Revit with the agent host already runs") or gives
+# the wrong RevitPid. Select-LiveRevitSessions keeps only the entries whose pid
+# is a running Revit.exe.
+# Returns an array (possibly empty). Throws when the command fails.
+function Get-AgentSessions {
+    $text = (& $script:Exe agent status --json) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "exit code $LASTEXITCODE" }
+    $list = @()
+    if ($text.Trim()) {
+        foreach ($s in ($text | ConvertFrom-Json)) {
+            if ($s -is [array]) {
+                foreach ($t in $s) { $list += $t }
+            } else {
+                $list += $s
+            }
+        }
+    }
+    $list = @(Select-LiveRevitSessions $list)
+    return ,$list
+}
+
+# Drops agent sessions whose pid is not a running process named Revit. A stale
+# registry file can name a pid that Windows reused for another process. Nothing
+# is deleted or moved. $GetProcName takes a pid and returns the process name
+# (or $null); the default asks Get-Process. Callers wrap the call in @( ).
+function Select-LiveRevitSessions([object[]]$Sessions, [scriptblock]$GetProcName) {
+    if (-not $GetProcName) {
+        $GetProcName = {
+            param($ProcId)
+            $p = Get-Process -Id $ProcId -ErrorAction SilentlyContinue
+            if ($p) { return [string]$p.ProcessName }
+            return $null
+        }
+    }
+    $kept = @()
+    if (-not (Test-Path variable:script:StaleTold)) { $script:StaleTold = @{} }
+    foreach ($s in @($Sessions)) {
+        if ($null -eq $s) { continue }
+        $n = $null
+        $pidText = '(none)'
+        $pidProp = $s.PSObject.Properties['pid']
+        if ($pidProp -and $null -ne $pidProp.Value -and "$($pidProp.Value)" -match '^\d+$') {
+            $pidText = "$($pidProp.Value)"
+            try { $n = & $GetProcName ([int]$pidProp.Value) } catch { $n = $null }
+        }
+        if ($n -eq 'Revit') {
+            $kept += $s
+        } else {
+            if (-not $script:StaleTold.ContainsKey($pidText)) {
+                $script:StaleTold[$pidText] = $true
+                Write-Host "Ignoring a stale agent session: pid $pidText is not a running Revit (registry file may be old)"
+            }
+        }
+    }
+    return $kept
+}
+
+# Pure: true only when a window title is the Revit main window with a document
+# or the Home page, for example "Autodesk Revit 2026 - [Home]". Any other title
+# (splash, product name only, or a dialog such as a security prompt) is not the
+# main window, so the helper never minimizes a dialog. $Handle 0 = no window yet.
+function Test-RevitMainWindow([long]$Handle, [string]$Title) {
+    if ($Handle -eq 0) { return $false }
+    if (-not $Title) { return $false }
+    # The year can carry a point release: "Autodesk Revit 2026.5 - [...]".
+    return [bool]($Title -match '(?i)^\s*Autodesk Revit\s+\d{4}(?:\.\d+)*\s+-\s+\[')
+}
+
+# Minimizes the main window of ONE Revit process (SW_SHOWMINNOACTIVE, never
+# hide). Returns $null when the main window is not ready yet (try again later),
+# $true when the window is now minimized, $false when the call did not work.
+function Invoke-MinimizeRevitWindow([int]$ProcId) {
+    $p = Get-Process -Id $ProcId -ErrorAction SilentlyContinue
+    if (-not $p -or $p.ProcessName -ne 'Revit') { return $null }
+    $p.Refresh()
+    if (-not (Test-RevitMainWindow ([long]$p.MainWindowHandle) $p.MainWindowTitle)) { return $null }
+    try {
+        if (-not (('AmAutoTest.Win32' -as [type]))) {
+            $sig = '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindowAsync(System.IntPtr hWnd, int nCmdShow);' +
+                ' [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr hWnd);'
+            Add-Type -Namespace 'AmAutoTest' -Name 'Win32' -MemberDefinition $sig -ErrorAction Stop
+        }
+        $h = [System.IntPtr]$p.MainWindowHandle
+        [void][AmAutoTest.Win32]::ShowWindowAsync($h, 7)
+        $iconic = $false
+        for ($i = 0; $i -lt 5 -and -not $iconic; $i++) {
+            Start-Sleep -Milliseconds 500
+            $iconic = [AmAutoTest.Win32]::IsIconic($h)
+        }
+        return [bool]$iconic
+    } catch {
+        Write-Host "Note: could not minimize the Revit window ($($_.Exception.Message)). Continuing." -ForegroundColor Yellow
+        return $false
+    }
+}
+
+# True when $Path is a file path inside $Dir (full path, case-insensitive,
+# trailing separator, so a sibling folder with the same prefix does not match).
+function Test-InsideDir([string]$Path, [string]$Dir) {
+    if (-not $Path) { return $false }
+    try { $full = [System.IO.Path]::GetFullPath($Path) } catch { return $false }
+    $root = [System.IO.Path]::GetFullPath($Dir).TrimEnd('\', '/') + '\'
+    return $full.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+# Finds the Revit journal of this start (newest journal.*.txt of the year,
+# created at or after $Since) and returns the TaskDialog entries in it as
+# objects with Id and Title. Read only. The journal is open in Revit, so it is
+# read with a shared lock. Returns an empty array when nothing is found.
+# Journal pattern (checked in a real journal):
+#   ' 0:< TaskDialog "<title>"
+#   'Id : TaskDialog_<name>
+function Get-JournalDialogs([string]$Year, [datetime]$Since) {
+    $found = @()
+    try {
+        $dir = Join-Path $env:LOCALAPPDATA "Autodesk\Revit\Autodesk Revit $Year\Journals"
+        if (-not (Test-Path -LiteralPath $dir)) { return $found }
+        $j = Get-ChildItem -LiteralPath $dir -Filter 'journal.*.txt' -File |
+            Where-Object { $_.CreationTime -ge $Since.AddMinutes(-1) } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $j) { return $found }
+        $fs = [System.IO.File]::Open($j.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $sr = New-Object System.IO.StreamReader($fs)
+            $title = $null
+            while (($line = $sr.ReadLine()) -ne $null) {
+                $m = [regex]::Match($line, '^''.*?TaskDialog\s+"(.*)"\s*$')
+                if ($m.Success) { $title = $m.Groups[1].Value; continue }
+                if ($title -ne $null) {
+                    $m = [regex]::Match($line, '^''\s*Id\s*:\s*(\S+)')
+                    if ($m.Success) { $found += [pscustomobject]@{ Id = $m.Groups[1].Value; Title = $title }; $title = $null }
+                    elseif ($line -notmatch '^''\s*$') { $title = $null }
+                }
+            }
+        } finally { $fs.Dispose() }
+    } catch { }
+    return $found
+}
+
+# Prints each start-up dialog from the journal once. Never clicks anything.
+function Write-JournalDialogs([string]$Year, [datetime]$Since, [hashtable]$Told, [bool]$SkipSecurity = $false) {
+    foreach ($d in @(Get-JournalDialogs $Year $Since)) {
+        if ($Told.ContainsKey($d.Id)) { continue }
+        $Told[$d.Id] = $true
+        # The add-in security dialog is answered by this script (see Update-AddinPrompts): do not ask the user.
+        if ($SkipSecurity -and $d.Id -match '^TaskDialog_Security_') { continue }
+        Write-Host "Revit shows a dialog (journal): $($d.Id) - ""$($d.Title)"". Ask the user to answer it in Revit. Still waiting (nothing is clicked by this script)." -ForegroundColor Yellow
+    }
+}
+
+function Write-NotRegistered([int]$ProcId) {
+    Write-Host "The Revit process I started (pid $ProcId) never registered with the agent host. A dialog or a failed pyRevit load may be the cause." -ForegroundColor Yellow
+    Write-Host "To end ONLY that process, run: Stop-Process -Id $ProcId" -ForegroundColor Yellow
+    Write-Host 'This script did not end it.'
+}
+
+# ---- Add-in security dialog ------------------------------------------------
+# Revit shows "Security - Unsigned Add-In" or "Security - Signed Add-In" while it loads add-ins and waits for a
+# click. The Revit API cannot see it. Two helpers (both in scripts\lib):
+#   revit-addin-trust.ps1  : READ ONLY. Reads the journal and the .addin files and says which add-in asks.
+#   revit-addin-prompt.ps1 : -Start only. Presses Do Not Load in the test Revit that -Start started.
+$script:AddinLibOk = $true
+try {
+    . (Join-Path $PSScriptRoot 'lib\revit-addin-trust.ps1')
+    . (Join-Path $PSScriptRoot 'lib\revit-addin-prompt.ps1')
+} catch {
+    $script:AddinLibOk = $false
+    Write-Host "Add-in security helpers not loaded: $($_.Exception.Message)" -ForegroundColor DarkYellow
+}
+$script:PromptState = $null
+
+# Read only. Prints the report, and $WhenAsk when an add-in will ask. Never blocks and never throws.
+function Write-AddinSecurityReport([string]$Year, [string]$WhenAsk) {
+    if (-not $script:AddinLibOk) { return }
+    try {
+        $sec = Get-RevitAddinSecurity -Year $Year
+        if ($sec.Blockers.Count -gt 0 -or $sec.Journal.DialogCount -gt 0) {
+            Write-RevitAddinSecurity $sec
+            if ($sec.WillPrompt) { Write-Host $WhenAsk -ForegroundColor Yellow }
+        } else {
+            Write-Host "Add-in security check: no add-in should show the Security dialog (Revit $Year)."
+        }
+    } catch {
+        Write-Host "Add-in security check skipped: $($_.Exception.Message)" -ForegroundColor DarkYellow
+    }
+}
+
+# One poll: answers the add-in security dialog of the test Revit with Do Not Load (the lib decides which processes
+# may be answered: only the one that -Start started, see Get-TestRevitPids). Does nothing with -KeepAddinPrompts, or
+# before the test Revit was started.
+function Update-AddinPrompts {
+    if ($KeepAddinPrompts -or -not $script:AddinLibOk -or $null -eq $script:PromptState) { return }
+    foreach ($ev in @(Update-AddinPromptState $script:PromptState)) {
+        if ($ev.Kind -eq 'Answered') {
+            Write-Host "Add-in security dialog answered with Do Not Load ($($ev.Method)) in the test Revit (pid $($ev.Pid)). Path: $($ev.AddinPath)"
+            Write-Host "SkippedAddin=$($ev.AddinName)"
+        } elseif ($ev.Kind -eq 'PyRevit') {
+            Write-Host "The Security dialog is about pyRevit (add-in: $($ev.AddinName)). Nothing was pressed." -ForegroundColor Red
+            Write-Host 'The agent host cannot load without pyRevit. Start Revit once by hand, choose Always Load for pyRevit, close that Revit, then run -Start again.' -ForegroundColor Red
+            Write-Host "The Revit I started (pid $($ev.Pid)) is still open at the dialog. This script closed nothing."
+            exit 1
+        } else {
+            Write-Host "WARNING: $($ev.Message) Ask the user to answer it in Revit. Still waiting." -ForegroundColor Yellow
+        }
+    }
+}
+
+# True when this script has answered an add-in security dialog in the test Revit (then Write-JournalDialogs does not ask the user for it).
+function Test-AddinPromptAnswered {
+    return ((-not $KeepAddinPrompts) -and ($null -ne $script:PromptState) -and ($script:PromptState.Skipped.Count -gt 0))
+}
+
+# Sleeps $Seconds in steps of one second and polls the add-in security dialog at each step.
+function Wait-WithPrompts([int]$Seconds) {
+    for ($i = 0; $i -lt $Seconds; $i++) {
+        Start-Sleep -Seconds 1
+        Update-AddinPrompts
+    }
+}
+
+# Reads the Revit year from a Revit.exe path, for example
+# "C:\Program Files\Autodesk\Revit 2026\Revit.exe" gives "2026".
+# Returns $null when the path has no year. Pure function.
+function Get-RevitYearFromPath([string]$Path) {
+    if (-not $Path) { return $null }
+    $m = [regex]::Match($Path, 'Revit\s+(\d{4})(?!\d)', 'IgnoreCase')
+    if ($m.Success) { return $m.Groups[1].Value }
+    return $null
+}
+
+$script:Exe = Find-PyRevit
+if ($Minimized -and -not $Start) { Stop-Check '-Minimized is only for -Start.' }
+
+# ---- Restore mode ---------------------------------------------------------
+if ($Restore) {
+    if (-not (Test-Path -LiteralPath $MarkerFile)) {
+        Write-Host "No marker file. Current policy: $(Get-Policy). Nothing to do."
+        exit 0
+    }
+    $marker = Get-Content -LiteralPath $MarkerFile -Raw | ConvertFrom-Json
+    $wanted = 'ask'
+    if ($marker.PSObject.Properties['old_policy'] -and $marker.old_policy) { $wanted = [string]$marker.old_policy }
+    if ($DryRun) {
+        Write-Host "WhatIf: would set the policy back to '$wanted' and delete $MarkerFile."
+        exit 0
+    }
+    if (Restore-Policy $wanted) {
+        Remove-Item -LiteralPath $MarkerFile -Force
+        Write-Host "Policy is back to '$wanted'. Marker deleted."
+        exit 0
+    }
+    Write-RestoreFailure $wanted
+    exit 3
+}
+
+# ---- Start mode -----------------------------------------------------------
+if ($Start) {
+    if ($Stop) { Stop-Check '-Start and -Stop cannot be used together.' }
+    if (-not $RevitYear) { Stop-Check '-RevitYear <yyyy> is required with -Start.' }
+    try {
+        $running = Get-AgentSessions
+    } catch {
+        Stop-Check "'agent status --json' failed ($($_.Exception.Message)). This needs pyRevit 7 with the agent host. Exe: $script:Exe"
+    }
+    if ($running.Count -gt 0) {
+        Stop-Check "A Revit with the agent host already runs (found $($running.Count)). Close it first: the policy is one setting for the whole computer."
+    }
+
+    if ($Template) {
+        if (-not (Test-Path -LiteralPath $Template -PathType Leaf)) { Stop-Check "-Template file not found: $Template" }
+        $tplFile = (Resolve-Path -LiteralPath $Template).Path
+    } else {
+        $tplDir = "C:\ProgramData\Autodesk\RVT $RevitYear\Templates"
+        $tplFile = Join-Path $tplDir 'Default_I_ENU.rte'
+        if (-not (Test-Path -LiteralPath $tplFile -PathType Leaf)) {
+            $alt = $null
+            if (Test-Path -LiteralPath $tplDir) {
+                $alt = Get-ChildItem -LiteralPath $tplDir -Filter 'Default_*.rte' -File | Sort-Object Name | Select-Object -First 1
+            }
+            if (-not $alt) { Stop-Check "No Default_*.rte template in $tplDir. Give one with -Template." }
+            $tplFile = $alt.FullName
+        }
+    }
+
+    $revitExe = "C:\Program Files\Autodesk\Revit $RevitYear\Revit.exe"
+    if (-not (Test-Path -LiteralPath $revitExe -PathType Leaf)) {
+        $revitExe = $null
+        try {
+            $txt = (& $script:Exe revits --installed) -join "`n"
+            foreach ($m in [regex]::Matches($txt, '[A-Za-z]:\\[^\r\n"<>|]*?Revit\.exe')) {
+                if ($m.Value -match $RevitYear) { $revitExe = $m.Value; break }
+            }
+        } catch { }
+        if (-not $revitExe -or -not (Test-Path -LiteralPath $revitExe -PathType Leaf)) {
+            Stop-Check "Revit.exe for $RevitYear not found."
+        }
+    }
+
+    $copy = Join-Path $TestDir ('test-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.rte')
+    # Read only: which add-in will show the Security dialog at the start of this Revit.
+    $askMsg = 'WARNING: a Security dialog can block Revit. -KeepAddinPrompts is set: this script will NOT answer it. Answer it in the test Revit by hand.'
+    if (-not $KeepAddinPrompts) { $askMsg = 'The test Revit will show the Security dialog for these add-ins. This script answers it with Do Not Load, so they are skipped in the test Revit only.' }
+    Write-AddinSecurityReport $RevitYear $askMsg
+    if ($DryRun) {
+        Write-Host 'WhatIf plan (nothing is changed, no Revit starts):'
+        Write-Host "  Template : $tplFile"
+        Write-Host "  Copy to  : $copy"
+        Write-Host "  Revit    : $revitExe"
+        if ($KeepAddinPrompts) {
+            Write-Host '  Security dialog: not answered (-KeepAddinPrompts)'
+        } else {
+            Write-Host '  Security dialog: answered with Do Not Load in the test Revit only (-KeepAddinPrompts turns this off)'
+        }
+        if ($Minimized) { Write-Host '  Window   : minimized (not hidden)' }
+        exit 0
+    }
+    New-Item -ItemType Directory -Force -Path $TestDir | Out-Null
+    Copy-Item -LiteralPath $tplFile -Destination $copy
+    Write-Host "Starting Revit $RevitYear with the copy: $copy"
+    $startedAt = Get-Date
+    $pidsBefore = @(Get-Process -Name Revit -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+    $style = 'Normal'
+    if ($Minimized) { $style = 'Minimized' }   # never Hidden: a dialog must stay visible
+    $proc = Start-Process -FilePath $revitExe -ArgumentList ('"' + $copy + '"') -WindowStyle $style -PassThru
+    if ($script:AddinLibOk) { $script:PromptState = New-AddinPromptState -StartedPid $proc.Id -PidsBefore $pidsBefore -CopyName ([System.IO.Path]::GetFileName($copy)) }
+    $jTold = @{}
+    $minDone = -not $Minimized   # one try after the main window is ready
+
+    # Wait for the agent host to list the new Revit (max 5 minutes).
+    $newPid = $null
+    $deadline = (Get-Date).AddMinutes(5)
+    while ((Get-Date) -lt $deadline -and -not $newPid) {
+        # The security dialog blocks here: pyRevit cannot load while it is open. Poll it every second.
+        Wait-WithPrompts 5
+        try {
+            $now = Get-AgentSessions
+            if ($now.Count -gt 0) { $newPid = [int]$now[0].pid; if ($null -ne $script:PromptState) { $script:PromptState.AgentPid = $newPid } }
+        } catch { }
+        if (-not $minDone) {
+            $m = Invoke-MinimizeRevitWindow $(if ($newPid) { $newPid } else { $proc.Id })
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            }
+        }
+        if (-not $newPid) { Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered) }
+    }
+    if (-not $newPid) {
+        Update-AddinPrompts
+        Write-Host 'TIMEOUT: the agent host did not list the new Revit within 5 minutes. The Revit may still start; nothing was closed.' -ForegroundColor Red
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
+        Write-NotRegistered $proc.Id
+        exit 1
+    }
+    Write-Host "Agent host lists the new Revit: pid $newPid. Waiting until it answers."
+
+    # Wait until "agent context" answers without revit_busy (max 10 minutes).
+    $deadline = (Get-Date).AddMinutes(10)
+    $ready = $false
+    $told = @{}
+    while ((Get-Date) -lt $deadline -and -not $ready) {
+        # The first pid the host lists can be a start-up process that is replaced
+        # by the real Revit pid. Read the list again each time.
+        try {
+            $cur = Get-AgentSessions
+            if ($cur.Count -eq 1 -and [int]$cur[0].pid -ne $newPid) {
+                $newPid = [int]$cur[0].pid
+                Write-Host "The agent host now lists pid $newPid."
+            }
+        } catch { }
+        if (-not $minDone) {
+            $m = Invoke-MinimizeRevitWindow $newPid
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            }
+        }
+        $ctx = ''
+        $code = 1
+        try {
+            $ctx = (& $script:Exe agent context "--revit=$newPid" 2>&1 | ForEach-Object { "$_" }) -join "`n"
+            $code = $LASTEXITCODE
+        } catch {
+            $ctx = $_.Exception.Message
+        }
+        if ($code -eq 0 -and $ctx -notmatch 'revit_busy') {
+            $ready = $true
+            break
+        }
+        if ($ctx -match 'revit_busy') {
+            # Window names are in quotes. A name that ends in "Monitor" is a progress window: ignore it.
+            $names = @()
+            foreach ($m in [regex]::Matches($ctx, '"([^"]+)"|''([^'']+)''')) {
+                $n = $m.Groups[1].Value
+                if (-not $n) { $n = $m.Groups[2].Value }
+                if ($n -and $n -notmatch 'Monitor\s*$' -and $n -ne 'revit_busy') { $names += $n }
+            }
+            foreach ($n in $names) {
+                if (-not $told.ContainsKey($n)) {
+                    $told[$n] = $true
+                    Write-Host "A dialog may block Revit: '$n'. Ask the user to close it. Still waiting (nothing is closed by this script)." -ForegroundColor Yellow
+                }
+            }
+        }
+        Update-AddinPrompts
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
+        Wait-WithPrompts 15
+    }
+    if (-not $ready) {
+        Write-Host 'TIMEOUT: Revit did not answer within 10 minutes. Last answer:' -ForegroundColor Red
+        Write-Host $ctx
+        Write-JournalDialogs $RevitYear $startedAt $jTold (Test-AddinPromptAnswered)
+        exit 1
+    }
+    # "agent context" can answer before the main window has its document title. Seen live: the one try in the loop
+    # above found no main window yet, the loop ended, and -Minimized left Revit open. Try again for up to 30 s.
+    if (-not $minDone) {
+        $minUntil = (Get-Date).AddSeconds(30)
+        while (-not $minDone -and (Get-Date) -lt $minUntil) {
+            $m = Invoke-MinimizeRevitWindow $newPid
+            if ($null -ne $m) {
+                $minDone = $true
+                Write-Host "Minimize the Revit main window: IsIconic=$m"
+            } else {
+                Wait-WithPrompts 1
+            }
+        }
+        if (-not $minDone) {
+            Write-Host 'Note: the Revit main window was not found within 30 s, so it was not minimized. Continuing.' -ForegroundColor Yellow
+        }
+    }
+    Update-AddinPrompts
+    Write-Host "RevitPid=$newPid"
+    Write-Host "TestModel=$copy"
+    if ($null -ne $script:PromptState -and $script:PromptState.Skipped.Count -gt 0) {
+        Write-Host ('SkippedAddins={0}: {1}' -f $script:PromptState.Skipped.Count, ($script:PromptState.Skipped.ToArray() -join '; '))
+    }
+    exit 0
+}
+
+# ---- Argument checks (default mode and -Stop) -----------------------------
+if (-not $RevitPid) { Stop-Check '-RevitPid is required (unless -Restore or -Start).' }
+$scriptPaths = @()
+if (-not $Stop) {
+    if (-not $Script -or $Script.Count -eq 0) { Stop-Check '-Script is required (one or more .py files).' }
+    # "powershell -File" passes "a.py,b.py" as one string: split it.
+    $Script = @($Script | ForEach-Object { $_ -split ',' } | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+    foreach ($s in $Script) {
+        if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { Stop-Check "Script not found: $s" }
+        $scriptPaths += (Resolve-Path -LiteralPath $s).Path
+    }
+}
+
+# ---- Check 1: exactly one Revit, and it is -RevitPid ----------------------
+try {
+    $sessions = Get-AgentSessions
+} catch {
+    Stop-Check "'agent status --json' failed ($($_.Exception.Message)). This needs pyRevit 7 with the agent host. Exe: $script:Exe"
+}
+if ($Stop) {
+    $found = $null
+    foreach ($s in $sessions) { if ([int]$s.pid -eq $RevitPid) { $found = $s } }
+    if (-not $found) { Stop-Check "No Revit with the agent host has pid $RevitPid." }
+    $sessions = @($found)
+} else {
+    if ($sessions.Count -ne 1) {
+        Stop-Check "Expected exactly one Revit with the agent host, found $($sessions.Count). Close the other Revit sessions: the policy is one setting for the whole computer."
+    }
+    if ([int]$sessions[0].pid -ne $RevitPid) {
+        Stop-Check "The running Revit has pid $($sessions[0].pid), not $RevitPid."
+    }
+}
+
+# ---- Warning only (read only, never blocks): add-in security dialog ---------
+# Attach mode clicks nothing. It only says which add-in can show the dialog, so the user can answer it first.
+if (-not $Stop -and $script:AddinLibOk) {
+    $secTexts = @()
+    if ($sessions[0].PSObject.Properties['revit_version']) { $secTexts += [string]$sessions[0].revit_version }
+    try { $secTexts += [string](Get-Process -Id $RevitPid -ErrorAction Stop).Path } catch { }
+    $secYear = ''
+    foreach ($secText in $secTexts) { $secYear = ConvertTo-RevitYear $secText; if ($secYear) { break } }
+    if (-not $secYear) {
+        Write-Host 'Add-in security check skipped: the Revit year is not known.'
+    } else {
+        Write-AddinSecurityReport $secYear 'WARNING: a Security dialog can block Revit. The test goes on. If the dialog is open now, answer it in Revit first.'
+    }
+}
+
+if (-not $OutDir) { $OutDir = Join-Path $env:TEMP ('revit-auto-test-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+
+if (-not $Stop -and (Test-Path -LiteralPath $MarkerFile)) {
+    Stop-Check "A marker file exists: $MarkerFile. An earlier test did not restore the policy. Run: scripts\revit-auto-test.ps1 -Restore"
+}
+
+$oldPolicy = Get-Policy
+
+# ---- Preflight query script (IronPython 2.7 and CPython 3 safe) -----------
+$preflightPath = Join-Path $OutDir 'preflight.py'
+$preflightCode = @'
+d = doc
+def _get(name):
+    try:
+        return getattr(d, name)
+    except Exception:
+        return None
+result = {
+    "title": _get("Title"),
+    "path_name": _get("PathName"),
+    "is_workshared": _get("IsWorkshared"),
+    "is_detached": _get("IsDetached"),
+    "is_family": _get("IsFamilyDocument"),
+}
+'@
+
+function Get-RunIds {
+    if (-not (Test-Path -LiteralPath $RunsDir)) { return @() }
+    return @(Get-ChildItem -LiteralPath $RunsDir -Directory | ForEach-Object { $_.Name })
+}
+
+# Runs one agent script. Returns the parsed response.json, or $null.
+function Invoke-AgentRun([string]$File, [string]$Mode, [string]$Title) {
+    $before = Get-RunIds
+    $args2 = @('agent', 'run', $File, "--mode=$Mode", "--revit=$RevitPid", '--title', $Title)
+    if ($Engine) { $args2 += "--engine=$Engine" }
+    # Dialogs that are already in the journal are not new: mark them as told.
+    $year = $RevitYear
+    $revitStart = Get-Date
+    if (-not $year) {
+        try { $year = Get-RevitYearFromPath (Get-Process -Id $RevitPid).Path } catch { }
+    }
+    try { $revitStart = (Get-Process -Id $RevitPid).StartTime } catch { }
+    $told = @{}
+    $onPoll = $null
+    if ($year) {
+        foreach ($d in @(Get-JournalDialogs $year $revitStart)) { $told[$d.Id] = $true }
+        $onPoll = { Write-JournalDialogs $year $revitStart $told }.GetNewClosure()
+    }
+    $cli = Invoke-CliWatched $script:Exe $args2 $RunTimeoutSec $onPoll
+    $stdout = ($cli.Stdout.TrimEnd() -split "\r?\n") -join "`n"
+    $code = $cli.ExitCode
+    if ($cli.TimedOut) {
+        Write-Host "TIMEOUT: the run '$Title' did not end in $RunTimeoutSec s. Only the CLI child process (pid $($cli.ProcId)) was ended. Revit was not touched. A dialog may wait in Revit: ask the user." -ForegroundColor Red
+    }
+    $after = Get-RunIds
+    $new = @($after | Where-Object { $before -notcontains $_ } | Sort-Object)
+    $resp = $null
+    if ($new.Count -gt 0) {
+        $respFile = Join-Path (Join-Path $RunsDir $new[-1]) 'response.json'
+        if (Test-Path -LiteralPath $respFile) {
+            $respText = Get-Content -LiteralPath $respFile -Raw
+            try { $resp = $respText | ConvertFrom-Json }
+            catch {
+                # Windows PowerShell 5.1 rejects keys that differ only by case
+                # (MEP runs list the categories "Center line" and "Center Line").
+                Add-Type -AssemblyName System.Web.Extensions
+                $ser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+                $ser.MaxJsonLength = [int]::MaxValue
+                $resp = $ser.DeserializeObject($respText)
+            }
+        }
+    }
+    return [pscustomobject]@{ ExitCode = $code; Stdout = $stdout; Response = $resp; TimedOut = $cli.TimedOut }
+}
+
+# Check 2: the active document must be new and unsaved, detached, or a file
+# inside TestDir. With -Strict (used by -Stop) a detached document outside
+# TestDir does not pass, and the one-Revit check is skipped (no policy change).
+function Test-SafeDocument([switch]$Strict) {
+    if (-not $Strict) {
+        # The policy is one setting for the whole computer: check again that the
+        # test Revit is still the only Revit with the agent host.
+        try {
+            $now = Get-AgentSessions
+        } catch {
+            return "'agent status --json' failed: $($_.Exception.Message)"
+        }
+        if ($now.Count -ne 1 -or [int]$now[0].pid -ne $RevitPid) {
+            return "another Revit with the agent host is running now (found $($now.Count) session(s))"
+        }
+    }
+    $r = Invoke-AgentRun $preflightPath 'query' 'auto-test: preflight'
+    if ($r.TimedOut) { return "preflight query timed out after $RunTimeoutSec s" }
+    if (-not $r.Response -or $r.Response.status -ne 'ok') { return "preflight query failed (exit $($r.ExitCode))" }
+    $d = $r.Response.result
+    $path = [string]$d.path_name
+    $detached = ($d.is_detached -eq $true)
+    $inside = Test-InsideDir $path $TestDir
+    if ($d.is_workshared -eq $true -and -not $detached) { return 'the document is workshared and not detached' }
+    if ($path -eq '' -or $inside) { return $null }
+    if ($detached -and -not $Strict) { return $null }
+    return "the document has a file path outside the test folder and is not a safe copy. Use scripts\revit-auto-test.ps1 -Start to open a throwaway copy of the template, and never open the template in ProgramData directly. Test folder: $TestDir"
+}
+
+# ---- Stop mode ------------------------------------------------------------
+if ($Stop) {
+    if ($DryRun) {
+        Write-Host 'WhatIf plan (nothing is changed):'
+        Write-Host "  Revit       : pid $RevitPid"
+        Write-Host "  Test folder : $TestDir"
+        Write-Host '  Steps       : preflight query; stop the process only if the document is in the test folder or new and unsaved; delete test-*.rte older than 1 day in the test folder'
+        exit 0
+    }
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+    Set-Content -LiteralPath $preflightPath -Value $preflightCode -Encoding ASCII
+    $why = Test-SafeDocument -Strict
+    if ($why) { Stop-Check "Revit $RevitPid is not stopped: $why" }
+    Stop-Process -Id $RevitPid -Force
+    Write-Host "Stopped Revit pid $RevitPid."
+    if (Test-Path -LiteralPath $TestDir) {
+        $limit = (Get-Date).AddDays(-1)
+        foreach ($f in @(Get-ChildItem -LiteralPath $TestDir -Filter 'test-*.rte' -File | Where-Object { $_.CreationTime -lt $limit })) {
+            Remove-Item -LiteralPath $f.FullName -Force -ErrorAction SilentlyContinue
+            Write-Host "Deleted old copy: $($f.Name)"
+        }
+    }
+    exit 0
+}
+
+if ($DryRun) {
+    Write-Host 'WhatIf plan (nothing is changed, no run starts):'
+    Write-Host "  pyrevit.exe : $script:Exe"
+    Write-Host "  Revit       : pid $RevitPid, version $($sessions[0].revit_version)"
+    Write-Host "  Policy now  : $oldPolicy (would go to auto, then back to $oldPolicy)"
+    Write-Host "  Out folder  : $OutDir"
+    Write-Host "  Test folder : $TestDir"
+    Write-Host "  Run timeout : $RunTimeoutSec s per run (watchdog)"
+    Write-Host '  Steps       : marker file; set auto; for each script: preflight query, then modify run; finally restore + verify + delete marker'
+    foreach ($p in $scriptPaths) { Write-Host "  Script      : $p" }
+    exit 0
+}
+
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+Set-Content -LiteralPath $preflightPath -Value $preflightCode -Encoding ASCII
+
+# ---- Main: marker, auto, runs, finally restore ----------------------------
+New-Item -ItemType Directory -Force -Path $MarkerDir | Out-Null
+$markerObj = [ordered]@{
+    old_policy = $oldPolicy
+    revit_pid  = $RevitPid
+    started    = (Get-Date).ToString('o')
+    out_dir    = $OutDir
+}
+$markerObj | ConvertTo-Json | Set-Content -LiteralPath $MarkerFile -Encoding ASCII
+
+$exit = 0
+$summary = @()
+$restored = $false
+try {
+    # Preflight on the current document BEFORE we switch to auto.
+    $why = Test-SafeDocument
+    if ($why) {
+        Write-Host "CHECK FAILED: $why" -ForegroundColor Red
+        $exit = 1
+    } else {
+        Set-Policy 'auto'
+        if ((Get-Policy) -ne 'auto') { throw 'Could not set the policy to auto.' }
+        Write-Host "Policy is now auto (was $oldPolicy). Running $($scriptPaths.Count) script(s)."
+        foreach ($p in $scriptPaths) {
+            $name = Split-Path -Leaf $p
+            $why = Test-SafeDocument
+            if ($why) {
+                Write-Host "CHECK FAILED before ${name}: $why" -ForegroundColor Red
+                $summary += [pscustomobject]@{ script = $name; run_id = $null; status = 'skipped'; exit_code = $null; note = $why }
+                $exit = 1
+                break
+            }
+            $r = Invoke-AgentRun $p 'modify' "auto-test: $name"
+            $runId = $null; $status = 'unknown'
+            if ($r.Response) { $runId = $r.Response.run_id; $status = $r.Response.status }
+            $note = $null
+            if ($r.TimedOut) { $status = 'TIMEOUT'; $note = "no end within $RunTimeoutSec s; CLI child process ended; remaining scripts skipped" }
+            $summary += [pscustomobject]@{ script = $name; run_id = $runId; status = $status; exit_code = $r.ExitCode; note = $note }
+            Write-Host "  $name : status=$status exit=$($r.ExitCode) run=$runId"
+            if ($r.TimedOut) { $exit = 4; break }
+            if ($r.ExitCode -ne 0 -or $status -ne 'ok') { $exit = 2; break }
+        }
+    }
+} catch {
+    Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host $_.InvocationInfo.PositionMessage
+    if ($exit -eq 0) { $exit = 2 }
+} finally {
+    $restored = Restore-Policy $oldPolicy
+    if ($restored) {
+        Remove-Item -LiteralPath $MarkerFile -Force -ErrorAction SilentlyContinue
+        Write-Host "Policy is back to '$oldPolicy' (verified). Marker deleted."
+    } else {
+        Write-RestoreFailure $oldPolicy
+    }
+    try {
+        [pscustomobject]@{
+            revit_pid       = $RevitPid
+            old_policy      = $oldPolicy
+            policy_restored = $restored
+            exit_code       = $(if ($restored) { $exit } else { 3 })
+            runs            = $summary
+        } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $OutDir 'summary.json') -Encoding ASCII
+        Write-Host "Summary: $(Join-Path $OutDir 'summary.json')"
+    } catch {
+        Write-Host "Could not write summary.json: $($_.Exception.Message)"
+    }
+}
+if (-not $restored) { exit 3 }
+exit $exit

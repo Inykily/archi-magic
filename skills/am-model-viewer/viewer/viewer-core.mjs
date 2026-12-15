@@ -345,6 +345,29 @@ export function buildElementGeometry(THREE, el) {
   return flat;
 }
 
+// Material colour mode (issue #288). An element may carry "color": [r, g, b], the diffuse
+// colour of its main material (whole numbers 0..255, sRGB). No material name travels with it.
+// Anything else (missing, wrong length, not a whole number, out of range) is "no colour".
+export function materialColor(el) {
+  const c = el && el.color;
+  if (!Array.isArray(c) || c.length !== 3) return null;
+  for (const v of c) if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 255) return null;
+  return c.slice();
+}
+
+// True when at least one element has a usable material colour (the Material mode is offered).
+export function hasMaterialColors(elements) {
+  for (const el of elements) if (materialColor(el)) return true;
+  return false;
+}
+
+// The [r, g, b] an element shows in a colour mode. 'material' uses the element colour and
+// falls back to the category colour when the element has none. Any other mode is 'category'.
+export function elementColorRgb(el, mode, categoryRgb) {
+  if (mode === 'material') return materialColor(el) || categoryRgb;
+  return categoryRgb;
+}
+
 // Left click: the nearest visible element mesh under ndc ({x, y}, -1..1), or
 // null for empty space. Child objects (edge lines, outlines) are never picked.
 export function pickElement(raycaster, meshes, ndc, camera) {
@@ -1587,4 +1610,15 @@ export function petApply(model, p) {
   tongue.visible = o.tongue > 0.05 || o.mouth > 0.5; tongue.scale.set(0.01, 0.02, 0.012 + 0.03 * Math.max(o.tongue, o.mouth * 0.6));
   shadow.position.z = 0.02 - o.drop - o.bob; shadow.rotation.set(-o.roll, -th, 0);
   return model;
+}
+
+// ---- Source application metadata (Revit vs Rhino) ----
+// Legacy files with no source.app read as Revit so existing exports keep their Revit hand-off.
+export function sourceApp(data) {
+  const app = data && data.source && typeof data.source.app === 'string' ? data.source.app.trim().toLowerCase() : '';
+  return app || 'revit';
+}
+
+export function isRevitSource(data) {
+  return sourceApp(data) === 'revit';
 }

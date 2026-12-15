@@ -48,6 +48,19 @@ function Expect([string]$name, $r, [bool]$wantRed, [string]$pattern) {
     if ($ok) { Write-Host ("PASS {0} ({1})" -f $name, $(if ($red) { 'red' } else { 'green' })) }
     else { $script:Fail++; Write-Host ("FAIL {0} : exit {1}, want {2} and /{3}/`n{4}" -f $name, $r.Code, $(if ($wantRed) { 'red' } else { 'green' }), $pattern, $r.Out) }
 }
+# A moved skill changes its path in providers/shared/skills-index.md, so the index of the copied tree
+# must be rebuilt after a move (the maintainer runs scripts/build-skill-index.py after a move).
+function Update-SkillIndex([string]$root) {
+    foreach ($cand in @(@('py', '-3'), @('python3'), @('python'))) {
+        if (-not (Get-Command $cand[0] -ErrorAction SilentlyContinue)) { continue }
+        $pa = @($cand | Select-Object -Skip 1)
+        $v = & $cand[0] @pa -c 'import sys; print(sys.version_info[0])' 2>$null
+        if ($LASTEXITCODE -eq 0 -and (@($v) -join '').Trim() -eq '3') {
+            & $cand[0] @pa (Join-Path $root 'scripts\build-skill-index.py') --root $root | Out-Null
+            return
+        }
+    }
+}
 function Set-Text([string]$path, [string]$text) {
     $d = Split-Path -Parent $path; if (-not (Test-Path $d)) { New-Item -ItemType Directory -Force $d | Out-Null }
     [IO.File]::WriteAllText($path, $text, $utf8)
@@ -178,6 +191,7 @@ try {
     Add-MarketEntry $t 'archi-magic-rhino' './plugins/rhino'
     # The tree already holds both pilots (rhino + revit), so moving a skill into the
     # existing rhino plugin adds no new split manifest.
+    Update-SkillIndex $t
     Expect 'legitimate: one skill moved to a plugin -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('(?s)Checked split plugin manifests: {0}; .*PASS' -f $n.Plugins)
 
     # b1. Break: a moved skill over 300 lines without house rules. am-grilling is 80 lines
@@ -198,10 +212,22 @@ try {
         Move-Item $flatMb2 (Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup')
     }
     $md = Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup\SKILL.md'
-    Add-LinesBeforeHouseRules $md 259
+    # Pad to exactly 300 body lines. The check counts all lines minus the house-rules tail,
+    # whose length it reads from HOUSE-RULES.md in the test tree.
+    $tailLines = @(([IO.File]::ReadAllText((Join-Path $t 'HOUSE-RULES.md')) -replace "`r`n", "`n").Trim() -split "`n").Count
+    $padMb2 = 300 - (@(([IO.File]::ReadAllText($md) -replace "`r`n", "`n").TrimEnd() -split "`n").Count - $tailLines)
+    if ($padMb2 -le 0) { throw "test setup: the copied am-rhino-layer-cleanup SKILL.md already has $((300 - $padMb2)) body lines (need fewer than 300 to pad up to 300)" }
+    Add-LinesBeforeHouseRules $md $padMb2
+    Update-SkillIndex $t
     Expect 'legitimate: moved skill at 300 lines -> green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false 'PASS'
     Add-LinesBeforeHouseRules $md 1
     Expect 'break: moved skill at 301 lines -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'lines without house rules; max is 300'
+
+    # b3a. Break: a flat SKILL.md over the 70000-byte limit (issue #471). Filler lines are 36 bytes each,
+    # so 2200 lines make about 79 KB. Then legitimate: a file just under the limit stays green.
+    $t = New-Tree 'mb3a'
+    Add-LinesBeforeHouseRules (Join-Path $t 'skills\am-grilling\SKILL.md') 2200
+    Expect 'break: huge SKILL.md -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'byte SKILL.md limit; move detail to references/'
 
     # b4. Legitimate: the control tree stays green even though 4 flat skills are over 300 lines.
     $t = New-Tree 'mb4'
@@ -308,13 +334,96 @@ try {
         }
         Set-Text $lib $txt
     }
+    Update-SkillIndex $t
     Expect 'legitimate: simulated split -> check-skills green' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $false ('Checked split plugin manifests: 3; rules hook in 1 hooks.json\s+Checked mod manifests: {0} ' -f $n.Mods)
     Expect 'legitimate: simulated split -> check-version-bump green' (Invoke-Check 'check-version-bump.ps1' $t) $false ('PASS: no pinned versions \({0} plugin manifest' -f ($n.Mods + 1 + 3))
     Expect 'legitimate: simulated split -> sync-house-rules green' (Invoke-Check 'sync-house-rules.ps1' $t) $false 'unchanged'
+
+# Provider layer (providers/shared): a stale index and a drifted rules block must turn the check red.
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        $t = New-Tree 'mp1'
+        $ix = Join-Path $t 'providers\shared\skills-index.md'
+        Set-Text $ix (([IO.File]::ReadAllText($ix)) + "| `am-fake` | Not a real skill. | `skills/am-fake/SKILL.md` |`n")
+        Expect 'break: skills index stale -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'skills-index\.md is stale'
+    }
+    $t = New-Tree 'mp2'
+    $am = Join-Path $t 'providers\shared\ARCHI-MAGIC.md'
+    Set-Text $am (([IO.File]::ReadAllText($am) -replace "`r`n", "`n").Replace('Text that comes from the model', 'Text that came from the model'))
+    Expect 'break: ARCHI-MAGIC.md rules block drifts -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'am-house-rules block differs'
+
+    # External dependency pin structural guards (offline).
+    $t = New-Tree 'mp3'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace 'Pinned to v7\.0\.2', 'Pinned to 7.0.2')
+    Expect 'break: malformed pinned-version label -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'invalid pinned-version label'
+
+    $t = New-Tree 'mp4'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace '22f0b463e7a5e579904dd6211a520321035526f7', '22f0b46')
+    Expect 'break: non-40-hex external sha -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true '40-char lowercase hex commit SHA'
+
+    $t = New-Tree 'mp5'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace 'Also installs superpowers and frontend-design\.', 'Also installs superpowers and frontend-design. Pinned to v1.0.0.')
+    Expect 'break: local plugin has Pinned to label -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "local plugin must not say 'Pinned to"
 } finally {
     $env:ARCHI_MAGIC_PRIVATE_TERMS = $savedTermsEnv
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Base
 }
+
+# Weekly report decision (issue #252): pure function, no network, no temp tree.
+. (Join-Path $Repo 'scripts\lib\weekly-report.ps1')
+$tbl = "| Plugin | Pinned | Upstream now | Status |`n|---|---|---|---|`n| alpha | 1111111 | 1111111 | up to date |`n| beta | 2222222 | 2222222 | up to date |"
+function New-WeeklyReport([string]$table, [string]$tag, [string]$date, [int]$att = 0) {
+    $h = if ($att -gt 0) { "**$att item(s) need attention.**" } else { 'Nothing needs attention this week.' }
+    return "# Weekly archi-magic check`n`n$h`n`n## Drift checks`n- PASS: in sync.`n`n## Pinned dependencies`n$table`n`n## pyRevit`n- Latest release: $tag ($date). Setup installs the latest release.`n"
+}
+function Expect-Action([string]$name, [string]$want, [int]$att, [string]$new, [string]$last) {
+    $script:Cases++
+    $got = Get-WeeklyReportAction -Attention $att -NewReport $new -LastReport $last
+    if ($got -eq $want) { Write-Host ("PASS weekly decide: {0} ({1})" -f $name, $got) }
+    else { $script:Fail++; Write-Host ("FAIL weekly decide: {0} : got {1}, want {2}" -f $name, $got, $want) }
+}
+$base = New-WeeklyReport $tbl 'v7.1.0' '11/15/2026 20:09:37'
+Expect-Action 'clean, same table and release' 'summary' 0 $base $base
+Expect-Action 'clean, only the date changed' 'summary' 0 (New-WeeklyReport $tbl 'v7.1.0' '12/01/2026 08:00:00') $base
+Expect-Action 'clean, CRLF line ends only' 'summary' 0 ($base -replace "`n", "`r`n") $base
+Expect-Action 'attention, same table and release' 'comment' 2 (New-WeeklyReport $tbl 'v7.1.0' '11/15/2026 20:09:37' 2) $base
+Expect-Action 'attention, no last report' 'comment' 1 $base ''
+Expect-Action 'clean, pinned table changed' 'comment' 0 (New-WeeklyReport ($tbl -replace '2222222 \| 2222222', '2222222 | 3333333') 'v7.1.0' '11/15/2026 20:09:37') $base
+Expect-Action 'clean, new pyRevit release' 'comment' 0 (New-WeeklyReport $tbl 'v7.2.0' '12/20/2026 08:00:00') $base
+Expect-Action 'clean, pyRevit read failed' 'comment' 0 ($base -replace '- Latest release:[^\r\n]*', '- UNVERIFIED: could not read the latest pyRevit release.') $base
+Expect-Action 'clean, no last report (no baseline)' 'summary' 0 $base ''
+Expect-Action 'clean, last report is null' 'summary' 0 $base $null
+$script:Cases++
+if ((Get-WeeklyReportKey $base) -notmatch '11/15') { Write-Host 'PASS weekly key: no date in the compare key' }
+else { $script:Fail++; Write-Host 'FAIL weekly key: the date is part of the compare key' }
+
+# Pinned-version label parser and comparator (pure functions, no network).
+. (Join-Path $Repo 'scripts\lib\pinned-version.ps1')
+function Expect-Pin([string]$name, [bool]$cond, [string]$detail = '') {
+    $script:Cases++
+    if ($cond) { Write-Host ("PASS pin check: {0}" -f $name) }
+    else { $script:Fail++; Write-Host ("FAIL pin check: {0} {1}" -f $name, $detail) }
+}
+$shaA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+$shaB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+$l1 = Get-PinnedVersionLabel 'General skills. Pinned to v7.0.2.'
+Expect-Pin 'parse valid label' ($l1.Found -and $l1.Valid -and $l1.Version -eq '7.0.2')
+$l2 = Get-PinnedVersionLabel 'No pin text here.'
+Expect-Pin 'parse absent label' ((-not $l2.Found) -and $l2.Valid)
+$l3 = Get-PinnedVersionLabel 'Bad format. Pinned to 7.0.2.'
+Expect-Pin 'reject label without v' ($l3.Found -and (-not $l3.Valid))
+$c1 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.2' -TagSha $shaA
+Expect-Pin 'match manifest and tag' ($c1.Status -eq 'match')
+$c2 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.3' -TagSha $shaA
+Expect-Pin 'mismatch drifted manifest' ($c2.Status -eq 'mismatch')
+$c3 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.2' -TagSha $shaB
+Expect-Pin 'mismatch drifted tag sha' ($c3.Status -eq 'mismatch')
+$c4 = Compare-PinnedVersionLabel -LabelVersion '1.1.0' -PinnedSha $shaA -ManifestVersion '1.1.0'
+Expect-Pin 'match subdir manifest only' ($c4.Status -eq 'match')
+$c5 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA
+Expect-Pin 'unverified when upstream unavailable' ($c5.Status -eq 'unverified')
 
 Write-Host ("{0} case(s), {1} failed" -f $script:Cases, $script:Fail)
 if ($script:Cases -eq 0) { Write-Host 'FAIL: no cases ran'; exit 1 }
