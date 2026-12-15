@@ -1,0 +1,307 @@
+{
+  "schema": "am-model-viewer/1",
+  "units": "ft",
+  "source": {
+    "title": "Obstacle test scene",
+    "view": "3D View",
+    "generator": "obstacles.json",
+    "app": "revit"
+  },
+  "elements": [
+    {
+      "id": 410001,
+      "category": "Floors",
+      "name": "Main floor",
+      "family": "Floor",
+      "type": "Generic 12\"",
+      "level": "Level 1",
+      "params": {
+        "Thickness": { "v": 1, "u": "ft" },
+        "Area": { "v": 720, "u": "sq ft" },
+        "Mark": "F-MAIN"
+      },
+      "mesh": {
+        "vertices": [
+          0, 0, -1, 30, 0, -1, 30, 24, -1, 0, 24, -1,
+          0, 0, 0, 30, 0, 0, 30, 24, 0, 0, 24, 0
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410002,
+      "category": "Floors",
+      "name": "Island floor across gap",
+      "family": "Floor",
+      "type": "Generic 12\"",
+      "level": "Level 1",
+      "params": {
+        "Thickness": { "v": 1, "u": "ft" },
+        "Gap": { "v": 2, "u": "ft" },
+        "Mark": "F-ISLAND"
+      },
+      "mesh": {
+        "vertices": [
+          32, 0, -1, 44, 0, -1, 44, 24, -1, 32, 24, -1,
+          32, 0, 0, 44, 0, 0, 44, 24, 0, 32, 24, 0
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410003,
+      "category": "Floors",
+      "name": "Low step",
+      "family": "Floor",
+      "type": "Step 0.6 ft",
+      "level": "Level 1",
+      "params": {
+        "Height": { "v": 0.6, "u": "ft" },
+        "Mark": "STEP-1"
+      },
+      "mesh": {
+        "vertices": [
+          4, 2, 0, 10, 2, 0, 10, 6, 0, 4, 6, 0,
+          4, 2, 0.6, 10, 2, 0.6, 10, 6, 0.6, 4, 6, 0.6
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410004,
+      "category": "Floors",
+      "name": "Jump ledge",
+      "family": "Floor",
+      "type": "Ledge 2.0 ft",
+      "level": "Level 1",
+      "params": {
+        "Height": { "v": 2, "u": "ft" },
+        "Mark": "LEDGE-1"
+      },
+      "mesh": {
+        "vertices": [
+          4, 8, 0, 10, 8, 0, 10, 14, 0, 4, 14, 0,
+          4, 8, 2, 10, 8, 2, 10, 14, 2, 4, 14, 2
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410005,
+      "category": "Walls",
+      "name": "Divider wall (south segment)",
+      "family": "Basic Wall",
+      "type": "Generic - 9\"",
+      "level": "Level 1",
+      "params": {
+        "Unconnected Height": { "v": 10, "u": "ft" },
+        "Mark": "W-DIV-S"
+      },
+      "mesh": {
+        "vertices": [
+          16, 0, 0, 16.75, 0, 0, 16.75, 10, 0, 16, 10, 0,
+          16, 0, 10, 16.75, 0, 10, 16.75, 10, 10, 16, 10, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410006,
+      "category": "Walls",
+      "name": "Divider wall (north segment)",
+      "family": "Basic Wall",
+      "type": "Generic - 9\"",
+      "level": "Level 1",
+      "params": {
+        "Unconnected Height": { "v": 10, "u": "ft" },
+        "Mark": "W-DIV-N"
+      },
+      "mesh": {
+        "vertices": [
+          16, 14, 0, 16.75, 14, 0, 16.75, 24, 0, 16, 24, 0,
+          16, 14, 10, 16.75, 14, 10, 16.75, 24, 10, 16, 24, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410007,
+      "category": "Walls",
+      "name": "Sealed pen south wall",
+      "family": "Basic Wall",
+      "type": "Generic - 9\"",
+      "level": "Level 1",
+      "params": {
+        "Unconnected Height": { "v": 10, "u": "ft" },
+        "Mark": "W-PEN-S"
+      },
+      "mesh": {
+        "vertices": [
+          20, 16, 0, 28, 16, 0, 28, 16.75, 0, 20, 16.75, 0,
+          20, 16, 10, 28, 16, 10, 28, 16.75, 10, 20, 16.75, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410008,
+      "category": "Walls",
+      "name": "Sealed pen north wall",
+      "family": "Basic Wall",
+      "type": "Generic - 9\"",
+      "level": "Level 1",
+      "params": {
+        "Unconnected Height": { "v": 10, "u": "ft" },
+        "Mark": "W-PEN-N"
+      },
+      "mesh": {
+        "vertices": [
+          20, 23.25, 0, 28, 23.25, 0, 28, 24, 0, 20, 24, 0,
+          20, 23.25, 10, 28, 23.25, 10, 28, 24, 10, 20, 24, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410009,
+      "category": "Walls",
+      "name": "Sealed pen west wall",
+      "family": "Basic Wall",
+      "type": "Generic - 9\"",
+      "level": "Level 1",
+      "params": {
+        "Unconnected Height": { "v": 10, "u": "ft" },
+        "Mark": "W-PEN-W"
+      },
+      "mesh": {
+        "vertices": [
+          20, 16.75, 0, 20.75, 16.75, 0, 20.75, 23.25, 0, 20, 23.25, 0,
+          20, 16.75, 10, 20.75, 16.75, 10, 20.75, 23.25, 10, 20, 23.25, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410010,
+      "category": "Walls",
+      "name": "Sealed pen east wall",
+      "family": "Basic Wall",
+      "type": "Generic - 9\"",
+      "level": "Level 1",
+      "params": {
+        "Unconnected Height": { "v": 10, "u": "ft" },
+        "Mark": "W-PEN-E"
+      },
+      "mesh": {
+        "vertices": [
+          27.25, 16.75, 0, 28, 16.75, 0, 28, 23.25, 0, 27.25, 23.25, 0,
+          27.25, 16.75, 10, 28, 16.75, 10, 28, 23.25, 10, 27.25, 23.25, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    },
+    {
+      "id": 410011,
+      "category": "Columns",
+      "name": "Obstacle pillar",
+      "family": "Rectangular Column",
+      "type": "24\" x 24\"",
+      "level": "Level 1",
+      "params": {
+        "Height": { "v": 10, "u": "ft" },
+        "Mark": "C-OBS"
+      },
+      "mesh": {
+        "vertices": [
+          22, 6, 0, 24, 6, 0, 24, 8, 0, 22, 8, 0,
+          22, 6, 10, 24, 6, 10, 24, 8, 10, 22, 8, 10
+        ],
+        "indices": [
+          0, 2, 1, 0, 3, 2,
+          4, 5, 6, 4, 6, 7,
+          0, 1, 5, 0, 5, 4,
+          2, 3, 7, 2, 7, 6,
+          1, 2, 6, 1, 6, 5,
+          3, 0, 4, 3, 4, 7
+        ]
+      }
+    }
+  ],
+  "annotations": [
+    { "text": "Step (0.6 ft)", "position": [7, 4, 1.5] },
+    { "text": "Ledge (2.0 ft)", "position": [7, 11, 3] },
+    { "text": "Doorway (4 ft)", "position": [16.375, 12, 5] },
+    { "text": "Sealed pen", "position": [24, 20, 5] },
+    { "text": "Gap (2 ft)", "position": [31, 12, 1] }
+  ]
+}
