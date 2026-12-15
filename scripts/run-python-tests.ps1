@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Run the Python skill tests on this computer, as CI does: pytest in each skills/*/tests
-  and plugins/*/skills/*/tests folder that has test_*.py files.
+  Run the Python tests on this computer, as CI does: pytest in each skills/*/tests,
+  plugins/*/skills/*/tests, and scripts/tests folder that has test_*.py files.
 
 .DESCRIPTION
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-python-tests.ps1 [-Skill am-doctor,am-markup-intake] [-Python <python.exe>]
@@ -83,8 +83,13 @@ if (-not $hasPytest) {
 $skillRoots = @((Join-Path $Root 'skills')) +
     @(Get-ChildItem -LiteralPath (Join-Path $Root 'plugins') -Directory -ErrorAction SilentlyContinue |
       ForEach-Object { Join-Path $_.FullName 'skills' })
-$dirs = @($skillRoots | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
-    Get-ChildItem -LiteralPath $_ -Directory } | Sort-Object Name | Where-Object {
+$candidateDirs = @($skillRoots | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
+    Get-ChildItem -LiteralPath $_ -Directory })
+$scriptsDir = Join-Path $Root 'scripts'
+if (Test-Path -LiteralPath $scriptsDir) {
+    $candidateDirs += @(Get-Item -LiteralPath $scriptsDir)
+}
+$dirs = @($candidateDirs | Sort-Object Name | Where-Object {
     $t = Join-Path $_.FullName 'tests'
     (Test-Path -LiteralPath $t) -and @(Get-ChildItem -LiteralPath $t -File -Filter 'test_*.py').Count -gt 0
 })

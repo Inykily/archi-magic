@@ -281,7 +281,7 @@ python scripts/bep_document_cli.py "BEP.docx" --facts "model-facts.json"
 
 Review reported document locations against Word. Add `--field "body/block:3=central"` when that exact paragraph is the central model field. Use `current`, `central`, or `cloud` to select the corresponding observed host path. Use `--former-host "Old Project.rvt"` for a confirmed former host alias. An unfamiliar reference stays unresolved until its role or former alias is confirmed. Quote a filename containing spaces when it appears inside prose.
 
-The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
+Report `not_in_live_model_count` first, as "N model-file references are not in the live model." This count needs no `--field` or `--former-host`, so it also catches a stale name that the user does not know. It counts each `mismatch` and each `unrecognized_reference`. It does not count an `ambiguous_alias`, because that name is in the model. The `summary` object gives the count for each status and reason. The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
 
 To edit a BEP or other project document (Word, Excel, questionnaire), or to search all its deliverables for a changed fact, use `am-bep-docs`. This skill only reads.
 
@@ -361,3 +361,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

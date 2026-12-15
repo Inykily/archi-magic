@@ -22,6 +22,7 @@
     - a Rhino skill script does not print its result as one RESULT_PREFIX ("AM_RESULT ") line
     - a skill script calls open() outside a "with" statement
     - a file in a skill folder matches a pattern from the optional local deny list (-PrivateTerms)
+    - an external marketplace.json entry lacks a 40-char hex sha or has a malformed "Pinned to vX" label
   Runs on Windows PowerShell 5.1 and PowerShell 7 (GitHub Actions ubuntu: pwsh).
 
 .PARAMETER PrivateTerms
@@ -123,8 +124,9 @@ foreach ($d in $dirs) {
         $problems.Add("$n : house rules differ from HOUSE-RULES.md (run scripts/sync-house-rules.ps1)")
     }
     # Size cap: a moved skill (plugins/*/skills/) must fit in 300 lines without the
-    # house rules. The count excludes the 45-line house-rules tail, which no skill can
-    # split. Flat skills (skills/) have no cap yet: 5 of them are over the cap today,
+    # house rules. The count excludes the house-rules tail, which no skill can split;
+    # its length is read from HOUSE-RULES.md, so a longer tail does not eat the cap.
+    # Flat skills (skills/) have no cap yet: 5 of them are over the cap today,
     # and they get their split pass when they move. The cap bites at move time, one
     # skill at a time.
     $isSplitSkill = $false
@@ -132,7 +134,8 @@ foreach ($d in $dirs) {
         if ($d.FullName.StartsWith($sr.FullName, [StringComparison]::OrdinalIgnoreCase)) { $isSplitSkill = $true }
     }
     if ($isSplitSkill) {
-        $bodyLines = @(($text -replace "`r`n", "`n").TrimEnd() -split "`n").Count - 45
+        $houseRuleLines = @($houseRules -split "`n").Count
+        $bodyLines = @(($text -replace "`r`n", "`n").TrimEnd() -split "`n").Count - $houseRuleLines
         if ($bodyLines -gt 300) {
             $problems.Add("$n : SKILL.md has $bodyLines lines without house rules; max is 300 (move detail to references/)")
         }
@@ -286,6 +289,28 @@ foreach ($e in @($market.plugins)) {
         if (-not (Test-Path -LiteralPath $pj)) { $problems.Add("marketplace.json entry '$($e.name)' : $s/.claude-plugin/plugin.json is missing") }
     }
 }
+# External dependency pins in marketplace.json (offline structural check; live upstream version/tag
+# verification against GitHub runs in scripts/check-upstream.ps1).
+. (Join-Path $PSScriptRoot 'lib/pinned-version.ps1')
+$externalPins = 0
+foreach ($e in @($market.plugins)) {
+    $desc = if ($e.PSObject.Properties.Name -contains 'description') { [string]$e.description } else { '' }
+    $lbl = Get-PinnedVersionLabel -Description $desc
+    if ($e.source -is [string]) {
+        if ($lbl.Found) {
+            $problems.Add("marketplace.json entry '$($e.name)' : local plugin must not say 'Pinned to ...' in description")
+        }
+        continue
+    }
+    $externalPins++
+    $sha = if ($e.source.PSObject.Properties.Name -contains 'sha') { [string]$e.source.sha } else { '' }
+    if ($sha -notmatch '^[0-9a-f]{40}$') {
+        $problems.Add("marketplace.json entry '$($e.name)' : external plugin source.sha must be a 40-char lowercase hex commit SHA")
+    }
+    if ($lbl.Found -and -not $lbl.Valid) {
+        $problems.Add("marketplace.json entry '$($e.name)' : invalid pinned-version label '$($lbl.Raw)' (expected 'Pinned to v<semver>')")
+    }
+}
 
 # Skill Python scripts (2026-10-26 session lessons):
 #  - A Rhino script (it reads __rhino_doc__) must print every result as one RESULT_PREFIX line.
@@ -364,6 +389,7 @@ Write-Host ("Checked shared files: {0} of {1} copies in sync" -f $sharedOk, @($A
 Write-Host ("Checked split plugin manifests: {0}; rules hook in {1} hooks.json" -f $splitManifests.Count, $rulesOwners.Count)
 Write-Host ("Checked mod manifests: {0} (name equals the marketplace entry name); game mods with nothing that runs on its own: {1}" -f $modManifests.Count, $gameMods)
 Write-Host ("Checked SessionStart rules hook: {0}" -f $(if (Test-Path -LiteralPath $rulesMd) { "$(@(([IO.File]::ReadAllText($rulesMd) -replace "`r`n", "`n").Trim() -split "`n").Count) line(s)" } else { 'missing' }))
+Write-Host ("Checked external dependency pins: {0}" -f $externalPins)
 if ($problems.Count -gt 0) {
     Write-Host "FAIL: $($problems.Count) problem(s)"
     $problems | ForEach-Object { Write-Host "  - $_" }

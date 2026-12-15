@@ -13,7 +13,14 @@ import pytest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 SCRIPT = os.path.join(ROOT, "scripts", "merge-queue.sh")
 
-pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
+# merge-queue.sh is a POSIX shell tool. On Windows, "bash" is usually the WSL
+# launcher stub (no distro installed: it prints an install prompt and exits 1),
+# and the lock/pid semantics under test are POSIX ones, so skip there; the
+# Linux check job runs these tests.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None,
+    reason="merge-queue.sh needs a POSIX bash (not Windows/WSL stub)",
+)
 
 
 def fake_gh(tmp_path):
@@ -74,6 +81,7 @@ def test_active_lock_stops_without_wait(tmp_path):
         assert r.returncode == 1 and "another merge-queue run is active" in r.stdout
     finally:
         p.kill()
+        p.wait()
 
 
 def test_stale_lock_is_removed(tmp_path):
@@ -94,6 +102,7 @@ def test_wait_times_out(tmp_path):
         assert r.stdout.count("waiting:") == 1 and "timeout after" in r.stdout
     finally:
         p.kill()
+        p.wait()
 
 
 def test_wait_takes_lock_when_released(tmp_path):
@@ -105,5 +114,6 @@ def test_wait_takes_lock_when_released(tmp_path):
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     time.sleep(2)
     p.kill()
+    p.wait()
     out, _ = q.communicate(timeout=60)
     assert q.returncode == 0 and "waiting:" in out and "DONE" in out

@@ -96,6 +96,10 @@ Ask the user to approve the plan. A yes covers only the files and the settings i
 3. For Photoshop, open nothing. Read the result JSON of the recipe: it holds the pixel size and the color mode of each output.
 4. Tell the user the output folder, the count, and what you did not check.
 
+## Hand-off
+
+After step 6 verifies the output files, write one `image-set` hand-off for `am-portfolio-layout`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## Rules
 
 - No Revit and no Rhino in this skill.
@@ -160,3 +164,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

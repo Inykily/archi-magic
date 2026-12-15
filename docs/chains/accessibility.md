@@ -21,6 +21,10 @@ Use to prepare accessibility plans from the Revit model and issue them.
 - Step 3: the user approves the preview, then picks Keep or Discard in Revit.
 - Step 4: the user approves the output folder and file name.
 
-## Phase 1
+## Hand-off commands
 
-Hand-off files are not written yet. Pass results by hand.
+- Step 1: `am-accessibility-plan` writes a `findings` hand-off (`handoff.py write --kind findings ...`). It prints the path.
+- Step 2: `am-safe-change` runs `handoff.py latest --kind findings`, then `handoff.py show <path>`. The user picks the findings to draw. The 8 steps run as usual, with the preview and Keep/Discard.
+- Step 3: if `am-schedule-view` wrote a `sheet-list` hand-off, `am-pdf-set-compile` runs `handoff.py latest --kind sheet-list`, then `handoff.py show <path>`, confirms the list and asks for the folders and output file name. Otherwise pass the Excel drawing list directly.
+
+See `docs/chains/README.md` for the full command list.
