@@ -13,7 +13,14 @@ import pytest
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 SCRIPT = os.path.join(ROOT, "scripts", "merge-queue.sh")
 
-pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="bash is not installed")
+# merge-queue.sh is a POSIX shell tool. On Windows, "bash" is usually the WSL
+# launcher stub (no distro installed: it prints an install prompt and exits 1),
+# and the lock/pid semantics under test are POSIX ones, so skip there; the
+# Linux check job runs these tests.
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32" or shutil.which("bash") is None,
+    reason="merge-queue.sh needs a POSIX bash (not Windows/WSL stub)",
+)
 
 
 def fake_gh(tmp_path):

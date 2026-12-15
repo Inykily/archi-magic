@@ -78,8 +78,11 @@ foreach ($p in $market.plugins) {
         else { $attention++; $labelCol = "UNVERIFIED: $($cmp.Message)" }
     }
 
-    $pathArg = if ($s.path) { "&path=$($s.path)" } else { '' }
-    $json = gh api "repos/$repo/commits?per_page=1$pathArg" 2>$null
+    # Pass query parameters with -F/-f, not an "&" in the endpoint: when gh resolves
+    # to a .cmd shim, cmd.exe treats an unquoted "&" as a command separator and the
+    # path filter is lost (the call then fails or queries the wrong thing).
+    if ($s.path) { $json = gh api "repos/$repo/commits" -F per_page=1 -f "path=$($s.path)" 2>$null }
+    else { $json = gh api "repos/$repo/commits" -F per_page=1 2>$null }
     if ($LASTEXITCODE -ne 0 -or -not $json) { $attention++; $lines.Add("| $($p.name) | $shortPin | $labelCol | ? | UNVERIFIED: GitHub API call failed |"); continue }
     $latest = ((@($json) -join "`n") | ConvertFrom-Json)[0].sha
     $shortLatest = if ($latest.Length -ge 7) { $latest.Substring(0, 7) } else { $latest }
