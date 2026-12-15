@@ -123,8 +123,9 @@ foreach ($d in $dirs) {
         $problems.Add("$n : house rules differ from HOUSE-RULES.md (run scripts/sync-house-rules.ps1)")
     }
     # Size cap: a moved skill (plugins/*/skills/) must fit in 300 lines without the
-    # house rules. The count excludes the 45-line house-rules tail, which no skill can
-    # split. Flat skills (skills/) have no cap yet: 5 of them are over the cap today,
+    # house rules. The count excludes the house-rules tail, which no skill can split;
+    # its length is read from HOUSE-RULES.md, so a longer tail does not eat the cap.
+    # Flat skills (skills/) have no cap yet: 5 of them are over the cap today,
     # and they get their split pass when they move. The cap bites at move time, one
     # skill at a time.
     $isSplitSkill = $false
@@ -132,7 +133,8 @@ foreach ($d in $dirs) {
         if ($d.FullName.StartsWith($sr.FullName, [StringComparison]::OrdinalIgnoreCase)) { $isSplitSkill = $true }
     }
     if ($isSplitSkill) {
-        $bodyLines = @(($text -replace "`r`n", "`n").TrimEnd() -split "`n").Count - 45
+        $houseRuleLines = @($houseRules -split "`n").Count
+        $bodyLines = @(($text -replace "`r`n", "`n").TrimEnd() -split "`n").Count - $houseRuleLines
         if ($bodyLines -gt 300) {
             $problems.Add("$n : SKILL.md has $bodyLines lines without house rules; max is 300 (move detail to references/)")
         }
