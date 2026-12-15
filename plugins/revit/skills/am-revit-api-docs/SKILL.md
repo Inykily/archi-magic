@@ -133,14 +133,14 @@ Search these tables for the exact error text. A row that starts with "No error" 
 
 ### Setters the Revit UI must do, not a script (issue #84)
 
-These setters fail or roll back when a script tries them. Check first, then tell the user the UI step instead of retrying.
+These setters fail or roll back when a script tries them. Check first, then tell the user to do the step in Revit instead of retrying. Not verified: the exact Revit dialog name for each one; the field report only confirms the script-side failure.
 
-| Setter | What the script sees | Do in the Revit UI instead |
+| Setter | What the script sees | Fix |
 |---|---|---|
-| Rename a project parameter (`ParameterElement.Name = ...`) | The run fails or rolls back. | Rename it in the Project Parameters dialog. |
-| Rename an area scheme | The run fails or rolls back. | Rename it in the Area and Volume Computations dialog. |
-| Delete a workset when `WorksharingUtils.CanDeleteWorkset` returns `False` | The delete is refused. | Check `CanDeleteWorkset` before the dry run. If `False`, tell the user to move the workset's elements, or delete it from the Worksets dialog. |
-| Set a view parameter that a view template controls | The dry run fails (one field case: 32 views failed on the first dry run). | Check `View.ViewTemplateId` and whether the parameter is `IsReadOnly` before the dry run. If a template controls it, tell the user to change the view template, or the view's "Template Parameters" list, from the Revit UI. |
+| Rename a project parameter (`ParameterElement.Name = ...`) | The run fails or rolls back. | Tell the user to rename it in Revit (Manage tab, project parameters). |
+| Rename an area scheme | The run fails or rolls back. | Tell the user to rename it in Revit (the area scheme settings). |
+| Delete a workset when `WorksharingUtils.CanDeleteWorkset` returns `False` | The delete is refused. | Check `CanDeleteWorkset` before the dry run. If `False`, tell the user to move the workset's elements first, or delete it from Revit's Worksets dialog. |
+| Set a view parameter that a view template controls | The dry run fails (one field case: 32 views failed on the first dry run). | Check `View.ViewTemplateId` and whether the parameter is `IsReadOnly` before the dry run. If a template controls it, tell the user which views and which parameter, and that the change needs the Revit UI (the view template, or that view's excluded parameters). |
 
 ### Python
 
