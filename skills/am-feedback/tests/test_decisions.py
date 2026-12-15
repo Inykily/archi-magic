@@ -429,3 +429,105 @@ def test_upstream_check_scores_skill_files(tmp_path, capsys):
 def test_upstream_check_bad_folder(tmp_path, capsys):
     code, out = run_main(capsys, "upstream-check", "--skills", str(tmp_path / "none"))
     assert code == 2 and "not found" in out["error"]
+
+
+# ---------------------------------------------------------------- kind: heuristic
+
+def test_kind_defaults_to_rule_and_old_records_still_work():
+    r = rec()
+    assert r["kind"] == "rule"
+    assert r["concern"] is None and r["resolution_criteria"] is None
+    # a record saved before `kind` existed has none of the three fields
+    old = dict(r)
+    del old["kind"]
+    del old["concern"]
+    del old["resolution_criteria"]
+    d.validate(old)  # must not raise: missing kind reads back as "rule"
+
+
+def test_heuristic_needs_concern_and_resolution_criteria():
+    with pytest.raises(d.DecisionError) as e:
+        rec(kind="heuristic")
+    msg = str(e.value)
+    assert "concern is required" in msg
+    assert "resolution_criteria is required" in msg
+    r = rec(kind="heuristic", concern="Why it matters.",
+            resolution_criteria="Done when the gap closes.")
+    assert r["kind"] == "heuristic"
+
+
+def test_concern_and_resolution_criteria_forbidden_on_a_rule():
+    with pytest.raises(d.DecisionError) as e:
+        rec(concern="Should not be here.")
+    assert "concern is allowed only for kind heuristic" in str(e.value)
+    with pytest.raises(d.DecisionError) as e:
+        rec(resolution_criteria="Should not be here.")
+    assert "resolution_criteria is allowed only for kind heuristic" in str(e.value)
+
+
+def test_bad_kind_rejected():
+    with pytest.raises(d.DecisionError):
+        rec(kind="opinion")
+
+
+def test_heuristic_text_length_capped():
+    long_text = "x" * (d.HEURISTIC_TEXT_MAX + 1)
+    with pytest.raises(d.DecisionError) as e:
+        rec(kind="heuristic", concern=long_text, resolution_criteria="short")
+    assert "concern must be" in str(e.value)
+    with pytest.raises(d.DecisionError) as e:
+        rec(kind="heuristic", concern="short", resolution_criteria=long_text)
+    assert "resolution_criteria must be" in str(e.value)
+
+
+def test_heuristic_resolution_criteria_code_scope_still_checks_value():
+    with pytest.raises(d.DecisionError) as e:
+        rec(scope="code", clause="C1", kind="heuristic",
+            concern="Why it matters.",
+            resolution_criteria="Resolved at 36 in.")
+    assert "value" in str(e.value)
+    # no value: fine
+    rec(scope="code", clause="C1", kind="heuristic",
+        concern="Why it matters.", resolution_criteria="Resolved once flush.")
+
+
+def test_supersede_carries_heuristic_fields(store):
+    old = rec(kind="heuristic", concern="Why it matters.",
+             resolution_criteria="Done when flush.")
+    seed([old])
+    new = d.supersede(old["id"], "Better wording.")
+    assert new["kind"] == "heuristic"
+    assert new["concern"] == "Why it matters."
+    assert new["resolution_criteria"] == "Done when flush."
+
+
+def test_public_view_strips_concern_keeps_resolution_criteria():
+    g = rec(scope="general", rule="A heuristic rule.", kind="heuristic",
+            concern="Private narrative detail.",
+            resolution_criteria="Done when the gap closes.")
+    view = d.public_view([g])
+    assert len(view) == 1
+    assert "concern" not in view[0]
+    assert view[0]["resolution_criteria"] == "Done when the gap closes."
+    assert "concern" in g  # the source record is not changed
+
+
+def test_cli_add_heuristic_and_kind_filter(store, capsys):
+    code, r = run_main(capsys, "add", "--scope", "office", "--rule", "Rule A.",
+                       "--trigger", "t", "--evidence", "e", "--task", "x",
+                       "--confidence", "low")
+    assert code == 0 and r["kind"] == "rule"
+    code, h = run_main(capsys, "add", "--scope", "office", "--rule", "Rule B.",
+                       "--trigger", "t2", "--evidence", "e2", "--task", "y",
+                       "--confidence", "low", "--kind", "heuristic",
+                       "--concern", "Why it matters.",
+                       "--resolution-criteria", "Done when resolved.")
+    assert code == 0 and h["kind"] == "heuristic"
+    code, out = run_main(capsys, "list", "--kind", "heuristic")
+    assert [x["id"] for x in out] == [h["id"]]
+    code, out = run_main(capsys, "list", "--kind", "rule")
+    assert [x["id"] for x in out] == [r["id"]]
+    code, out = run_main(capsys, "match", "--task", "x", "--kind", "rule")
+    assert [x["id"] for x in out] == [r["id"]]
+    code, out = run_main(capsys, "match", "--task", "x", "--kind", "heuristic")
+    assert out == []
