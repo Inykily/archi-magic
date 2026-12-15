@@ -192,7 +192,7 @@ From this skill's folder: `npm install`, then `npm test` (orientation, camera ma
 ## Recipes
 
 - [Match the live model to an existing axon drawing](recipes/drawing-to-live-model.md) (issue #272): fit a locked parallel camera from 4 landmark pairs with `scripts/axon_fit.py`, prove it with an overlay, then match the graphics.
-- [Public embed page for a whiteboard](recipes/public-embed.md) (issue #288): URL settings (`option`, `bar`, `view`, `display`, `spin`) and exact-file link checks with `scripts/embed_settings.py`, plus the three.js pitfalls.
+- [Public embed page for a whiteboard](recipes/public-embed.md) (issues #198, #288): clean a public `.3dm` export (rebuild, read back, refuse residue), URL settings (`option`, `bar`, `view`, `display`, `spin`), exact-file link checks with `scripts/embed_settings.py`, stable option ids, plus the three.js pitfalls.
 - [Simulated presentation page](recipes/simulated-presentation.md) (issues #324, #325): the working method for a page with people, traffic, a walk-through or a tour. It has the config-first plan, the verification ladder, the known traps and the rigged-figure pattern.
 
 ## Local project page (issue #187 Phase 1)
