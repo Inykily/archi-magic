@@ -31,6 +31,7 @@ Connect and read. Write nothing.
 
 - ExtendScript has no JSON object. To pass data in, put it at the top of the script as a JavaScript literal (`var data = {...};`).
 - Wrap the whole body in `try { ... } catch (e) { ... }` and return the error text. A bare error through COM gives no usable message.
+- A null-reference error at `DoScript` usually means a syntax error in the script. The error text is "Object reference not set to an instance of an object." One cause is a string with real line breaks in it. Write the script with a file tool. Return the error text from the `try`/`catch` body.
 - Return one string. Parse it on the PowerShell side.
 - Write the script to a file with a file tool, then read it into `DoScript`. Do not build a long script from many quoted pieces.
 
