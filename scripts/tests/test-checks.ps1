@@ -212,8 +212,10 @@ try {
         Move-Item $flatMb2 (Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup')
     }
     $md = Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup\SKILL.md'
-    # Pad to exactly 300 body lines. The check counts all lines minus the 45-line house-rules tail.
-    $padMb2 = 300 - (@(([IO.File]::ReadAllText($md) -replace "`r`n", "`n").TrimEnd() -split "`n").Count - 45)
+    # Pad to exactly 300 body lines. The check counts all lines minus the house-rules tail,
+    # whose length it reads from HOUSE-RULES.md in the test tree.
+    $tailLines = @(([IO.File]::ReadAllText((Join-Path $t 'HOUSE-RULES.md')) -replace "`r`n", "`n").Trim() -split "`n").Count
+    $padMb2 = 300 - (@(([IO.File]::ReadAllText($md) -replace "`r`n", "`n").TrimEnd() -split "`n").Count - $tailLines)
     if ($padMb2 -le 0) { throw "test setup: the copied am-rhino-layer-cleanup SKILL.md already has $((300 - $padMb2)) body lines (need fewer than 300 to pad up to 300)" }
     Add-LinesBeforeHouseRules $md $padMb2
     Update-SkillIndex $t
