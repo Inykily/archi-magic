@@ -254,6 +254,8 @@ def test_no_f_strings_in_snippets():
         "exceeds maximum allowed tokens",
         "other_document_modified",
         "discarded_on_close",
+        "'ScheduleFieldId' object has no attribute 'Value'",
+        "rollback_incomplete",
     ],
 )
 def test_field_error_texts_are_searchable(error_text):
