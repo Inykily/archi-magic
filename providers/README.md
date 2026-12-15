@@ -20,6 +20,7 @@ Never copy shared text into a provider folder. Point to the shared file.
 | Google Antigravity (IDE and CLI) | `antigravity/` |
 | Gemini CLI (replaced by Antigravity CLI) | `gemini/` |
 | Gemini desktop app (no Revit or Rhino; use Antigravity) | `gemini/` |
+| Doubao Work and Doubao CLI | `doubao/` |
 
 To connect a tool, run `scripts/install-provider.ps1 -Provider <tool> -Workspace <your project folder> -WhatIf`. Read the plan. Run it again without `-WhatIf`. Add `-Remove` to undo. Each provider README lists what is unconfirmed.
 

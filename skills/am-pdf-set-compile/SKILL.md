@@ -84,9 +84,12 @@ Record these for each package. Use them on every rebuild of that package.
    The list can be open in Excel. The script then prints LIST LOCKED, copies the file to a work folder (`--work-dir`, default the temp folder), and reads the copy. Say so in the report. When it cannot copy the file, it prints one LIST NOT READ line: ask the user to close the list or to save a copy of it. The same copy step works for `--columns` in step 3.
    To use the list name as the bookmark, add `--name-col <letter>` (with `--number-col`, not with `--block`).
    A list with two or more column blocks (a HINT line in step 3): use `--block` once per block, in reading order, for example `--block B:C:M --block I:J:P`. Do not run the script once per block and merge the files by hand.
+   ORPHAN TITLE means a row with a title and a mark, but no sheet number. ORPHAN NUMBER means a sheet number with no title on the next row. The number and the title may sit on two rows. Show both lines to the user. Do not add the sheet by hand. Ask the user to fix the list, or to confirm the sheet.
+   A TOTAL row is not a sheet. The script skips it and prints TOTAL ROW. It also skips a row with a formula in the number or mark cell, for example `=COUNTA(...)`, and prints FORMULA ROW. Tell the user. Do not count these rows as sheets.
+   A sheet number can hold a dot, for example `XX1.0`. The file name can hold a dash instead, for example `XX1-0 EQUIPMENT.pdf`. They are the same sheet. The script matches them and prints NUMBER FORMAT DIFFERS. The bookmark keeps the number from the list.
 5. **Dry run.**
    `python "<skill dir>\scripts\compile_set.py" "<source folder>" "<work>\sheets.json" "<output.pdf>" --dry --report "<work>\plan.json"`
-   Show the user a table: page, sheet, bookmark, source file, modified time. Then list MISSING, NEWEST (duplicates), NUMBER FROM TITLE BLOCK, SAME NUMBER, CHECK, NOT LISTED (left out) and NAME NOT READ lines. Before the first build, wait for the user to approve the order.
+   Show the user a table: page, sheet, bookmark, source file, modified time. Then list MISSING, NEWEST (duplicates), NUMBER FROM TITLE BLOCK, NUMBER FORMAT DIFFERS, SAME NUMBER, CHECK, NOT LISTED (left out) and NAME NOT READ lines. Before the first build, wait for the user to approve the order.
 6. **Build.** Ask the user to close the output PDF in Bluebeam or Acrobat. Then run the same command without `--dry`. Add `--overwrite` only when the user allowed replacement for this package.
    - Exit 4: the output exists. Ask: replace it, or save with a new name.
    - Exit 5: the output is open in another program. Ask the user to close it.
@@ -94,7 +97,7 @@ Record these for each package. Use them on every rebuild of that package.
    - Exit 7: the check failed. Tell the user. Do not hand over the file as good.
    - Exit 8 (`--edit` only): a sheet is not in the PDF, or its bookmark and title block do not agree. The script wrote nothing. Show the lines to the user.
    - Exit 9: the folder of the output file does not exist (OUTPUT FOLDER NOT FOUND). Ask the user for the new path. Do not create the old folder. For a first build into a new folder, confirm the path with the user, create the folder, and run again.
-7. **Report.** Give the full output path. Give the page count, the VERIFY line, the SIZE line, the TIME line, and every MISSING, NEWEST, NUMBER FROM TITLE BLOCK, SAME NUMBER, CHECK, NOT LISTED, FALLBACK, REMOVED BY USER and NAME FIXED line in plain words. Add each BOOKMARK FROM LIST line, and a LIST LOCKED line when the script read a copy of the list.
+7. **Report.** Give the full output path. Give the page count, the VERIFY line, the SIZE line, the TIME line, and every MISSING, NEWEST, NUMBER FROM TITLE BLOCK, NUMBER FORMAT DIFFERS, SAME NUMBER, CHECK, NOT LISTED, FALLBACK, REMOVED BY USER and NAME FIXED line in plain words. Add each BOOKMARK FROM LIST line, each ORPHAN TITLE, ORPHAN NUMBER, TOTAL ROW and FORMULA ROW line from step 4, and a LIST LOCKED line when the script read a copy of the list.
 
 ## Many folders and combined PDFs
 
@@ -103,7 +106,7 @@ Use this mode when the user names several folders, or when a first scan shows co
 1. **Read the list.** For a list tab made only for this set:
    `python "<skill dir>\scripts\read_sheet_list.py" "<list.xlsx>" --tab "<tab>" --number-col B --title-col C --all-rows --group-col A --header-rows 1 --json "<work>\sheets.json"`
    `--group-col` keeps the discipline name for the chart. With `--all-rows`, a row whose number cell is not a sheet number (for example "GENERAL") is a group header. The script skips it, prints GROUP HEADER, and uses its text as the group when there is no `--group-col`.
-   A list with two or more column blocks: use `--block` once per block, in reading order (for example `--block B:C --block I:J` in place of `--number-col` and `--title-col`).
+   A list with two or more column blocks: use `--block` once per block, in reading order (for example `--block B:C --block I:J` in place of `--number-col` and `--title-col`). ORPHAN TITLE, ORPHAN NUMBER, TOTAL ROW and FORMULA ROW lines have the same meaning as in step 4 of "Steps": show them to the user.
 2. **Get the folders from the user.** Ask which folders to search. Ask if one folder must win for some disciplines (for example "architectural sheets from the latest EOD folder"). Never add folders the user did not name. When sheets stay missing, show the user which older folders have them, and ask before you add those folders.
 3. **Find the sources.**
    `python "<skill dir>\scripts\find_sources.py" "<work>\sheets.json" --folder "<dir 1>" --folder "<dir 2>" --prefer "<dir that wins>" --prefer-prefix A,G,T --plan "<work>\plan.json"`
@@ -224,6 +227,8 @@ When the user says that sheets changed (for example "T-005 was updated, recompil
 | Rename a sheet to match the drawing list, or the other way round | Keep the source name in the bookmark. Show the difference in the chart for the team to decide. |
 | Treat several files with one sheet number as versions | Check the title blocks first. Show every NUMBER FROM TITLE BLOCK and SAME NUMBER, CHECK line. |
 | Read a list with two column blocks in two runs and merge the files by hand | Use `--block` once per block in one run. |
+| Drop a row with a title but no number, or count a TOTAL row as a sheet | Show the ORPHAN TITLE, ORPHAN NUMBER, TOTAL ROW and FORMULA ROW lines. Ask the user to fix the list. |
+| Call `XX1.0` missing because the file name is `XX1-0 ...` | They are the same sheet. Show the NUMBER FORMAT DIFFERS line. |
 | List every prefix to make one folder win (`--prefer-prefix T,G,Z,A`) | Leave out `--prefer-prefix`, or use `--prefer-prefix *`. |
 | Add a Note column to the chart by hand | Use `source_chart.py --note` or `--notes`. |
 | Use a `_Bookmarks.csv` or a table-of-contents sheet as the page list | It can list the full set, not the pages that were issued. Read the pages: run `find_sources.py` and check the COMBINED and UNUSED lines. |
@@ -290,3 +295,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.
