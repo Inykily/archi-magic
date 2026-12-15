@@ -118,7 +118,7 @@ Run `read_detail_views.py` again, save it as `verify.json`, then:
 
 Marker audit: run `detail_read_references.py` with no inputs, save it as `refs-after.json`, then:
 `python "<skill dir>\scripts\detail_marker_plan.py" audit --read refs-after.json`
-It lists each reference marker whose target view is on no sheet, with the view the marker sits in and the target view. Such a marker shows `-/---`. A plan filter can hide it, and Revit gives no warning. Exit code 1 means it found one. Report each one and ask the user what to do (see "Remove a detail view").
+It lists each reference marker whose target view is on no sheet, with the view the marker sits in and the target view. Such a marker shows `-/---`. A plan filter can hide it, and Revit gives no warning. Exit code 1 means it found one. Report each one and ask the user what to do (see "Remove a detail view"). The same trap as a whole-model health check is in `am-model-health`, `references/dangling-reference-markers.md`: it reports the markers read-only and hands the fix back to this recipe.
 
 A marker can also be hidden for a second reason: a view filter of the plan's view template hides its section type. The audit does not check this. It happens when the marker points to a view of another section type than the type that the plan shows. Check it read-only (issue #410):
 1. Read the plan's view template. List its view filters, with the categories, the rules and the visibility of each filter (`View.GetFilters()`, `View.GetFilterVisibility`, `ParameterFilterElement`).
