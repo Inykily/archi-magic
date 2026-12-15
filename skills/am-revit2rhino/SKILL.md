@@ -1,6 +1,13 @@
 ---
 name: am-revit2rhino
 description: Send the active Revit 3D view to Rhino 8 or 9 on the same PC. The user picks one of two routes. DWG route - Revit's own DWG export of the 3D view (ACIS solids, internal origin; it writes a file and does not change the model), then an import into Rhino with an explicit unit. Mesh route - read element meshes and element ids with a read-only query, then rebuild them in Rhino as meshes with the Revit element id as user text, for traceability (slower on big views). Both routes check that a target .3dm is not open, label the units, and report counts. Use when the user asks to "send this view to Rhino", "Revit to Rhino", "export the 3D view to Rhino", "bring the Revit model into Rhino", "Revit meshes with element ids in Rhino". NOT for Rhino to Revit (use am-rhino2revit), NOT for a 3D viewer page (use am-model-viewer), and NOT for connecting Claude to Rhino (use am-rhino-setup).
+metadata:
+  layer: "L3"
+  app: "rhino"
+  mode: "write"
+  consumes: ""
+  produces: "geometry"
+  next: ""
 ---
 
 # am-revit2rhino
@@ -45,12 +52,16 @@ Never guess a unit. If a unit is `None` or a custom unit, ask the user.
 
 ## DWG route
 
-1. **Export (Revit, read-only).** Run `scripts/export_view_dwg.py` with `run_query`:
+1. **Export (Revit, read-only).** Run `scripts/export_view_dwg.py` with `run_query`. Do not read or retype the script. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder:
+   ```python
+   p = r"<skill dir>\scripts\export_view_dwg.py"
+   with open(p) as f:
+       src = f.read()
+   exec(compile(src, p, "exec"), globals())
    ```
-   run_query(script=<full text of scripts/export_view_dwg.py>,
-             inputs={"folder": "<work folder>", "name": "view-export", "unit": "<target unit>"},
-             engine="ironpython")
-   ```
+   Pass `inputs={"folder": "<work folder>", "name": "view-export", "unit": "<target unit>"}` and `engine="ironpython"`.
+   - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
+   - If the loader fails, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\export_view_dwg.py" --mode=query --revit=<year>`. Do not retype the script.
    - It exports only the active 3D view. Solids are ACIS solids. Coordinates come from the internal origin. The DWG unit is the target unit, so the scale happens once, here.
    - It deletes the `.pcp` files that this export made next to the DWG (Revit's plot style files). It never deletes other files.
    - `not_3d_view`: ask the user to open the 3D view. `bad_inputs`: correct the folder or the unit.
@@ -80,6 +91,10 @@ Never guess a unit. If a unit is `None` or a custom unit, ask the user.
    - After a timeout, do not send the next call at once. Read `progress.txt` from Claude's side first (rhino-gotchas, "After a timeout").
 4. **Reconcile.** Run `python "<this skill dir>\scripts\revit_mesh_batches.py" reconcile --manifest <work>/mesh/manifest.json --progress <work>/mesh/progress.txt`. Report added, skipped, failed and missing. Every element must be added or skipped. Run a missing batch again.
 5. **Report.** Document, unit, counts, layer root, and the undo names. Tell the user: select an object and run `GetUserText` in Rhino to see its Revit element id.
+
+## Hand-off
+
+After the DWG route or Mesh route finishes, write one `geometry` hand-off listing the exported or written files and their confirmed unit. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
 
 ## Rules
 
@@ -144,3 +159,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

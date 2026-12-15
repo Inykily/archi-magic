@@ -332,7 +332,38 @@ def _by_category(changes):
     return out
 
 
-def review_change_list(run, preview, annotations=None):
+def _split_named_uncategorized(changes, preview, by_cat):
+    """Take the uncategorized elements that the preview names out of the stop count.
+
+    The preview may list "expected_uncategorized": [{"name": ..., "class": ... (optional)}].
+    A change row with no category matches when its name equals an entry name
+    and, if both the row and the entry give a class, the classes are equal.
+    Returns (matched rows, by_cat without them). Rows that have no name or no
+    entry stay counted, so an unknown element is still a stop.
+    """
+    entries = preview.get("expected_uncategorized") or []
+    if not entries or not by_cat.get(NO_CATEGORY):
+        return [], by_cat
+    matched = []
+    for kind in ("added", "modified", "deleted"):
+        for raw in changes.get(kind) or []:
+            if not isinstance(raw, dict) or (raw.get("category") or NO_CATEGORY) != NO_CATEGORY:
+                continue
+            for entry in entries:
+                if raw.get("name") != entry.get("name"):
+                    continue
+                if raw.get("class") and entry.get("class") and raw.get("class") != entry.get("class"):
+                    continue
+                matched.append(raw)
+                break
+    out = dict(by_cat)
+    out[NO_CATEGORY] = max(0, out[NO_CATEGORY] - len(matched))
+    if not out[NO_CATEGORY]:
+        del out[NO_CATEGORY]
+    return matched, out
+
+
+def review_change_list(run, preview, annotations=None, content_tags=None):
     """Read the change list of a dry run (issue #256, point 2).
 
     run         : the dry-run record (with "changes").
@@ -340,6 +371,10 @@ def review_change_list(run, preview, annotations=None):
                   "edited_categories" + "expected_dependent_categories".
     annotations : [{"id", "category", "before", "after"}], the text of
                   each changed annotation before and after the change.
+    content_tags: the "tags" of the dry-run content (id, category, text).
+                  An ADDED annotation whose id has a tag with text is named
+                  from it: before None, after the text, change "added".
+                  A new note has no "before" to read.
 
     Every modified, added or deleted annotation must be named, with its
     text before and after. A category the plan did not expect is a stop,
@@ -352,6 +387,7 @@ def review_change_list(run, preview, annotations=None):
     expected = set(preview.get("edited_categories") or []) | set(
         preview.get("expected_dependent_categories") or [])
     by_cat = _by_category(changes)
+    allowed, by_cat = _split_named_uncategorized(changes, preview, by_cat)
     stops = []
     unexpected = sorted(c for c in by_cat if c not in expected)
     for cat in unexpected:
@@ -371,6 +407,17 @@ def review_change_list(run, preview, annotations=None):
     named = {}
     for row in annotations or []:
         named[str(row.get("id"))] = row
+    tags = {}
+    for tag in content_tags or []:
+        tags[str(tag.get("id"))] = tag
+    for row in changed_annotations:
+        key = str(row["id"])
+        if key in named or row["change"] != "added" or key not in tags:
+            continue
+        text = tags[key].get("text")
+        if text is not None and str(text).strip() not in EMPTY_TEXTS:
+            named[key] = {"id": key, "category": row["category"], "before": None,
+                          "after": text, "change": "added"}
     unnamed = [r for r in changed_annotations if str(r["id"]) not in named]
     annotation_cats = sorted(set(c for c in by_cat if is_annotation(c)))
     if annotation_cats and not changed_annotations and not annotations:
@@ -386,7 +433,7 @@ def review_change_list(run, preview, annotations=None):
         before, after = row.get("before"), row.get("after")
         if before != after:
             text_changes.append(row)
-    return {"by_category": by_cat, "unexpected": unexpected,
+    return {"by_category": by_cat, "unexpected": unexpected, "named_uncategorized": allowed,
             "annotations": [named[k] for k in sorted(named, key=lambda k: (len(k), k))],
             "unnamed": unnamed, "text_changes": text_changes, "stops": stops,
             "errors": failure_errors(run), "blocking": bool(stops) or bool(failure_errors(run))}
@@ -430,11 +477,17 @@ def change_list_text(review):
         out.append("Changed annotations (text before -> after):")
         for row in review["annotations"]:
             before, after = row.get("before"), row.get("after")
+            if row.get("change") == "added" and before is None:
+                out.append("- %s %s (new): %s" % (row.get("category") or "", row.get("id"), after))
+                continue
             mark = "" if before == after else "  <- TEXT CHANGES"
             if after is not None and str(after).strip() in EMPTY_TEXTS:
                 mark = "  <- EMPTY AFTER"
             out.append("- %s %s: %r -> %r%s" % (row.get("category") or "", row.get("id"),
                                                  before, after, mark))
+    if review.get("named_uncategorized"):
+        out.append("Named uncategorized element(s) the preview expects: %s." % ", ".join(
+            "%s (%s)" % (r.get("name"), r.get("id")) for r in review["named_uncategorized"][:10]))
     for e in review["errors"]:
         out.append("STOP: Error in failures: %s" % e["text"])
     for s in review["stops"]:

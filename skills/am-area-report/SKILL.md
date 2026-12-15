@@ -1,6 +1,13 @@
 ---
 name: am-area-report
 description: Make a read-only room and area report from the open Revit model through the pyRevit Agent Runtime MCP tools. It totals room areas by level and by department (or another room parameter), adds gross totals from area plans when they exist, flags unplaced, not enclosed and redundant rooms, compares the result to a program table that you paste as CSV text, and can save the table as a CSV file. Use when the user asks "room areas", "area report", "area by department", "GIA", "NIA", "program comparison", "unplaced rooms", "unbounded rooms", "export rooms to CSV". NOT for showing an existing room or area schedule as Revit displays it (use am-schedule-view), NOT for worksets (use am-workset-audit), and NOT for building a Revit schedule inside the model (use pyRevit's scheduling skill).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: ""
 ---
 
 # am-area-report
@@ -105,6 +112,10 @@ Deleting an `AreaScheme` in Revit deletes every element in `AreaScheme.GetDepend
 - Lists each scheme's dependents by category, groups dependent `Areas` by their own `AreaScheme`, and warns with counts per scheme and level when deleting scheme X would delete areas of scheme Y.
 - When clean, reports `"No cross-scheme areas (scheme '<X>' has <N> own area(s))."` as a positive control.
 
+## Hand-off
+
+After the report, write one `findings` hand-off when you found flagged rooms, program deltas or cross-scheme warnings. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).
@@ -150,3 +161,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

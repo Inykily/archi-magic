@@ -1,0 +1,10 @@
+---
+description: archi-magic rules for Revit and Rhino work
+alwaysApply: true
+---
+
+Before any archi-magic, Revit or Rhino task, read this file:
+<ABSOLUTE PATH OF THIS REPOSITORY>\providers\shared\ARCHI-MAGIC.md
+
+Then use `providers/shared/skills-index.md` to find the skill. Open only that skill.
+Keep/Discard in Revit is the approval of the user. A chat answer never replaces it.

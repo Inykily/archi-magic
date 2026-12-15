@@ -31,6 +31,14 @@
   Never blocks a session: always exit 0. Every failure goes to the shared archi-magic log.
   Opt out: set ARCHI_MAGIC_NO_UPDATE_CHECK=1.
 
+  Local check (issue #482, no network): the release call can fail, can be cached, and a release tag can
+  trail main. So the hook also reads the commit of the local marketplace clone (the folder named by
+  known_marketplaces.json installLocation, else <config dir>\plugins\marketplaces\<marketplace>), from
+  its .git\HEAD, the branch ref file or packed-refs. It starts no git process and scans no folder. When an
+  installed plugin has another commit than that clone, the hook shows one short notice, in the three
+  places where the release check gives no notice (release call failed, unusable tag, installed equals the
+  release). It never updates anything. Test parameters: -MarketplacesDir, -KnownMarketplacesJson.
+
   Test parameters: -PluginRoot, -CacheDir, -LatestTag (skips the network), -ApiUrl, -InstalledPluginsJson,
   -LatestSkills (comma-separated names, skips the skills call), -SkillsApiUrl ({0} = tag). With
   -LatestTag, the skills call runs only when -SkillsApiUrl is given too, so tests stay offline.
@@ -43,7 +51,9 @@ param(
     [int]$MaxAgeHours = 24,
     [string]$InstalledPluginsJson = '',
     [string]$LatestSkills = '',
-    [string]$SkillsApiUrl = 'https://api.github.com/repos/zsenarchitect/archi-magic/contents/skills?ref={0}'
+    [string]$SkillsApiUrl = 'https://api.github.com/repos/zsenarchitect/archi-magic/contents/skills?ref={0}',
+    [string]$MarketplacesDir = '',
+    [string]$KnownMarketplacesJson = ''
 )
 $ErrorActionPreference = 'Stop'
 $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -64,6 +74,85 @@ function Write-Log([string]$Level, [string]$Message, [hashtable]$Data) {
     } catch { }
 }
 
+function Get-GitHeadSha([string]$Repo) {
+    # 12-character commit of a repo's HEAD, read from files only. Empty when unknown (no .git folder,
+    # a .git file, an odd ref).
+    try {
+        $git = Join-Path $Repo '.git'
+        $headFile = Join-Path $git 'HEAD'
+        if (-not (Test-Path -LiteralPath $headFile -PathType Leaf)) { return '' }
+        $head = ([IO.File]::ReadAllText($headFile)).Trim()
+        if ($head -match '^[0-9a-f]{40}$') { return $head.Substring(0, 12) }
+        if ($head -notmatch '^ref:\s*(refs/[A-Za-z0-9._/-]+)$') { return '' }
+        $ref = $Matches[1]
+        $refFile = Join-Path $git ($ref -replace '/', '\')
+        if (Test-Path -LiteralPath $refFile -PathType Leaf) {
+            $v = ([IO.File]::ReadAllText($refFile)).Trim()
+            if ($v -match '^[0-9a-f]{40}$') { return $v.Substring(0, 12) }
+            return ''
+        }
+        $packed = Join-Path $git 'packed-refs'
+        if (Test-Path -LiteralPath $packed -PathType Leaf) {
+            foreach ($l in [IO.File]::ReadAllLines($packed)) {
+                if ($l -match '^([0-9a-f]{40}) (.+)$' -and $Matches[2].Trim() -eq $ref) { return $Matches[1].Substring(0, 12) }
+            }
+        }
+    } catch { }
+    return ''
+}
+
+function Get-MarketplaceSha([string]$Market) {
+    # Commit of the local clone of marketplace $Market. Empty when there is no clone to read.
+    $dirs = @()
+    try {
+        $kmj = $KnownMarketplacesJson
+        if (-not $kmj) { $kmj = Join-Path (Split-Path -Parent (Get-AmInstalledPluginsPath)) 'known_marketplaces.json' }
+        if (Test-Path -LiteralPath $kmj -PathType Leaf) {
+            $k = [IO.File]::ReadAllText($kmj) | ConvertFrom-Json
+            $e = $k.PSObject.Properties[$Market]
+            if ($e -and $e.Value.installLocation) { $dirs += [string]$e.Value.installLocation }
+        }
+    } catch { }
+    $md = $MarketplacesDir
+    if (-not $md) { $md = Join-Path (Split-Path -Parent (Get-AmInstalledPluginsPath)) 'marketplaces' }
+    $dirs += (Join-Path $md $Market)
+    foreach ($d in $dirs) {
+        $sha = Get-GitHeadSha $d
+        if ($sha) { return $sha }
+    }
+    return ''
+}
+
+function Show-LocalNotice {
+    # One short notice when an installed plugin is not at the commit of the local marketplace clone.
+    # Returns $true when it wrote the notice. Never throws.
+    try {
+        $stale = @(); $market = ''; $msha = ''
+        foreach ($i in $installed) {
+            $mk = if ($i.Market) { [string]$i.Market } else { 'archi-magic' }
+            if ($mk -ne $market) { $market = $mk; $msha = Get-MarketplaceSha $mk }
+            if ($msha -and $i.Sha -ne $msha) { $stale += ,@{ Name = $i.Name; Sha = $i.Sha; Market = $mk; Local = $msha } }
+        }
+        if ($stale.Count -eq 0) { return $false }
+        $list = (@($stale | ForEach-Object { "$($_.Name) $($_.Sha); marketplace lists $($_.Local)" }) -join ', ')
+        Write-Log 'info' 'Update available (local marketplace clone)' @{ installed = $versionKey; marketplace = $stale[0].Local }
+        $user = "archi-magic is older than your marketplace copy (installed: $list). " +
+                'To update: type /plugin, open the Marketplaces tab, select archi-magic, choose Update marketplace. ' +
+                'Then type /reload-plugins (or start a new session).'
+        $ctx = "archi-magic is out of date: $list. Skills in this session can be older than the repository text. " +
+               'Tell the user once; update only when the user asks: "claude plugin update archi-magic@archi-magic", then /reload-plugins.'
+        $out = [ordered]@{
+            systemMessage      = $user
+            hookSpecificOutput = [ordered]@{ hookEventName = 'SessionStart'; additionalContext = $ctx }
+        }
+        [Console]::Out.Write((New-Object PSObject -Property $out | ConvertTo-Json -Compress -Depth 3))
+        return $true
+    } catch {
+        Write-Log 'warn' ('Update check: local notice failed: ' + $_.Exception.Message) $null
+        return $false
+    }
+}
+
 try {
     if ($env:ARCHI_MAGIC_NO_UPDATE_CHECK -eq '1' -or -not $PluginRoot) { exit 0 }
 
@@ -82,10 +171,10 @@ try {
             # Assign first: the function returns its array wrapped (, @()), so piping the call directly
             # would send the whole array as one object.
             $entries = Get-AmArchiMagicEntries $inst
-            $installed = @($entries | Where-Object { $_.Sha } | ForEach-Object { @{ Name = $_.Name; Sha = $_.Sha; Path = $_.InstallPath } })
+            $installed = @($entries | Where-Object { $_.Sha } | ForEach-Object { @{ Name = $_.Name; Sha = $_.Sha; Path = $_.InstallPath; Market = $_.Market } })
         }
     } catch { Write-Log 'warn' ('Update check: installed plugins not read: ' + $_.Exception.Message) $null }
-    if ($installed.Count -eq 0) { $installed = @(@{ Name = $parent; Sha = $self; Path = $PluginRoot }) }
+    if ($installed.Count -eq 0) { $installed = @(@{ Name = $parent; Sha = $self; Path = $PluginRoot; Market = '' }) }
     $versionKey = (@($installed | ForEach-Object { "$($_.Name)=$($_.Sha)" } | Sort-Object) -join ',')
 
     $cacheFile = if ($CacheDir) { Join-Path $CacheDir 'update-check.json' } else { '' }
@@ -120,6 +209,7 @@ try {
             $tag = [string]$rel.tag_name
         } catch {
             Write-Log 'warn' ('Update check skipped: ' + $_.Exception.Message) @{ installed = $versionKey }
+            [void](Show-LocalNotice)
             exit 0
         }
         # Keep skill names cached for this same tag; drop them for another tag.
@@ -129,11 +219,12 @@ try {
     $m = [regex]::Match($tag, '^r\d{4}\.\d{2}\.\d{2}-([0-9a-f]{12})$')
     if (-not $m.Success) {
         Write-Log 'warn' "Update check: unexpected release tag '$tag'" @{ installed = $versionKey }
+        [void](Show-LocalNotice)
         exit 0
     }
     $latest = $m.Groups[1].Value
     $stale = @($installed | Where-Object { $_.Sha -ne $latest })
-    if ($stale.Count -eq 0) { exit 0 }
+    if ($stale.Count -eq 0) { [void](Show-LocalNotice); exit 0 }
 
     # Skills in the latest release that no installed archi-magic copy has. Never fails the notice.
     $missing = @()

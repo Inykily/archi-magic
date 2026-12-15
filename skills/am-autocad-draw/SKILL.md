@@ -1,6 +1,13 @@
 ---
 name: am-autocad-draw
 description: Draw a simple dimensioned room plan as a new DXF file without AutoCAD, from a short room spec (room size, wall thickness, doors, windows). Triggers on "draw a DWG plan", "draw this room in AutoCAD" and "draw a dimensioned room plan". NOT for DWG audits (use am-model-health), NOT for Revit model changes (use am-safe-change), NOT for CAD-to-BIM walls from a DWG (not built yet, see issue #166).
+metadata:
+  layer: "L1"
+  app: "files"
+  mode: "write"
+  consumes: ""
+  produces: "geometry"
+  next: ""
 ---
 
 # am-autocad-draw
@@ -8,6 +15,8 @@ description: Draw a simple dimensioned room plan as a new DXF file without AutoC
 Draw one rectangular room as a dimensioned plan. The plan is a new DXF file.
 No AutoCAD is needed. The script uses ezdxf, a Python library that writes DXF
 files. It runs on your computer, without admin rights.
+
+For batch work with a real AutoCAD on existing DWGs (audit, purge, DXF, plot), use `am-autocad-scripting`.
 
 ## The rule
 
@@ -70,6 +79,10 @@ Units are millimetres. All geometry is in model space.
 - Design follows U-C4N/Autocad-MCP (MIT): headless ezdxf engine, validate
   before draw, areas measured never typed.
 
+## Hand-off
+
+After step 4 shows the preview, write one `geometry` hand-off for the new DXF file. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).
@@ -115,3 +128,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

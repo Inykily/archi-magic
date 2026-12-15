@@ -696,7 +696,8 @@ def test_repeat_color_preview_verifies_existing_legend_and_applied_filters(reade
     db.TemporaryViewMode = NS(RevealHiddenElements=1, TemporaryHideIsolate=2, TemporaryViewProperties=3)
     legend = db.ViewDrafting()
     legend.TemporaryViewModes = NS(IsModeAvailable=lambda _mode: True,
-                                  IsModeEnabled=lambda _mode: difference == "legend_temporary_mode")
+                                  IsModeEnabled=lambda _mode: True,
+                                  IsModeActive=lambda _mode: difference == "legend_temporary_mode")
     get_element = document.GetElement
     document.GetElement = lambda item: legend if item.Value == 41 else get_element(item)
     document.IsWorkshared = False
@@ -850,6 +851,9 @@ def test_legend_trial_reads_created_swatch_and_rolls_back(reader, monkeypatch, f
 
         def GetType(self):
             return NS(Name="FilledRegion")
+
+        def GetDependentElements(self, _filter):
+            return []
 
         def GetTypeId(self):
             return ElementId(72)

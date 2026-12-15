@@ -20,7 +20,7 @@ from family_library_discovery import (
 )
 from family_library_thumbnails import MAX_IMAGE_BYTES, png_record
 from read_family_library import collect_worker, read_request_file, validate_parameter_names
-from stage_family_library import HEADROOM, free_bytes, new_file
+from stage_family_library import HEADROOM, free_bytes, new_file, require_private_windows_parent
 
 MAX_INDEX_BYTES = 32 * 1024 * 1024
 MAX_ROWS = 5000
@@ -123,8 +123,7 @@ def begin(raw_index, manifest, parameter_names, revit_build, pyrevit_build):
     if any(not isinstance(build, str) or not build.strip() or len(build) > 100
            for build in (revit_build, pyrevit_build)):
         raise ValueError("Supply the expected Revit and pyRevit builds.")
-    if os.name == "nt" and sys.version_info < (3, 13):
-        raise ValueError("Use Python 3.13 or newer for a private Windows index.")
+    require_private_windows_parent(path.parent)
     with pinned_root(path.parent):
         path.mkdir(mode=0o700, exist_ok=True)
     ancestry = []

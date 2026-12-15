@@ -857,3 +857,17 @@ def test_native_preflight_rejects_a_reversed_direction_even_with_matching_digest
     result = snapshot_query.execute(preflight_inputs)
     assert result["status"] == "blocked"
     assert "reviewed direction" in result["reason"]
+
+
+def test_room_finish_provenance_has_no_generator_with_try_block():
+    # Live check, Revit 2026 / IronPython 2.7: a generator that holds try/finally fails to compile
+    # ("FieldExpression to BlockExpression" TypeError), which hid the nearby-finish scan.
+    import ast
+
+    source = (Path(__file__).resolve().parents[1] / "scripts" / "room_finish_provenance.py").read_text(encoding="utf-8")
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.FunctionDef):
+            body = [child for statement in node.body for child in ast.walk(statement)]
+            has_yield = any(isinstance(child, (ast.Yield, ast.YieldFrom)) for child in body)
+            has_try = any(isinstance(child, ast.Try) for child in body)
+            assert not (has_yield and has_try), node.name

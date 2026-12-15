@@ -1,6 +1,13 @@
 ---
 name: am-revit-api-docs
 description: Look up the Revit API (classes, methods, properties, enums, events, exceptions) in the version-exact RevitAPI.xml and RevitAPIUI.xml shipped with each installed Revit year. Checks that a member exists in the user's Revit year, reads its signature, parameters and remarks, and compares years (for example 2024 vs 2026). Use when the user asks "revit api", "does Revit have a method for", "what does <Revit class/member> do", "signature of", "which Revit version added/removed", "revitapidocs", "compare the Revit API between years", or when no Revit is connected. When the pyrevit MCP is connected to the same Revit year, call its lookup_revit_api tool first. NOT for pyRevit library, forms, bundles or CLI questions (use am-pyrevit-docs), and NOT for running code in Revit (use the pyrevit MCP tools).
+metadata:
+  layer: "L1"
+  app: "revit"
+  mode: "meta"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-revit-api-docs
@@ -45,7 +52,7 @@ def E(n):
 
 ## Most frequent script failures (read before the first run_query or run_modify)
 
-Counted in local session transcripts (49 sessions that used the pyRevit MCP tools, 2026-11-03). The counts include sessions that only discussed an error, so read them as a ranking, not as exact numbers. Rows without a count were seen in later field sessions (issues #251 and #255). They are not counted. In those later sessions, the `IntegerValue` and `Multiple targets` rows still came up in most sessions.
+Counted in local session transcripts (49 sessions that used the pyRevit MCP tools, 2026-11-03). The counts include sessions that only discussed an error, so read them as a ranking, not as exact numbers. Rows without a count were seen in later field sessions (issues #24, #251, #255 and #469). They are not counted. In those later sessions, the `IntegerValue` and `Multiple targets` rows still came up in most sessions.
 
 Search these tables for the exact error text. A row that starts with "No error" gives a wrong result and no error message.
 
@@ -53,11 +60,14 @@ Search these tables for the exact error text. A row that starts with "No error" 
 
 | Error text you see | Cause | Fix |
 |---|---|---|
-| `revit_busy` (31 sessions) | A dialog is open, or another agent session holds Revit | Follow the house rule: name the dialog, then stop. A window whose name ends in `Monitor` during a sync or a reload is a progress window, not a dialog. Tell the user to wait until it closes. Do not ask the user to answer it. After the user says the dialog is closed, call `get_context` first, then keep the first queries light (see "Slow scans" in references/slow-scans.md). With no dialog listed, say "another agent session probably holds Revit". Do not loop. |
+| `ambiguous_revit: Several Revit sessions are running; pick one with a year or process id` | Two or more Revit sessions are open, and the call had no `revit` argument. | Call `list_revit_instances`. Pick the process id (pid) whose document title matches the task. If it is not clear, ask the user once. Pass `revit=<pid>` on every later call. A pid that answers `revit_busy` with "another client may be using it" is another Revit or another session. Do not retry it. |
+| `revit_busy` (31 sessions) | A dialog is open, or another agent session holds Revit. The dialog can be the user's own. Seen: Schedule Properties, Combine Parameters, Edit Label and Parameters Service. Also seen: Line Styles, Edit Color Scheme and Transfer Project Standards. A sync window or an add-in dialog (toolbar or start-up) also blocks. The save reminder `Project Not Saved Recently` is on a timer. It can come between a dry run and the real run. | Follow the house rule: name the likely modal dialog first, in plain words, then stop. Tell the user that their own open dialog also blocks the agent. Ask them to close dialogs before the agent runs. These windows are noise, not the blocker: an untitled `HwndWrapper`, `hooks.doc-closing` document closing hook windows, and a `Monitor` window. A `Monitor` window during a sync or a reload is a progress window, not a dialog. Tell the user to wait until it closes. Do not ask the user to answer it. Some properties dialogs hold uncommitted edits. Closing one with OK changes the model. If a check already found a difference, note it as unattributed. Ask the user if they are editing that object. Do not report the difference as caused by the run. After the user says the dialog is closed, call `get_context` first, then keep the first queries light (see "Slow scans" in references/slow-scans.md). Read the target again before the real run. A save reminder can block the real run after a clean dry run. With no dialog listed, say "another agent session probably holds Revit". Do not loop. |
+| `query_modified_model: A query run changed the model. The changes were rolled back; use mode 'dry_run' or 'modify'.` (issue #469) | The script opened a transaction in `run_query` (for example, it duplicated views). A query must not change the model. | Send any script that opens a transaction as `run_modify`. Do a dry run first. |
+| No warning: a family scan meets a family editor window with unsaved changes (issue #24) | The scan calls `EditFamily` and `Close(False)`. It skips family documents that are open in a window. The runtime does not warn about unsaved changes in the family editor. Not verified: whether `EditFamily` on a family that is open in an editor returns that same document, so `Close(False)` would drop the user's edits. | Before the scan, check for open family documents with unsaved changes. Warn the user. Never close a family document that the user has open. |
 | `invalid_params` with `'script' is required` (2 sessions) | The argument was named `code` | Name it `script`. See the sample query skeleton below. |
 | `invalid_params: 'name' is required.` from `lookup_revit_api` | The argument was named `query` | Name it `name`: `lookup_revit_api(name="Wall.Create")`. |
 | `skill_not_found: No skill named ''` from `get_skill` | The argument was named `skill`. The server text `get_skill("revit-scripting")` does not show the argument name. | Name it `name`: `get_skill(name="revit-scripting")`. |
-| `ResultSerializationError` (13 sessions) | Non-ASCII text in `result` (for example `°`, `é`), a .NET `long` (`39L`), or a non-string dict key | Escape text to `\uXXXX` or use `engine="cpython"`. On CPython, read names with `element_name` (see "Script patterns" in references/script-patterns.md). Wrap numbers in `int()` or `float()`. Use string keys. |
+| `ResultSerializationError` (13 sessions) | Non-ASCII text in `result` (for example `°`, `é`), a .NET `long` (`39L`), or a non-string dict key | Escape text to `\uXXXX` or use `engine="cpython"`. On CPython, read names with `element_name` (see "Script patterns" in references/script-patterns.md). Wrap numbers in `int()` or `float()`. Use string keys. `json.dumps(..., ensure_ascii=True)` does not fix this on its own (issue #84): escape or replace the non-ASCII characters in the string itself before it goes into `result`, not only inside a `json.dumps` call elsewhere in the script. |
 | `TypeError: 39L is not JSON serializable` (4 sessions), or `<n>L is not JSON serializable` from `json.dumps` | Revit 2026 returns .NET `long` values. `ElementId.Value` is one of them. | `int(x)` before you put it in `result` or in `json.dumps`. For a JSON file of ids: `[int(e.Id.Value) for e in elements]`. |
 | A traceback that names line 1 (for example `from pyrevit.api import DB` or `import System`) | IronPython: the script has a bare `except:` or an `except BaseException:`. The runner then reports every line as line 1. | Use `except Exception:`. See "Find the failing line" in references/script-patterns.md. |
 | `status: ok` and `decision: committed`, but `failures` has an entry with severity `Error` | Revit kept the change and reported an error | Do not report success. See "Committed with an error" in references/script-patterns.md. |
@@ -66,6 +76,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `status: error` with `error.type: other_document_modified` from a read-only script that opened another model (issue #276) | Add-ins changed the document when it opened. The script did not change it. | See "Read another model: add-ins change it on open" in references/read-another-model.md. |
 | `revit_failure: Revit rolled back <n> transaction(s) because of errors` in a dry run that tried to resolve an Error (issue #418) | The runtime rolls back every transaction that ends with an Error, even after the script resolves it. A dry run cannot show what an Error resolution would delete. | Do not resolve the Error. In the `FailuresPreprocessor`, read `GetFailingElementIds()`, `GetAdditionalElementIds()` and `HasResolutionOfType(FailureResolutionType.DeleteElements)`. Report the ids as "would delete". See "Read what a failure would delete" in references/legend-components.md. |
 | `AttributeError` for `GetDefaultResolutionType` | The method does not exist. | Use `GetCurrentResolutionType()` on the `FailureMessageAccessor`. |
+| `rollback_incomplete` in the run result (issue #84) | The script read an id or a property of an element after `doc.Delete` removed it, in the same run | Do not read an element after `doc.Delete(id)` deletes it. Re-collect the elements you still need, after the delete, instead of reusing the old reference. |
 
 ### Element ids and numbers
 
@@ -73,16 +84,21 @@ Search these tables for the exact error text. A row that starts with "No error" 
 |---|---|---|
 | `TypeError: Multiple targets could match: ElementId(BuiltInParameter), ElementId(BuiltInCategory), ElementId(Int64)` (10 sessions) | A plain Python int is ambiguous in IronPython | `import System`, then `DB.ElementId(System.Int64(n))` |
 | `AttributeError: 'ElementId' object has no attribute 'IntegerValue'` (5 sessions) | `IntegerValue` is gone in Revit 2026. The runtime hint can say "a collector returned elements of an unexpected class". That hint is wrong here. | `.Value`, wrapped in `int()` (see "Revit 2026 differences") |
+| Empty result with no error, in a script with a broad `except Exception: continue` around `Definition.ParameterType` | `Definition.ParameterType` and `DB.ParameterType` are gone (Revit 2023 and later). The AttributeError is hidden by the broad `except`, so the result is silently empty. | `Definition.GetDataType()` with `DB.SpecTypeId`, for example `== DB.SpecTypeId.Reference.Material`. Fall back to `ParameterType` only on a build without `GetDataType`. Catch `AttributeError` only and report the reason. |
+| `doc.LoadFamily(path, ...)` returns False | `Document.LoadFamily` on a project changes the project. It needs an open transaction. Without one it returns False. A test in Revit 2026 loaded the family inside a transaction. | Open a transaction on the project, then call `doc.LoadFamily`. `familyDoc.LoadFamily(doc, options)` (family from `EditFamily`) needs no open transaction in the project. |
 | `AttributeError: ... has no attribute 'Int64'` or `NameError: name 'System' is not defined` | `System` is not imported by default | Add `import System` at the top of the script. `DB.Int64` does not exist. |
 | `TypeError: CreateInstance() takes no arguments (1 given)` | The script made an Int64 from the type of a value (`<id>.Value.GetType()(n)`) to avoid `import System` | `from System import Int64`, then `DB.ElementId(Int64(n))`. |
 | `InvalidOperationException: This operation is not valid for when the revision numbering is per sheet.` from `Revision.RevisionNumber` (issue #138) | The project numbers revisions per sheet, so a revision has no single number | Do not read `RevisionNumber`. Read `SequenceNumber`, `RevisionDate`, `Description`, `Issued` and `Visibility`. Read the number on one sheet with `ViewSheet.GetRevisionNumberOnSheet(revision_id)`. |
 | `GetModelUpdatesStatus() takes exactly 2 arguments` | It needs the document and an element id | There is no one-call "model has unsynced changes" check. Do not promise one. |
+| `AttributeError: 'ScheduleFieldId' object has no attribute 'Value'` (issue #84) | `ScheduleFieldId` has `.IntegerValue`, not `.Value` (the opposite of `ElementId` in 2026) | Use `.IntegerValue`, wrapped in `int()`. |
+| `TypeError: No method matches given arguments for XYZ..ctor: (<class 'decimal.Decimal'>, <class 'decimal.Decimal'>, <class 'float'>)` on CPython (issue #469) | The script fed Python `Decimal` values to `DB.XYZ` (for example from `json.loads(..., parse_float=Decimal)` or a rounding step). Python.NET has no conversion from `Decimal` to `double`. | Put `float(v)` before `DB.XYZ`, `UnitUtils`, and every other API call that takes a `double`. Not verified: the exact fix that the field session used. |
 
 ### Names, rooms, locations and categories
 
 | Error text you see | Cause | Fix |
 |---|---|---|
-| `AttributeError: Name` on a type or element (about 6 sessions) | `.Name` fails on some IronPython types (filled region type, floor type, group type, view) | Read with `element_name` (see "Script patterns" in references/script-patterns.md). Write on IronPython: `DB.Element.Name.SetValue(t, name)`. |
+| `AttributeError: 'FilledRegion' object has no attribute 'GetLineStyleId'` | `FilledRegion` has `SetLineStyleId`, but no getter. The Revit 2026 `RevitAPI.xml` lists no member that reads the border line style. | Not verified: a way to read it. Use `FilledRegion.GetValidLineStyleIdsForFilledRegion(doc)` only as the list of allowed styles. It does not tell which style the region uses. |
+| `AttributeError: Name` on a type or element (about 6 sessions) | `.Name` fails on some IronPython types (filled region type, floor type, group type, view, `ViewFamilyType`) | Read with `element_name` (see "Script patterns" in references/script-patterns.md). Write on IronPython: `DB.Element.Name.SetValue(t, name)`. |
 | `AttributeError: 'getset_descriptor' object has no attribute 'GetValue'` | IronPython: `DB.Element.Name.GetValue(t)` failed on a floor type. The same code worked on view family types in the same session. | Read `SYMBOL_NAME_PARAM` first. `element_name` does this. |
 | `AttributeError: 'PropertyObject' object has no attribute 'GetValue'` | CPython: `GetValue` works only on IronPython. The fix for non-ASCII text (`engine="cpython"`) and the `GetValue` read conflict. | Use `element_name`. It works in both engines. |
 | `AttributeError: 'indexer#' object has no attribute 'Id'` from `door.ToRoom` | `ToRoom` and `FromRoom` take a phase. IronPython gives an indexer object. | `door.get_ToRoom(phase)` and `door.get_FromRoom(phase)`. Check the result for `None`. |
@@ -101,9 +117,13 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | No error: the area of a new floor reads `0.0` | The script read the area right after `Floor.Create`, before regeneration | Call `doc.Regenerate()` in the transaction. Then read the area. |
 | No error: a text note overlaps a viewport, and the dry run did not show it | The script did not know the real note height | Call `doc.Regenerate()`. Then read `TextNote.Height` (from `TextElement`). The value is in sheet units, as measured on the printed sheet. |
 | No error: a level-based `NewFamilyInstance` is at twice the height | With `XYZ(x, y, level.Elevation)`, the Z is an offset from the level | Use Z = 0 (or the offset you want). Read the elevation back in the dry run. |
+| No error: a height above the finish floor is off by a fixed amount | `Level.Elevation` is measured from the elevation base, so it can differ from the bounding box Z or the location Z by a fixed offset | Use `Level.ProjectElevation` with the bounding box Z or the location Z. Compare the result with one known height before a batch (issue #428). Not verified in Revit |
 | `InvalidOperationException: View cannot be duplicated` on a view template | `Duplicate` does not work on a view template | Duplicate a plan view. Set its `ViewTemplateId` to `DB.ElementId.InvalidElementId`. Call `CreateViewTemplate()` on it. Delete the plan copy if you do not need it. |
 | `The type typeId is not valid for this element. Parameter name: typeId` | `IndependentTag.Create(..., TagMode.TM_ADDBY_CATEGORY, ...)` with a keynote tag type, or `ChangeTypeId` to a keynote tag type on a material tag | Use the overload that takes the tag type id: `IndependentTag.Create(doc, tag_type_id, view_id, reference, add_leader, orientation, point)`. |
 | No error: new keynote tags show empty text | `IndependentTag.Create` made keynote tags with an empty `TagText` | Copy an existing keynote tag that shows text, then change its references (see `am-corner-guard`). Check `TagText` on each new tag in the dry run. See also "Material keynote tags on cut layers" in references/revit-2026-notes.md. |
+| `InvalidOperationException: Saving failed.` from `SaveAs` of a family document in a guarded run | Guarded runs block saving. The run record shows `"blocked": [{"operation": "save_as", ...}]`. | Do not save. Load from memory: `familyDoc.LoadFamily(doc, <IFamilyLoadOptions>)`. The user saves the `.rfa` from the Family Editor. See `am-safe-change` recipe `symbol-to-family`. |
+| `ArgumentException: In a family a FilledRegionType with a solid fill pattern isMasking must always be true.` | A solid fill region in a family is always masking. It hides the family's own lines under it. | Cut the figure as a hole in the solid region. Fill the hole with a second solid region. See `symbol-to-family`. |
+| `InvalidOperationException: Close is not allowed when there is any open sub-transaction, transaction or transaction group.` from `familyDoc.Close(False)` | An earlier error left the family transaction open. This error hides the first error. | In `finally`, call `t.RollBack()` if `t.HasStarted() and not t.HasEnded()`. Then `Close(False)`. Re-raise the first error. See `symbol-to-family`. |
 
 ### Documents and worksharing (issue #281)
 
@@ -114,11 +134,22 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | No error: `GetModelUpdatesStatus` says `NotYetInCentral` for elements that central already has | The broken local did not record its last sync, so the status is stale | Do not trust it in a broken local. Compare a UniqueId and geometry map against a new local before you copy (same recipe). |
 | No error: `WorksharingUtils.GetWorksharingTooltipInfo` shows the current user as `Creator` for every element | The document is a Save As copy. Save As made it a new file-based central and reset the creator. | Read `Creator` and `LastChangedBy` only in a local of the live central, never in a Save As copy. Not verified: the same after Detach from Central. |
 
+### Setters the Revit UI must do, not a script (issue #84)
+
+These setters fail or roll back when a script tries them. Check first, then tell the user to do the step in Revit instead of retrying. Not verified: the exact Revit dialog name for each one; the field report only confirms the script-side failure.
+
+| Setter | What the script sees | Fix |
+|---|---|---|
+| Rename a project parameter (`ParameterElement.Name = ...`) | The run fails or rolls back. | Tell the user to rename it in Revit (Manage tab, project parameters). |
+| Rename an area scheme | The run fails or rolls back. | Tell the user to rename it in Revit (the area scheme settings). |
+| Delete a workset when `WorksharingUtils.CanDeleteWorkset` returns `False` | The delete is refused. | Check `CanDeleteWorkset` before the dry run. If `False`, tell the user to move the workset's elements first, or delete it from Revit's Worksets dialog. |
+| Set a view parameter that a view template controls | The dry run fails (one field case: 32 views failed on the first dry run). | Check `View.ViewTemplateId` and whether the parameter is `IsReadOnly` before the dry run. If a template controls it, tell the user which views and which parameter, and that the change needs the Revit UI (the view template, or that view's excluded parameters). |
+
 ### Python
 
 | Error text you see | Cause | Fix |
 |---|---|---|
-| `NameError: name '<var>' is not defined` in a nested list comprehension with two `for` clauses | Not verified. It happened in the agent runtime. | Use explicit `for` loops. |
+| `NameError: name '<var>' is not defined` in a nested list comprehension with two `for` clauses. Or no error: the list holds wrong values, for example 68 copies of the last value of an earlier loop variable `i` | A loop variable leaks from an earlier loop in the same script (IronPython 2). The cause is not fully verified. A later error can appear far from the real cause. | Use explicit `for` loops with unique variable names. Do not reuse a name from an earlier loop. |
 | `AttributeError: 'FilteredElementCollector' object has no attribute 'Where'` (Revit 2024, 2025 and 2026) | `FilteredElementCollector` has `WherePasses` and `WhereElement...` methods only. `Where` is a .NET LINQ extension method, and IronPython does not add it to the object. | Use a list comprehension: `[e for e in col if <test>]`. Or call LINQ by hand: `import clr`, `clr.AddReference('System.Core')`, `from System.Linq import Enumerable`, then `Enumerable.Where(col, <Func>)`. The list form is simpler. The LINQ form is not verified in Revit. |
 
 The `revit` argument (the process id of the Revit instance) took a plain number (`21556`) in the sessions we read. One call sent it as a quoted string (`"\"21556\""`) in the same session where `script` was missing. That call failed on the missing `script`, so the quoted form is not proven bad or good. Send a plain number.
@@ -150,8 +181,9 @@ These changes broke real queries. Check them first when a query fails on Revit 2
 - `NewDimension` wants the dimension type element, not its id. Pass the element you got from the document, not the integer id.
 - `run_query` result dicts must have string keys. In IronPython 2.7, `ElementId.Value` is a `long`, so `{id.Value: ...}` fails serialization with `ResultSerializationError: key 1234L is not a string`. Always use string keys: `str(element_id.Value)`.
 - Revit 2026 returns .NET numbers in results (for example a `Byte` from `Color.Red`, or a `long` from `ElementId.Value`). `json.dump` and the result dict fail on them. Wrap every .NET number in `int()` or `float()` before you put it in `result` or pass it to `json.dump`. Scope note: issue #84 reports the failure for `Color.Red`. Whether it fails on every .NET numeric type is not verified.
-- Do not read a type name with `.Name` on IronPython. It raises `AttributeError` on some types (filled region types, floor types, group types, views). Read with the `element_name` helper in "Script patterns" (references/script-patterns.md). It reads `SYMBOL_NAME_PARAM` first and works on IronPython and CPython. `DB.Element.Name.GetValue(t)` alone fails on CPython and failed once on IronPython. Write: `DB.Element.Name.SetValue(t, name)`. The issue #84 field report used `DB.Element.Name.__set__(t, name)`.
+- Do not read a type name with `.Name` on IronPython. It raises `AttributeError` on some types (filled region types, floor types, group types, views, view family types). Read with the `element_name` helper in "Script patterns" (references/script-patterns.md). It reads `SYMBOL_NAME_PARAM` first and works on IronPython and CPython. `DB.Element.Name.GetValue(t)` alone fails on CPython and failed once on IronPython. Write: `DB.Element.Name.SetValue(t, name)`. The issue #84 field report used `DB.Element.Name.__set__(t, name)`.
 - Non-ASCII text in IronPython results fails serialization (`ResultSerializationError: 'unknown' codec`). If element names or pattern names might contain non-ASCII characters (e.g. `°`), escape strings or use `engine="cpython"`.
+- Some dimension type names read as an empty string through `SYMBOL_NAME_PARAM` (issue #84). Not verified: fall back to `DB.Element.Name.GetValue(t)` on an empty `SYMBOL_NAME_PARAM` read for a dimension type.
 - Revit element names reject square brackets `[` and `]`, plus `\ : { } | ; < > ? ` ~`. Use parentheses `()` or prefixes like `DRAFT_`.
 - CAD link status on cloud (ACC / Autodesk Docs): `CADLinkType.IsExternalFileReference()` returns `False` and `GetExternalFileReference()` throws. Call `CADLinkType.GetExternalResourceReferences()` instead of reporting cloud links as unreadable.
 - pyRevit policy command fallback: when `pyrevit configs agent policy ask` is not recognized, set `policy = "ask"` directly in `%APPDATA%\pyRevit\pyRevit_config.ini`, section `[agent]`.
@@ -187,11 +219,13 @@ The two traps are in [references/mcp-output-traps.md](references/mcp-output-trap
 
 The checks that make such a read valid are in [references/read-another-model.md](references/read-another-model.md).
 
+## Brief for a Revit worker subagent
+
+A worker subagent does not get the session rules. When you brief one for Revit work, give it [references/worker-brief.md](references/worker-brief.md).
+
 ## Recipes
 
-- Natural-language element selection (issue #129): [references/recipes.md](references/recipes.md).
-- Auto-tag untagged elements in views (issue #133): [references/recipes.md](references/recipes.md).
-- Align and distribute annotation elements (issue #134): [references/recipes.md](references/recipes.md).
+In [references/recipes.md](references/recipes.md): natural-language element selection (issue #129), auto-tag untagged elements in views (issue #133), align and distribute annotation elements (issue #134).
 
 ## Query budget
 
@@ -243,42 +277,7 @@ result = {"out_path": inputs["out_path"], "count": len(rows)}
 
 ## `capture_view` (issues #85, #195, #255)
 
-### Arguments
-
-- **`capture_view` argument name**: pass `view` (view name or id), never `view_id` or `viewId`. The MCP tool ignores unknown arguments and silently captures the active view. Always verify that the returned `view_name` matches the requested view (`python plugins/revit/skills/am-revit-api-docs/scripts/mcp_guards.py`).
-- **Always pass `view`.** The default is `active`. When the Project Browser has focus, the call fails with `view_not_supported: View '<name>' (ProjectBrowser) can't be exported as an image.`
-- **Sheets**: pass the sheet name, not the sheet number. A sheet number gives `view_not_found: No view named '<sheet number>'`.
-- **Colors**: a capture follows the Revit UI theme. See "A capture follows the Revit UI theme" in "MCP output traps" (references/mcp-output-traps.md).
-
-### Fallback order
-
-Do not give up the image check after one error. In one field session, the agent stopped the image checks after export errors and compared marks by grid coordinates only. Do these steps in this order, without a user turn:
-
-1. Call `capture_view` with `mode="export"` (the default) and the view name or id.
-2. If export fails with `internal_error: Internal error`, do not try export again on that view. The cause is not known. In one session, export failed 4 times: on a floor plan (by id and by name) and on a sheet.
-3. Open the view: call `uidoc.RequestViewChange(view)` in a `run_query`. Revit changes the view after the script ends.
-4. Call `show_elements` with the `ids` to check and `zoom: true`.
-5. Call `capture_view` with the same `view` and `mode="screen"`. This worked every time in that session. It fails with `view_obscured` when another application covers the view.
-
-Steps 3 and 4 change the active view and the selection. Tell the user in one line before you do them.
-
-`mode="viewport"` failed once with `capture_failed: ... could not be cropped to its on-screen region`. Its message tells you to use `export` or `screen`.
-
-### Blue in a capture
-
-What is known:
-
-- `mode="screen"` shows the view as the user sees it, with the selection. `show_elements` selects the elements that it shows (its default action is `select`). So the elements you showed have the selection color (blue by default).
-- The pyRevit `views` skill says that only `mode="screen"` shows the selection. The `capture_view` tool description says the same for `mode="viewport"`.
-- New tags can look blue right after a change (from `am-corner-guard`).
-- A dark Revit theme changes the colors (see "A capture follows the Revit UI theme" in references/mcp-output-traps.md).
-
-What is not known:
-
-- What a blue item is when it is not selected: the crop region, a new tag, or a theme shift. In 3 field sessions, the agent could not tell.
-- If `mode="export"` never shows the selection. No field session checked it.
-
-The rule: do not name a blue item from the image alone. Before the capture, write down the selected ids (the ids you gave `show_elements`). Call the blue items at those ids "selected". Check every other blue item in the model: the crop region with `view.CropBoxVisible`, new elements with the ids that the run created. If you cannot check an item, write "blue: not identified" one time. Do not repeat it in every summary.
+Arguments, the fallback order and the "blue in a capture" check: [references/capture-view.md](references/capture-view.md). Read it before the first `capture_view`.
 
 ## Element ids after a reload or a sync (issues #195, #255)
 
@@ -333,3 +332,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

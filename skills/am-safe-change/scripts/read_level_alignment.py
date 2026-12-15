@@ -50,7 +50,8 @@ def frame_evidence(document):
 
 def elevation(level, frame):
     native = float(level.ProjectElevation)
-    converted = native + frame["project_base_point_ft"][2]
+    # Live check (Revit 2026): Location.Point.Z = Level.ProjectElevation + offset, also with a moved base point.
+    converted = native
     if not finite(native) or not finite(converted):
         raise ValueError("A level has an invalid project elevation.")
     return converted

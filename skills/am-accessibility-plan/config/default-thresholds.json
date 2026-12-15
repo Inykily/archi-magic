@@ -23,6 +23,9 @@
   "default_wall_thickness_in": 8,
   "door_swing_toward_facing": true,
   "door_latch_toward_hand": true,
+  "clearance_scope_note": "Optional. Room-name patterns for the doors that get a clearance box when the user picks 'doors of named rooms'. A door is out when a room on either side matches the exclude pattern. It is in when a room on either side matches the include pattern. null means no limit. These are examples only. The user decides the scope against the code basis.",
+  "clearance_include_room_regex": "toilet|restroom|lactation|shower|stair|vestibule|lobby|corridor|classroom|conference|library|lounge",
+  "clearance_exclude_room_regex": "storage|closet|custodial|janitor|mechanical|electrical|server|back of house",
 
   "lift_room_regex": "elev|lift",
   "auto_link_lifts": false,

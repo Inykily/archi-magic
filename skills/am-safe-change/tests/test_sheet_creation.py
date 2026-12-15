@@ -397,3 +397,25 @@ def test_workbook_to_preview_rechecks_source_bytes_mapping_and_typed_values(tmp_
     result = subprocess.run(check, capture_output=True, text=True)
     assert result.returncode == 2 and "changed after review" in result.stderr
     source.close()
+
+
+def test_runtime_receipt_accepts_what_a_title_block_adds_with_a_sheet(sheet_host):
+    doc, main, request = sheet_host
+    baseline = json.loads(main(doc, {"request": request})["snapshot_json"])
+    plan = preview.compute(baseline)
+    receipt = json.loads(main(doc, {"mode": "apply", "plan": plan})["receipt_json"])
+    ids = [receipt["created"][0]["sheet_id"], receipt["created"][0]["title_block_id"]]
+    count = len(receipt["created"])
+    # Revit 2026 adds a revision schedule, viewports and a sketch plane with each sheet and touches one element.
+    extra = [str(9000 + number) for number in range(13 * count)]
+    record = runtime_record(receipt, "receipt_json", added=[item["sheet_id"] for item in receipt["created"]]
+                            + [item["title_block_id"] for item in receipt["created"]] + extra)
+    record["changes"]["modified_count"] = 1
+    record["changes"]["by_category"] = {"Sheets": count, "Title Blocks": count, "Viewports": 2 * count,
+                                        "(no category)": 11 * count + 1}
+    record["changes"]["added_count"] = 2 * count + len(extra)
+    record["mode"], record["decision"], record["approval"] = "modify", "committed", "user"
+    assert ids and preview.runtime_receipt(plan, record, "committed") == receipt
+    record["changes"]["by_category"]["Walls"] = 1
+    with pytest.raises(ValueError, match="exact reviewed"):
+        preview.runtime_receipt(plan, record, "committed")

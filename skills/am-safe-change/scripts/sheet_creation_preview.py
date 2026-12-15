@@ -322,6 +322,10 @@ def checked_run(record, outcome, *, mode=None):
     return changes
 
 
+# A title block can bring its own revision schedule, viewports and graphics style when a sheet is created.
+SHEET_SIDE_CATEGORIES = {"Sheets", "Title Blocks", "Viewports", "Schedules", "Schedule Graphics", "(no category)"}
+
+
 def runtime_receipt(plan, record, outcome):
     changes = checked_run(record, outcome, mode="dry_run" if outcome == "rolled_back" else "modify")
     receipt = read_payload(record, "receipt_json")
@@ -332,13 +336,17 @@ def runtime_receipt(plan, record, outcome):
         if "added" in changes and sorted(map(str, added)) != sorted(map(str, legacy_added)):
             raise ValueError("The runtime change record has conflicting addition lists.")
         added = legacy_added
+    pairs = len(ids) // 2
+    categories = changes["by_category"]
     if (not isinstance(added, list) or any(type(item) not in (int, str) for item in added)
-            or changes["added_count"] != len(added) or len(added) != len(ids)
-            or {element_id(str(item)) for item in added} != ids
-            or changes["modified_count"] or changes["deleted_count"]
-            or any(changes.get(field) for field in ("modified", "deleted", "modified_ids", "deleted_ids"))
-            or any(type(value) is not int or value <= 0 for value in changes["by_category"].values())
-            or sum(changes["by_category"].values()) != len(ids)):
+            or changes["added_count"] != len(added) or len(added) < len(ids)
+            or not ids <= {element_id(str(item)) for item in added}
+            or changes["modified_count"] > pairs or changes["deleted_count"]
+            or any(changes.get(field) for field in ("deleted", "deleted_ids"))
+            or any(type(value) is not int or value <= 0 for value in categories.values())
+            or sum(categories.values()) != len(added) + changes["modified_count"]
+            or not set(categories) <= SHEET_SIDE_CATEGORIES
+            or categories.get("Sheets") != pairs or categories.get("Title Blocks") != pairs):
         raise ValueError("The runtime changes differ from the exact reviewed sheet and title block additions.")
     return receipt
 

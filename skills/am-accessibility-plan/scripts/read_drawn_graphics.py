@@ -9,7 +9,8 @@ Run it after the real run (Keep or Discard). It reads each element by id and ret
 draw_plan.py verify compares this with the plan.
 
 result = {"status": "ok", "verification_json": "<ASCII JSON text>"}
-Runs under IronPython 2.7 and CPython 3 (no f-strings). Not verified live: tested with a fake Revit only.
+Runs under IronPython 2.7 and CPython 3 (no f-strings). Verified live (Revit 2026, pyRevit 7.0.0) for detail lines.
+A detail line has no Comments parameter, so its "key" is null. Not verified live: symbols and text notes.
 """
 import io
 import json

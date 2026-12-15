@@ -129,3 +129,50 @@ def test_bad_input(tmp_path):
 
 def test_find_missing_root(tmp_path):
     assert run_log.find_records(str(tmp_path / "none")) == []
+
+
+def test_unique_ids_stored_from_plain_map(tmp_path):
+    root = tmp_path / "runs"
+    uid_file = tmp_path / "unique-ids.json"
+    uid_file.write_text(json.dumps({"101": "abc-0001", "102": "abc-0002"}), encoding="utf-8")
+    assert append(root, "2026-12-04T10:00:00Z", created="101,102", unique_ids=str(uid_file)) == 0
+    rec = run_log.find_records(str(root), element_id=101)[0]
+    assert rec["unique_ids"] == {"count": 2, "map": {"101": "abc-0001", "102": "abc-0002"}}
+
+
+def test_unique_ids_from_read_values_result_in_envelope(tmp_path):
+    root = tmp_path / "runs"
+    uid_file = tmp_path / "reread.json"
+    inner = {"columns": ["ElementId"], "rows": [[7]], "unique_ids": {"7": "abc-0007"}}
+    uid_file.write_text(json.dumps({"status": "ok", "result": json.dumps(inner)}), encoding="utf-8")
+    assert append(root, "2026-12-04T10:00:00Z", changed="7", unique_ids=str(uid_file)) == 0
+    rec = run_log.find_records(str(root), element_id=7)[0]
+    assert rec["unique_ids"]["map"] == {"7": "abc-0007"}
+
+
+def test_unique_ids_capped_count_exact(tmp_path):
+    root = tmp_path / "runs"
+    uid_file = tmp_path / "unique-ids.json"
+    big = dict((str(i), "uid-%d" % i) for i in range(1, run_log.MAX_IDS + 6))
+    uid_file.write_text(json.dumps(big), encoding="utf-8")
+    assert append(root, "2026-12-04T10:00:00Z", created="1", unique_ids=str(uid_file)) == 0
+    rec = run_log.find_records(str(root), element_id=1)[0]
+    assert rec["unique_ids"]["count"] == run_log.MAX_IDS + 5
+    assert len(rec["unique_ids"]["map"]) == run_log.MAX_IDS
+    assert rec["unique_ids"]["map_truncated"] is True
+
+
+def test_unique_ids_bad_file(tmp_path, capsys):
+    root = tmp_path / "runs"
+    uid_file = tmp_path / "bad.json"
+    uid_file.write_text(json.dumps({"x": "abc"}), encoding="utf-8")
+    assert append(root, "2026-12-04T10:00:00Z", created="1", unique_ids=str(uid_file)) == 2
+    assert "bad --unique-ids entry" in capsys.readouterr().err
+    assert append(root, "2026-12-04T10:00:00Z", created="1",
+                  unique_ids=str(tmp_path / "missing.json")) == 2
+
+
+def test_no_unique_ids_key_without_flag(tmp_path):
+    root = tmp_path / "runs"
+    assert append(root, "2026-12-04T10:00:00Z", created="5") == 0
+    assert "unique_ids" not in run_log.find_records(str(root), element_id=5)[0]

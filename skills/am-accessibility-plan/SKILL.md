@@ -1,6 +1,13 @@
 ---
 name: am-accessibility-plan
 description: Use to prepare an accessibility plan from the open Revit model. Read only - it reads the rooms, doors, room boundaries and ramps of one or more levels, checks door clear widths, corridor width and door maneuvering clearance, finds rooms with no accessible door, and finds a simple route from the entrance to each room through doors, lifts and ramps that pass. It reports the results as a table and hands every drawing change (route lines, symbols, clearance boxes, room fills, legend, sheets) to am-safe-change. Use when the user asks "accessibility plan", "accessible route", "check door clearances", "wheelchair turning space", "ADA plan", "which doors are too narrow". NOT a code review and NOT a code decision - the user supplies the code values. NOT for room areas (use am-area-report), NOT for general model checks (use am-model-health), and NOT for changing the model (use am-safe-change).
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change am-pdf-set-compile"
 ---
 
 # am-accessibility-plan
@@ -19,6 +26,7 @@ It answers these questions from the model: which doors are too narrow, which roo
 - `scripts/draw_plan.py`: makes the draw plan from the read, the check result and the user's choices. It also makes the SVG preview and verifies a run against the plan. It runs on this computer, with no Revit.
 - `scripts/apply_accessibility_graphics.py`: draws the plan on the pilot plan view (run with `run_modify`, only through `am-safe-change`). It only adds new elements.
 - `scripts/read_drawn_graphics.py`: reads the drawn elements back by id (run with `run_query`).
+- `scripts/read_detail_lines.py`: reads the detail lines of one line style in one plan view into `lines.json` (run with `run_query`). Use it for boxes the user drew by hand.
 
 **Script loader.** Do not read or retype any of these scripts. Pass this short loader as `script`. Replace `<skill dir>` with the absolute path of this skill's folder and `<script>` with the file name:
 ```python
@@ -32,6 +40,7 @@ exec(compile(src, p, "exec"), globals())
 - If the loader fails (for example, the runtime cannot read the file), do not retype the script. For a `run_query` script, run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\<script>" --mode=query --revit=<year>`. For a `run_modify` script, stop and tell the user. Do not run a model change outside `run_modify`.
 - Use the same loader for the dry run and for the real run. Do not edit the file between the two runs.
 - `recipes/accessibility-plan.md`: the full set (route, symbols, clearances, accessible rooms, legend, sheets) and which `am-safe-change` recipe does each drawing step.
+- `recipes/assembly-seating.md`: read only. Counts the fixed seats per assembly room (also when the seats are in a linked model), compares the count with the ratio table that the user supplies, and lists the wheelchair-space marks already drawn. Not verified in a live Revit. It holds no code value.
 
 ## Before you start
 
@@ -59,15 +68,20 @@ exec(compile(src, p, "exec"), globals())
    - Lift rooms with the same number or name on different levels show as suggestions. The route uses them only when `auto_link_lifts` is `true` in the thresholds copy. Ask the user before you set it.
    - Add `--json` for JSON. Exit code 2 means bad input: read the message.
 5. **Report.** Show the tables from the output in chat, then add what the checks do not cover:
+   - A door in a curtain panel has no location point. The read then uses the origin of the door instance, or the center of its bounding box. `location_source` in the read shows which one. Verified in Revit 2026: the origin gives the right point. The bounding-box fallback is weak for curtain doors, because the box can be a degenerate point away from the origin. Check one such door in the model.
    - Door clear width: doors that fail, are unknown (no width in the model), or are excluded (revolving doors and turnstiles are never a route).
    - Rooms with no accessible door: `NO_DOOR` (an open space, or a missing door) and `ONLY_FAILING` (doors exist but none passes).
    - Route from the entrance: `REACHABLE` with the room path and the door marks; `BLOCKED` with the doors that fail on the only route; `NO_ROUTE` when no chain of doors links the room.
    - Corridor width: PASS, FAIL or UNKNOWN for each room whose name matches the corridor pattern. The width is the smallest distance between two facing boundary segments. It does not count furniture, columns that are not in the boundary, or door swings into the corridor.
-   - Door maneuvering clearance: PASS, FAIL or UNKNOWN for each door, with the pull side and the push side shown. The check puts a clear floor rectangle on each side and tests that it lies inside the room boundary. It does not see furniture, other door swings or hardware. The side of the swing and the latch side come from `door_swing_toward_facing` and `door_latch_toward_hand`. Nobody has checked these two settings in a live Revit. Compare one door in the model with the table before you trust it.
+   - Door maneuvering clearance: PASS, FAIL or UNKNOWN for each door, with the pull side and the push side shown. The check puts a clear floor rectangle on each side and tests that it lies inside the room boundary. Each box starts at the wall face. The check moves the start out to the room boundary when half the host wall thickness falls inside a deep wall or a curtain-wall mullion, and it never moves the start in. Report the count of moved boxes. Report each box that still overlaps a wall at its start edge. The room boundary is a stand-in for the face, so check one curtain-wall door in the model. It does not see furniture, other door swings or hardware. The side of the swing and the latch side come from `door_swing_toward_facing` and `door_latch_toward_hand`. Nobody has checked these two settings in a live Revit. Compare one door in the model with the table before you trust it. Reading the swing arc of each door and comparing it with the two settings is not done: not verified.
    - Lifts and ramps: the route table names each lift or ramp it uses. A ramp joins the rooms that hold its two ends. Its slope is checked against the maximum (UNKNOWN when the slope is not readable, and an UNKNOWN ramp blocks the route). The tables show if a ramp is from the host or from a link. Show the lift suggestions that the route did not use.
    - Say "not a code review" in the summary. Say that the width is the nominal width minus an example deduction.
    - List what the checks do not look at: furniture, thresholds and level changes, hardware, turning space, stairs, lift car size, ramp landings and edge protection. Name each one that matters for the plan.
-6. **Ask what to draw.** Show the draw list from `recipes/accessibility-plan.md`. Ask which parts the user wants. Four parts have scripts in this skill: route lines, door clearance boxes, accessibility symbols and a legend, on one pilot plan view. Section B1 of the recipe gives the steps. Every change goes through `am-safe-change`: preview, dry run, Keep or Discard, re-read. Do not run `apply_accessibility_graphics.py` outside that flow. The other parts (view template, room fills, sheets) have no script. Follow the 8 steps of `am-safe-change` for them.
+6. **Ask what to draw.** Show the draw list from `recipes/accessibility-plan.md`. Ask which parts the user wants. Four parts have scripts in this skill: route lines, door clearance boxes, accessibility symbols and a legend, on one pilot plan view. Section B1 of the recipe gives the steps. Before you compute any door clearance box, ask the door scope with AskUserQuestion. Ask it before you work on more than one level. Options:
+   - **Route doors only (Recommended)**: boxes only at doors on a drawn route (`clearance_doors` = `route`).
+   - **All doors**: a box at every door (`clearance_doors` = `all`).
+   - **Doors of named rooms**: doors that the room names select (`clearance_doors` = `rooms`). Show the two patterns `clearance_include_room_regex` and `clearance_exclude_room_regex` from the thresholds copy. The user confirms or changes them. A door is out when a room on either side matches the exclude pattern. It is in when a room on either side matches the include pattern.
+   A reviewer who writes "all doors" makes a request. It is not a code finding. The user decides the scope against the code that the user named. If boxes already exist in a line style, ask for the style name. Then run `python scripts/draw_plan.py match` to derive the sizes (see the recipe, section B1). Every change goes through `am-safe-change`: preview, dry run, Keep or Discard, re-read. Do not run `apply_accessibility_graphics.py` outside that flow. The other parts (view template, room fills, sheets) have no script. Follow the 8 steps of `am-safe-change` for them.
 
 ## What went wrong in earlier real use
 
@@ -76,6 +90,7 @@ exec(compile(src, p, "exec"), globals())
 - A double door can have two narrow leaves. One leaf then gives about half the width. The check uses one leaf for doors whose family or type name says double or pair. A measured `clear_width_in` on a door overrides this.
 - Some rooms had a door that opens into an office, not into a corridor. They had no route from the public corridor. The route check finds these.
 - The turning space size changes between code editions. Ask the user which size to draw. Do not copy it from an old family.
+- In earlier real use, 90 of 154 clearance boxes started inside a curtain-wall mullion or a wall. A second change moved 106 of 154 boxes to the wall face. No step asked where a box starts. Start each box at the wall face (at the mullion face for a curtain-wall door), and report the boxes that still overlap a wall in the dry run.
 - A new view template can hide the detail items that carry the new symbols. Follow the plan-graphics checklist in `am-safe-change` after each drawing step.
 - A legend made as a drafting view is not a legend. Ask the user whether the legend must be a real legend view.
 - Notes and a legend that an AI wrote need a review by the project architect or the code consultant before issue.
@@ -88,6 +103,10 @@ exec(compile(src, p, "exec"), globals())
 - Corridor width and door maneuvering clearance are partly covered. They are estimates from the room boundary and the door orientation. They do not see furniture, columns that are not in the boundary, door swings or hardware.
 - Lifts and ramps are partly covered. Lifts in the model are rooms that the name pattern finds. A lift or a ramp that the model does not show must come from `--link`. Ramps in loaded links are read. Ramps in links that are not loaded are listed as skipped and are not read. Add them with `--link`.
 - Policy documents (surveys, remediation schedules). They are not drawings.
+
+## Hand-off
+
+After the report, write one `findings` hand-off for `am-safe-change` and `am-pdf-set-compile`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
 
 ## House rules (all am-* skills)
 
@@ -134,3 +153,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

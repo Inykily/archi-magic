@@ -1,6 +1,13 @@
 ---
 name: am-material-audit
 description: Read-only audit of Revit materials whose names start with a prefix you give (for example "Floor Finish"), through the pyRevit Agent Runtime. Lists each material with its Shading color, Transparency, Surface Pattern foreground and background (pattern name and RGB color) and Cut pattern, all in RGB by default, and flags duplicates (two materials with the same colors) and low pattern contrast (foreground too close to background). Detects unused materials with a scoped check (compound-structure layers of floor, wall, roof and ceiling types, then family materials) and reports what it did not check, so "which Floor Finish materials are unused" gets an answer without a full-model scan. Use when the user asks "which materials are unused", "list materials by name", "material colors", "material audit", "audit table", "what is the shading color of", or for a material cleanup before a purge. Also audits texture image paths in appearance assets: missing files, Autodesk library resolution, and empty or unreadable assets. Use when the user asks about missing textures or texture paths. Also estimates embodied carbon from material volumes and a user factor table. NOT for changing materials (use am-safe-change; texture repaths use its repath-texture-images recipe), NOT for whole-model health (use am-model-health), and NOT for Rhino materials.
+metadata:
+  layer: "L2"
+  app: "revit"
+  mode: "read"
+  consumes: ""
+  produces: "findings"
+  next: "am-safe-change"
 ---
 
 # am-material-audit
@@ -24,7 +31,7 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
   - The result has `scriptVersion`. Compare it with `SCRIPT_VERSION` near the top of the file. If they differ, the run used another copy. Stop and tell the user.
   - If the loader fails (for example, the runtime cannot read the file), run the file with the CLI: `pyrevit agent run "<skill dir>\scripts\read_materials.py" --mode=query --revit=<year>`. Do not retype the script.
 - The script runs on IronPython 2.7 (no f-strings). It reads ElementIds with `.Value` (Revit 2024+) and falls back to `.IntegerValue`.
-- If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait 20 to 30 seconds and try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
+- If Revit answers `revit_busy`, read the open windows in the error first. If it names a dialog, stop. Tell the user which dialog blocks Revit, in plain words. Do not try again. Do not close windows. If it names another agent run or another client instead, wait with a background command or the tool's own wait feature, or ask the user to finish the Revit action (never a foreground sleep: Claude Code blocks it), then try again. Try at most 8 times, then stop and report. If the error names no windows, call `get_context` once, then stop and ask the user what is open in Revit.
 - If `list_revit_instances` returns an empty list after a pipe or connection error, Revit closed. Tell the user unsaved work may be lost. Offer to run `am-revit-crash-doctor` once Revit is closed. If `get_context` fails because no Revit answers, treat it the same way.
 - If `result.error` is `no_project_document`, ask the user to open a project model (not a family) and run again.
 - If `result.error` is `no_prefix`, ask the user for the name prefix.
@@ -33,7 +40,7 @@ It drives the `pyrevit` MCP tools (the pyRevit Agent Runtime). If those tools ar
 
 ## What the script returns
 
-`result` is JSON: `prefix`, `model`, `revit_year`, `timestamp`, `path`, `matched`, `materials[]`, `used_in_type_structure[]`, `used_in_family[]`, `type_structure_checked{}`, `not_checked[]`.
+`result` is JSON: `prefix`, `model`, `revit_year`, `timestamp`, `path`, `matched`, `materials[]`, `used_in_type_structure[]`, `used_in_family[]`, `used_in_segment[]`, `type_structure_checked{}`, `segments_checked{}`, `not_checked[]`.
 
 Each material has `id`, `name`, `shading` (`{r, g, b}` or null), `shading_from_render_appearance`, `transparency` (0-100), `surface_foreground` and `surface_background` (`pattern`, `pattern_id`, `color`), and `cut_foreground` / `cut_background` (same shape, or null when the material has no cut pattern).
 
@@ -41,12 +48,15 @@ The Shading color is the Graphics color from the Materials dialog. When `shading
 
 ## How "unused" is found (scoped check)
 
-The script does NOT scan the full model. It checks two places only, in this order:
+The script does NOT scan the full model. It checks three places only, in this order:
 
 1. Compound-structure layers of floor, wall, roof and ceiling types. `type_structure_checked` counts the types it looked at.
 2. Material parameters of family types (FamilySymbol parameters of type Material).
+3. Pipe segments (and duct segments, when the Revit build has that class). A segment keeps its material in `Segment.MaterialId`, not in a parameter, so the parameter check in place 2 cannot see it. `segments_checked` counts the segments it read. Verified in Revit 2026: the pipe segment read works. Revit 2026 has no `DuctSegment` class, so the script skips it and `not_checked` says so. If a segment class cannot be loaded in the Revit session, `not_checked` says so.
 
-A material is "unused" when it is in neither place. The result lists what the check did NOT cover in `not_checked`: materials on model elements directly, painted faces, linked models, in-place families, and appearance or material assets. Say this list when you report unused materials, so the user knows the answer is scoped, not complete.
+A material is "unused" when it is in none of these places. The result lists what the check did NOT cover in `not_checked`: materials on model elements directly, painted faces, linked models, in-place families, appearance or material assets, and any other reference that is not a parameter (only segments are read). Say this list when you report unused materials, so the user knows the answer is scoped, not complete.
+
+Before a user deletes a material, run a dependent-elements check on each material (`GetDependentElements`). The purge recipe of `am-safe-change` has this step. A "used" result from this skill is reliable. An "unused" result is a candidate, not a proof. `GetDependentElements` on a material does not list the wall or floor types that use it in their layers (verified in Revit 2026). It cannot prove that a material is unused.
 
 ## Step 1: Ask for the prefix (only if the user did not say)
 
@@ -90,10 +100,14 @@ A schedule shows live values. A snapshot table shows a dated copy with flags. Us
 ## Step 3: Report
 
 1. Answer the user's question first. For "which materials are unused", list the unused names, then the scoped-check warning.
-2. Show the table: one row per material with name, Shading color (RGB), Transparency, Surface foreground pattern and color, Surface background pattern and color, Cut pattern if present, Used (type structure / family / unused), and Flags (duplicate group, low contrast, color from render appearance).
+2. Show the table: one row per material with name, Shading color (RGB), Transparency, Surface foreground pattern and color, Surface background pattern and color, Cut pattern if present, Used (type structure / family / pipe/duct segment / unused), and Flags (duplicate group, low contrast, color from render appearance).
 3. List each duplicate group and each low-contrast material.
 4. Always state what the check did NOT cover (`not_checked`).
 5. Offer to select the unused materials in Revit with `show_elements`, using the `ids` of one row. `show_elements` changes the user's selection and view, so offer it; do not do it unasked.
+
+## Hand-off
+
+After the color audit or texture-path audit report, write one `findings` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
 
 ## Texture-path audit (new mode)
 
@@ -209,3 +223,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

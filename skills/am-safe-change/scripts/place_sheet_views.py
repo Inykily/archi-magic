@@ -67,9 +67,11 @@ def sheet_rect(sheet):
         outline.Dispose()
 
 
-def graphic_rect(graphic, sheet):
+def graphic_rect(graphic, sheet, *, optional=False):
     box = graphic.get_BoundingBox(sheet)
     if box is None:
+        if optional:
+            return None  # for example an empty title block revision schedule: it occupies no sheet area
         raise ValueError("A sheet graphic has no measurable bounds.")
     try:
         lo, hi = box.Min, box.Max
@@ -215,7 +217,9 @@ def read_snapshot(document, request, *, excluded=frozenset(), placed_pairs=froze
                         and not item.IsTitleblockRevisionSchedule and item.SegmentIndex == -1):
                     row["placements"].append(placement_state(document, sheet, item))
                 elif str(item.GetType().Name) != "ExtentElem":
-                    row["obstacles"].append({"id": identifier, "rectangles_ft": [graphic_rect(item, sheet)]})
+                    rectangle = graphic_rect(item, sheet, optional=True)
+                    if rectangle is not None:
+                        row["obstacles"].append({"id": identifier, "rectangles_ft": [rectangle]})
         finally:
             collector.Dispose()
         for name in ("placements", "obstacles"):
@@ -283,10 +287,14 @@ def apply(document, plan, *, dry_run=False, approved_dry_run=None):
                 return
             added = event.GetAddedElementIds()
             modified, deleted = event.GetModifiedElementIds(), event.GetDeletedElementIds()
-            if added.Count != len(steps) or modified.Count or deleted.Count:
+            # Revit also touches each destination sheet, each source view and a few internal tracking elements.
+            touched = {step["sheet_id"] for step in steps} | {step["view_id"] for step in steps}
+            if (added.Count != len(steps) or deleted.Count or any(
+                    element_key(item) not in touched and type(document.GetElement(item)).__name__ != "Element"
+                    for item in modified)):
                 events.append(None)
                 return
-            events.append(({element_key(item) for item in added}, set(), set()))
+            events.append(({element_key(item) for item in added}, {element_key(item) for item in modified}, set()))
         except Exception:
             events.append(None)
 

@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
 # Place corner guards and CG keynote tags on one floor finish plan.
 # Corners come from WALLS (not room boundaries). See "Placement rules" in SKILL.md.
-# Run with run_modify (dry_run first). Needs `inputs`:
+# Run with run_modify (dry_run first). Set the run "workspace" to the am-safe-change skill's
+# scripts folder: the placement imports dry_run_content from there (issue #256) and the result
+# holds "content" for `dry_run_checks.py content` in that folder. Counts alone are not a
+# check: guards at the wrong height, empty tag text and shared leader ends pass a count check.
+# Needs `inputs`:
 #   view_id        int   target floor finish plan (a ViewPlan)
 #   src_view_id    int   view that holds the template guard and its tag
 #   tpl_tag_id     int   one existing single-guard keynote tag (the template)
@@ -425,6 +429,8 @@ class ObstacleGrid(object):
 
 
 def run_placement():
+    # Import before the transaction: a wrong workspace fails here, before any change.
+    import dry_run_content
     tpl_tag = doc.GetElement(DB.ElementId(System.Int64(inputs["tpl_tag_id"])))
     tpl_guard = doc.GetElement(list(tpl_tag.GetTaggedLocalElementIds())[0])
     src = doc.GetElement(DB.ElementId(System.Int64(inputs["src_view_id"])))
@@ -585,6 +591,7 @@ def run_placement():
 
     # One tag per group: copy the template tag, re-point it, set head and leader ends.
     ntags = 0
+    tag_ids = []
     unresolved = 0
     aligned_n = 0
     not_free = 0
@@ -615,6 +622,7 @@ def run_placement():
                 tg.SetLeaderEnd(DB.Reference(i), i.Location.Point)
             obstacles.add(box_at(h))
             heads.append(h)
+            tag_ids.append(tid.Value)
             ntags += 1
             if al:
                 aligned_n += 1
@@ -624,12 +632,18 @@ def run_placement():
                 break
     doc.Delete(t0.Id)
     doc.Delete(g0.Id)
+    # Content for the dry-run checks (issue #256), read inside the transaction: each new
+    # guard against the target view range and crop region, each new tag for empty text
+    # and for a leader end far from its guard or shared with another tag.
+    content = dry_run_content.collect(doc, inputs["view_id"],
+                                      [inst.Id.Value for inst, _ in new], tag_ids=tag_ids)
     t.Commit()
     sizes = {}
     for g in groups:
         sizes[len(g)] = sizes.get(len(g), 0) + 1
     return {"guards": len(new), "tags": ntags, "guards_per_tag": sizes, "aligned_tags": aligned_n,
-            "leader_not_free": not_free, "unresolved_overlap": unresolved, "errs": errs[:3]}
+            "leader_not_free": not_free, "unresolved_overlap": unresolved, "errs": errs[:3],
+            "content": content}
 
 
 if inputs.get("candidates_only"):

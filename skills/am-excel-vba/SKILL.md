@@ -1,6 +1,13 @@
 ---
 name: am-excel-vba
 description: Read, check and safely edit the VBA macros in an Excel macro workbook (.xlsm, .xlsb, .xlam, .xls) that architects use beside Revit, for example a keynote master or a sheet list. It finds the workbook in shallow folders, prints every VBA module without Excel and without extra packages, flags modules without Option Explicit and likely undeclared variables, previews each code edit as a diff, and applies an approved edit to a new copy in a hidden Excel with macros disabled, then reads the copy back. It never changes the source workbook and never changes Excel security settings. Use when the user asks "fix my Excel macro", "Compile error Variable not defined", "show the VBA code in this workbook", "dump the macros", "check this xlsm for errors", or "edit the VBA in this workbook". NOT for Excel cell data or tables (use am-markup-intake for a project document, or the xlsx skill), NOT for keynote text files (use am-shared-text-check), and NOT for Revit model changes (use am-safe-change).
+metadata:
+  layer: "L1"
+  app: "office"
+  mode: "write"
+  consumes: ""
+  produces: ""
+  next: ""
 ---
 
 # am-excel-vba
@@ -168,3 +175,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

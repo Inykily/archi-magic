@@ -181,3 +181,34 @@ def test_command_line_bad_start_exits_2():
     out = run_cli(str(FIXTURES / "plan_basic.json"), "--level", "Level 1", "--start", "999")
     assert out.returncode == 2
     assert "999" in out.stderr
+
+
+def test_clearance_scope_is_none_without_patterns(data, cfg):
+    rows = ac.door_clearances(data["doors"], data["rooms"], cfg)
+    assert cfg["clearance_include_room_regex"] is not None  # the example file holds example patterns
+    cfg["clearance_include_room_regex"] = cfg["clearance_exclude_room_regex"] = None
+    rows = ac.door_clearances(data["doors"], data["rooms"], cfg)
+    assert all(r["scope"] is None for r in rows)
+
+
+def test_clearance_scope_exclude_wins_and_include_needs_a_match(cfg):
+    rooms = {"1": {"name": "Corridor"}, "2": {"name": "Toilet"}, "3": {"name": "Open Office"},
+             "4": {"name": "Storage Room"}, "5": {"name": "Classroom"}, "6": {"name": "Lounge"}}
+    cfg["clearance_include_room_regex"] = "toilet|classroom|stair"
+    cfg["clearance_exclude_room_regex"] = "storage|office"
+
+    def scope(a, b):
+        return ac.clearance_scope({"from_room": a, "to_room": b}, rooms, cfg)
+    assert scope(1, 2) == "in"      # toilet off a corridor
+    assert scope(1, 3) == "out"     # office is excluded
+    assert scope(5, 4) == "out"     # storage off a classroom: exclude wins
+    assert scope(1, 6) == "out"     # no side matches the include pattern
+    assert scope(None, 2) == "in"   # to the outside, with a toilet
+    assert scope(None, None) == "in"  # no room names at all: kept, can be an entrance
+
+
+def test_clearance_scope_patterns_must_be_valid_regex(tmp_path):
+    bad = tmp_path / "t.json"
+    bad.write_text(json.dumps(dict(ac.load_config(), clearance_include_room_regex="(")), encoding="utf-8")
+    with pytest.raises(ac.InputError):
+        ac.load_config(str(bad))
