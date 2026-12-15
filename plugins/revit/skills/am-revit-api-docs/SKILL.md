@@ -65,7 +65,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `invalid_params` with `'script' is required` (2 sessions) | The argument was named `code` | Name it `script`. See the sample query skeleton below. |
 | `invalid_params: 'name' is required.` from `lookup_revit_api` | The argument was named `query` | Name it `name`: `lookup_revit_api(name="Wall.Create")`. |
 | `skill_not_found: No skill named ''` from `get_skill` | The argument was named `skill`. The server text `get_skill("revit-scripting")` does not show the argument name. | Name it `name`: `get_skill(name="revit-scripting")`. |
-| `ResultSerializationError` (13 sessions) | Non-ASCII text in `result` (for example `°`, `é`), a .NET `long` (`39L`), or a non-string dict key | Escape text to `\uXXXX` or use `engine="cpython"`. On CPython, read names with `element_name` (see "Script patterns" in references/script-patterns.md). Wrap numbers in `int()` or `float()`. Use string keys. |
+| `ResultSerializationError` (13 sessions) | Non-ASCII text in `result` (for example `°`, `é`), a .NET `long` (`39L`), or a non-string dict key | Escape text to `\uXXXX` or use `engine="cpython"`. On CPython, read names with `element_name` (see "Script patterns" in references/script-patterns.md). Wrap numbers in `int()` or `float()`. Use string keys. `json.dumps(..., ensure_ascii=True)` does not fix this on its own (issue #84): escape or replace the non-ASCII characters in the string itself before it goes into `result`, not only inside a `json.dumps` call elsewhere in the script. |
 | `TypeError: 39L is not JSON serializable` (4 sessions), or `<n>L is not JSON serializable` from `json.dumps` | Revit 2026 returns .NET `long` values. `ElementId.Value` is one of them. | `int(x)` before you put it in `result` or in `json.dumps`. For a JSON file of ids: `[int(e.Id.Value) for e in elements]`. |
 | A traceback that names line 1 (for example `from pyrevit.api import DB` or `import System`) | IronPython: the script has a bare `except:` or an `except BaseException:`. The runner then reports every line as line 1. | Use `except Exception:`. See "Find the failing line" in references/script-patterns.md. |
 | `status: ok` and `decision: committed`, but `failures` has an entry with severity `Error` | Revit kept the change and reported an error | Do not report success. See "Committed with an error" in references/script-patterns.md. |
@@ -74,6 +74,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `status: error` with `error.type: other_document_modified` from a read-only script that opened another model (issue #276) | Add-ins changed the document when it opened. The script did not change it. | See "Read another model: add-ins change it on open" in references/read-another-model.md. |
 | `revit_failure: Revit rolled back <n> transaction(s) because of errors` in a dry run that tried to resolve an Error (issue #418) | The runtime rolls back every transaction that ends with an Error, even after the script resolves it. A dry run cannot show what an Error resolution would delete. | Do not resolve the Error. In the `FailuresPreprocessor`, read `GetFailingElementIds()`, `GetAdditionalElementIds()` and `HasResolutionOfType(FailureResolutionType.DeleteElements)`. Report the ids as "would delete". See "Read what a failure would delete" in references/legend-components.md. |
 | `AttributeError` for `GetDefaultResolutionType` | The method does not exist. | Use `GetCurrentResolutionType()` on the `FailureMessageAccessor`. |
+| `rollback_incomplete` in the run result (issue #84) | The script read an id or a property of an element after `doc.Delete` removed it, in the same run | Do not read an element after `doc.Delete(id)` deletes it. Re-collect the elements you still need, after the delete, instead of reusing the old reference. |
 
 ### Element ids and numbers
 
@@ -87,6 +88,7 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | `TypeError: CreateInstance() takes no arguments (1 given)` | The script made an Int64 from the type of a value (`<id>.Value.GetType()(n)`) to avoid `import System` | `from System import Int64`, then `DB.ElementId(Int64(n))`. |
 | `InvalidOperationException: This operation is not valid for when the revision numbering is per sheet.` from `Revision.RevisionNumber` (issue #138) | The project numbers revisions per sheet, so a revision has no single number | Do not read `RevisionNumber`. Read `SequenceNumber`, `RevisionDate`, `Description`, `Issued` and `Visibility`. Read the number on one sheet with `ViewSheet.GetRevisionNumberOnSheet(revision_id)`. |
 | `GetModelUpdatesStatus() takes exactly 2 arguments` | It needs the document and an element id | There is no one-call "model has unsynced changes" check. Do not promise one. |
+| `AttributeError: 'ScheduleFieldId' object has no attribute 'Value'` (issue #84) | `ScheduleFieldId` has `.IntegerValue`, not `.Value` (the opposite of `ElementId` in 2026) | Use `.IntegerValue`, wrapped in `int()`. |
 
 ### Names, rooms, locations and categories
 
@@ -129,6 +131,17 @@ Search these tables for the exact error text. A row that starts with "No error" 
 | No error: `GetModelUpdatesStatus` says `NotYetInCentral` for elements that central already has | The broken local did not record its last sync, so the status is stale | Do not trust it in a broken local. Compare a UniqueId and geometry map against a new local before you copy (same recipe). |
 | No error: `WorksharingUtils.GetWorksharingTooltipInfo` shows the current user as `Creator` for every element | The document is a Save As copy. Save As made it a new file-based central and reset the creator. | Read `Creator` and `LastChangedBy` only in a local of the live central, never in a Save As copy. Not verified: the same after Detach from Central. |
 
+### Setters the Revit UI must do, not a script (issue #84)
+
+These setters fail or roll back when a script tries them. Check first, then tell the user to do the step in Revit instead of retrying. Not verified: the exact Revit dialog name for each one; the field report only confirms the script-side failure.
+
+| Setter | What the script sees | Fix |
+|---|---|---|
+| Rename a project parameter (`ParameterElement.Name = ...`) | The run fails or rolls back. | Tell the user to rename it in Revit (Manage tab, project parameters). |
+| Rename an area scheme | The run fails or rolls back. | Tell the user to rename it in Revit (the area scheme settings). |
+| Delete a workset when `WorksharingUtils.CanDeleteWorkset` returns `False` | The delete is refused. | Check `CanDeleteWorkset` before the dry run. If `False`, tell the user to move the workset's elements first, or delete it from Revit's Worksets dialog. |
+| Set a view parameter that a view template controls | The dry run fails (one field case: 32 views failed on the first dry run). | Check `View.ViewTemplateId` and whether the parameter is `IsReadOnly` before the dry run. If a template controls it, tell the user which views and which parameter, and that the change needs the Revit UI (the view template, or that view's excluded parameters). |
+
 ### Python
 
 | Error text you see | Cause | Fix |
@@ -167,6 +180,7 @@ These changes broke real queries. Check them first when a query fails on Revit 2
 - Revit 2026 returns .NET numbers in results (for example a `Byte` from `Color.Red`, or a `long` from `ElementId.Value`). `json.dump` and the result dict fail on them. Wrap every .NET number in `int()` or `float()` before you put it in `result` or pass it to `json.dump`. Scope note: issue #84 reports the failure for `Color.Red`. Whether it fails on every .NET numeric type is not verified.
 - Do not read a type name with `.Name` on IronPython. It raises `AttributeError` on some types (filled region types, floor types, group types, views). Read with the `element_name` helper in "Script patterns" (references/script-patterns.md). It reads `SYMBOL_NAME_PARAM` first and works on IronPython and CPython. `DB.Element.Name.GetValue(t)` alone fails on CPython and failed once on IronPython. Write: `DB.Element.Name.SetValue(t, name)`. The issue #84 field report used `DB.Element.Name.__set__(t, name)`.
 - Non-ASCII text in IronPython results fails serialization (`ResultSerializationError: 'unknown' codec`). If element names or pattern names might contain non-ASCII characters (e.g. `°`), escape strings or use `engine="cpython"`.
+- Some dimension type names read as an empty string through `SYMBOL_NAME_PARAM` (issue #84). Not verified: fall back to `DB.Element.Name.GetValue(t)` on an empty `SYMBOL_NAME_PARAM` read for a dimension type.
 - Revit element names reject square brackets `[` and `]`, plus `\ : { } | ; < > ? ` ~`. Use parentheses `()` or prefixes like `DRAFT_`.
 - CAD link status on cloud (ACC / Autodesk Docs): `CADLinkType.IsExternalFileReference()` returns `False` and `GetExternalFileReference()` throws. Call `CADLinkType.GetExternalResourceReferences()` instead of reporting cloud links as unreadable.
 - pyRevit policy command fallback: when `pyrevit configs agent policy ask` is not recognized, set `policy = "ask"` directly in `%APPDATA%\pyRevit\pyRevit_config.ini`, section `[agent]`.
