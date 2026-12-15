@@ -22,7 +22,7 @@ A pass of `extend_check.py` proves only that the original pixels are unchanged. 
 
 ## Recipe 2: one still from a video
 
-Use it when the user wants a picture from an animation, for example a camera pan. Offer the single best frame first. Offer a stitched pan only as an option.
+Use it when the user wants a picture from an animation, for example a camera pan. Ask the user for a source render or a source frame first. Stitching a video pan into one image is unreliable. A pan has perspective, so the frames do not line up. Offer the single best frame first. Offer a stitched pan only as an option, and only if no source image exists.
 
 1. Find the tools that exist. Run `ffmpeg -version`. Run `py -3 -c "import cv2"`, `py -3 -c "import av"` and `py -3 -c "import imageio"`. If one tool works, use it for single frames at the given times. Do not install a package without the user's yes.
 2. If no tool exists, use a headless browser. Edge and Chrome both have a headless mode. Not verified: the video codec must be one that the browser plays (H.264 MP4 and WebM usually play in Edge and Chrome). Say so if the video does not play.
@@ -30,7 +30,7 @@ Use it when the user wants a picture from an animation, for example a camera pan
 4. Write a small page with a `<video>` element, a canvas of the video size, and a list of times. For each time: set `video.currentTime`, wait for the `seeked` event, call `ctx.drawImage(video, 0, 0)`, and read `canvas.toDataURL("image/png")`. Save each frame as a PNG in the work folder. Name the file with the time.
 5. Take the frames at the times the user gives. If the user gives no time, take a frame every second, show them as a contact sheet, and ask which one is best. Offer that frame first.
 6. Check each frame with `image_check.py` (size, resolution, grey band). A video is often smaller than the page needs. Say the DPI before the frame goes into the storyboard.
-7. Stitching a pan is an option, not the default. Say before you start: a pan with parallax (near and far objects shift by different amounts), moving objects, a change of light or a zoom will not stitch cleanly. The result can have ghost edges or bent lines. A flat facade shot with a slow, level pan may work. Show the user the stitched result next to the best single frame. Keep the single frame as the fallback.
+7. Stitching a pan is an option, not the default. Say before you start: a pan has perspective and parallax (near and far objects shift by different amounts). Moving objects, a change of light or a zoom also stop a clean stitch. The result can have ghost edges or bent lines. A flat facade shot with a slow, level pan may work. Show the user the stitched result next to the best single frame. Keep the single frame as the fallback.
 8. Mark the source in the image list: video file, time, and "still from video".
 
 Do not delete the work folder or run a cleanup command unless the user asked for it. In #493 a denied cleanup command stopped the work.
