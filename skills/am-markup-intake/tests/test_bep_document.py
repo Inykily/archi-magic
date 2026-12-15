@@ -80,7 +80,42 @@ def test_compares_exact_roles_and_old_names_with_evidence(tmp_path, facts):
     assert rows[3]["reason"] == "unrecognized_reference"
     assert rows[4]["host_roles"] == ["current"]
     assert rows[5]["link_id"] == "10000000000000001"
+    assert result["not_in_live_model_count"] == 4
+    assert result["summary"] == {
+        "references": 6, "not_in_live_model": 4,
+        "by_status": {"current_host": 1, "current_link": 1,
+                      "mismatch": 3, "unresolved": 1},
+        "by_reason": {"unrecognized_reference": 1},
+    }
     assert invoke(*args) == (status, result)
+
+
+def test_stale_name_counts_without_field_or_former_host(tmp_path, facts):
+    path = tmp_path / "BEP.docx"
+    document = Document()
+    document.add_paragraph('The model is "Old Tower.rvt".')
+    document.add_paragraph("Tower.rvt")
+    document.add_paragraph("Structure.rvt")
+    document.save(path)
+    model_facts = json.loads(facts.read_text())
+    model_facts["links"].append({
+        "id": "10000000000000002", "resolved_path": r"C:\Links\Tower.rvt",
+        "status": "Loaded", "stored_path": r"links\Tower.rvt",
+        "provider_session_path": None})
+    facts.write_text(json.dumps(model_facts))
+    code, result = invoke(path, "--facts", facts)
+    assert code == 0
+    assert [(row["reference"], row["status"], row.get("reason"))
+            for row in result["references"]] == [
+        ("Old Tower.rvt", "unresolved", "unrecognized_reference"),
+        ("Tower.rvt", "unresolved", "ambiguous_alias"),
+        ("Structure.rvt", "current_link", None),
+    ]
+    # The stale name counts with no --field or --former-host. The
+    # ambiguous name is in the model, so it does not count.
+    assert result["not_in_live_model_count"] == 1
+    assert result["summary"]["by_reason"] == {
+        "ambiguous_alias": 1, "unrecognized_reference": 1}
 
 
 def test_shared_header_and_footer_scanned_once(tmp_path, facts):

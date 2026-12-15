@@ -1,6 +1,6 @@
 # Color fill scheme usage
 
-Read this file from [SKILL.md](../SKILL.md) when the user asks what uses a color fill scheme, or wants unused schemes cleaned up. The core rules in SKILL.md still apply to everything here.
+Read this file from [SKILL.md](../SKILL.md) when the user asks what uses a color fill scheme, wants unused schemes cleaned up, or wants filled region types aligned with a color scheme. The core rules in SKILL.md still apply to everything here.
 
 ### Color fill scheme usage
 
@@ -23,3 +23,18 @@ The metric `color_schemes` counts the unused schemes. Its details list the flagg
 This check is read only. Cleanup goes through `am-safe-change` as a separate task, with its preview, confirm, dry run and Keep/Discard steps. Give `am-safe-change` the flagged unused scheme IDs. It must do two things before it deletes:
 1. Recheck first. Run this section again. Drop any scheme that gained a user since the report.
 2. Never delete the last scheme of an area scheme. If the only remaining scheme of an area scheme is unused, keep it and say so.
+
+### Align filled region types with a color scheme
+
+A team often keeps "program" filled region types that must match the entries of an area color scheme: one fill type for each scheme value, with the same name and the same color. The two lists drift apart. This mode compares them. It is read only here. Every change goes through `am-safe-change` as a separate task.
+
+Compare in this order:
+
+1. Match each filled region type to a scheme entry by normalized name and by RGB. Normalize the name first (trim, one case, one spacing), then compare the exact RGB values.
+2. Report near RGB values as probable typos. Two colors that differ by 1 to 10 units in a channel are almost never two intended colors. List each near pair with both names and both RGB values. Do not merge them without the user's answer.
+3. Check that all area schemes have the same entries. The same scheme name on several area schemes (see the flag table above) must carry the same entry list on each one. Report each entry that one area scheme has and another does not.
+4. Report filled region types with no scheme entry, and scheme entries with no filled region type. These two lists are the work list for the change task.
+
+The change task, through `am-safe-change`, then does three things: it adds each missing `ColorFillSchemeEntry` to every area scheme, it re-types the regions to the merged types, and it deletes the empty types last, with the usual delete checks.
+
+One plan step is a no-op. Revit adds and removes scheme entries by itself, as areas use the values. When no area uses a value any more, Revit removes that entry on its own. So "delete the entry" does nothing, and a missing entry after the re-type is not a failure. Do not put that step in the plan, and do not report it as work done. The reverse also holds: a value that an area starts to use can gain an entry with a default color. The compare step above is how you find it.
