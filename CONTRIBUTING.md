@@ -116,6 +116,7 @@ At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-
   - **Verified**: what you ran or looked at, and what you saw.
   - **Not verified**: what you did not run, and why.
 - Link the issue (`Closes #nn`).
+- If the pull request covers issues that must stay open until acceptance, name every covered issue on one line: `Covers, keep open until acceptance: #nn, #nn`. Mark a partly covered issue as partly covered. Do not write only `Refs #nn`: in #230 that left the coverage unclear on the issue pages, and three agents repeated work the draft already covered.
 - Add a new commit when you change an open pull request. Do not rewrite its history (amend, force-push). A visible correction is more honest, and an agent session may be blocked from force-pushing anyway.
 - Skills: new skills follow the steps in the README ("Adding a skill"), including a row in both tables.
 
@@ -177,6 +178,11 @@ These tips come from sessions where an agent did most of the work.
 - **PowerShell 5.1 JSON size trap:** `ConvertFrom-Json` in Windows PowerShell 5.1 stops at about 2 MB of text. When the data can be large, read JSON with the shared helper `scripts/lib/am-json.ps1` (`Read-AmJson`, `Get-AmField`, `ConvertTo-AmScriptJson`), not `ConvertFrom-Json`. A skill uses a checked copy: list it in `scripts/lib/shared-files.ps1` and run `scripts/sync-shared-files.ps1`.
 - **PowerShell: call a quoted exe path with `&`.** `"<path>\gh.exe" auth login` fails with `Unexpected token 'auth'`. Write `& "<path>\gh.exe" auth login`. A tool that winget installed a moment ago is not on PATH in the current session, so you often need its full path.
 - **Show what you did not do.** If the agent could not test a feature live, say what it checked instead (state values, screenshots) and what it could not (sound, long motion).
+- **Several sessions, one Revit.** `HOUSE-RULES.md` ("Several sessions, one Revit") has the short rules every skill loads. The coordinator also does these things, from real sessions in #95:
+  - Say in your own reply which child session will ask the user for an approval, so the user knows where to answer. Ask for a merge approval only after the pull request is open, and name its number: an earlier "push and merge" did not count, and the user had to type it again.
+  - Treat every message to a busy session as late. A "do not open the pull request yet" message was read after the pull request was open, and a stop message arrived after the user clicked Keep. The only real stop for a running change is Discard in Revit, clicked by the user. A brief sent to an idle session can also sit unread; do not assume a session picked it up.
+  - The user's newest words in any session win. The session that hears them tells the other sessions, and the shared decisions file is updated.
+  - Expect usage limits to stop a session in the middle of a Revit step (about ten times in the sessions behind #95, once between a Keep and the sync). The one-line state note in the house rules is what lets a restarted session resume: read it, then re-read the model, before the next step.
 - **Browser pane quirks** (see the `am-model-viewer` skill for the viewer): a page outside the project folder is a static snapshot; opening the same URL again does not reload the page (use a new file name or close the tab); about nine open tabs block new ones.
 
 ## Design

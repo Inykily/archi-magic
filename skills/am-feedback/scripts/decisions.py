@@ -26,6 +26,18 @@ new rule. `add` refuses a near-duplicate unless --allow-duplicate is given.
 `supersede` replaces a rule with a better wording. `retire` sets status
 `retired` (the record stays; --into names the record that replaced it).
 
+Every record also has a `kind`, orthogonal to `scope`: `rule` (default, a
+concrete "when X, do Y" fact) or `heuristic` (a softer judgment pattern --
+what the architect was concerned about, how they ranked it, what they
+considered resolved). A heuristic record requires `concern` (why it matters)
+and `resolution_criteria` (what counts as done); `concern` is narrative like
+`evidence` and never leaves this computer, even through `public`. Filter
+either kind with `--kind` on `add`, `list` and `match`. There is no separate
+consumption command: review `list --kind heuristic --status active`
+periodically, fold what is real into a skill or recipe file, then `covered
+<id> --upstream <skill or #PR>` (and `retire` it once the rule itself moves
+to a skill), the same loop already used for a `rule` record.
+
 Standard library only. No f-strings. UTF-8 without BOM.
 """
 
@@ -45,6 +57,15 @@ SCOPES = ("general", "code", "office", "project")
 CONFIDENCE = ("low", "medium", "high")
 STATUSES = ("active", "superseded", "retired")
 KEY_NAMES = ("category", "family", "parameter", "task")
+# `kind` is orthogonal to `scope`: a heuristic can be general, code, office or
+# project scoped, same as a rule. Default `rule` keeps every record written
+# before this field existed valid with no migration.
+KINDS = ("rule", "heuristic")
+# Keeps a heuristic's narrative fields terse, the same register the rest of
+# a record already uses. Long narrative text is also the leak vector a short
+# field resists: `concern` is private (see public_view) and stays private
+# only while it stays short enough that a scan and a human glance both work.
+HEURISTIC_TEXT_MAX = 200
 # `add` refuses a new rule when an active record scores this high or higher.
 # Duplicate pairs of the tests score 0.54 and more; unrelated pairs 0.43 or less.
 SIMILAR_MIN = 0.5
@@ -132,7 +153,8 @@ def _clean(value):
 
 def make_record(scope, rule, trigger, evidence, confidence, keys=None,
                 project=None, clause=None, supersedes=None, created=None,
-                upstream=None):
+                upstream=None, kind=None, concern=None,
+                resolution_criteria=None):
     keys = keys or {}
     clean_keys = {}
     for name in KEY_NAMES:
@@ -159,6 +181,9 @@ def make_record(scope, rule, trigger, evidence, confidence, keys=None,
         "supersedes": supersedes,
         "last_used": None,
         "upstream": _clean(upstream),
+        "kind": kind or "rule",
+        "concern": _clean(concern),
+        "resolution_criteria": _clean(resolution_criteria),
     }
     validate(rec)
     return rec
@@ -192,6 +217,23 @@ def validate(rec):
         if rec.get("rule") and _VALUE_RE.search(rec["rule"]):
             errors.append("a code rule must not hold a value with a unit; "
                           "the value stays the choice of the user")
+    kind = rec.get("kind") or "rule"
+    if kind not in KINDS:
+        errors.append("kind must be one of " + ", ".join(KINDS))
+    for field in ("concern", "resolution_criteria"):
+        value = rec.get(field)
+        if kind == "heuristic" and not value:
+            errors.append(field + " is required for kind heuristic")
+        elif kind != "heuristic" and value:
+            errors.append(field + " is allowed only for kind heuristic")
+        elif value and len(value) > HEURISTIC_TEXT_MAX:
+            errors.append(field + " must be %d characters or fewer; "
+                          "keep it terse, do not narrate the project" %
+                          HEURISTIC_TEXT_MAX)
+    if (scope == "code" and rec.get("resolution_criteria") and
+            _VALUE_RE.search(rec["resolution_criteria"])):
+        errors.append("a code resolution_criteria must not hold a value "
+                      "with a unit; the value stays the choice of the user")
     if rec.get("status") not in STATUSES:
         errors.append("status must be one of " + ", ".join(STATUSES))
     if "replaced_by" in rec and rec["replaced_by"] is not None:
@@ -348,7 +390,9 @@ def supersede(record_id, rule, evidence=None, directory=None, now=None,
         confidence=old.get("confidence"), keys=old.get("keys"),
         project=old.get("project"), clause=old.get("clause"),
         supersedes=old.get("id"), created=now,
-        upstream=old.get("upstream") if keep_upstream else None)
+        upstream=old.get("upstream") if keep_upstream else None,
+        kind=old.get("kind"), concern=old.get("concern"),
+        resolution_criteria=old.get("resolution_criteria"))
     old["status"] = "superseded"
     recs.append(new)
     rewrite(path, recs)
@@ -425,9 +469,12 @@ def stale(records, days, now=None):
 
 
 def public_view(records, new_only=False):
-    """Active general and code records without project and evidence.
+    """Active general and code records without project, evidence and concern.
 
-    With new_only, a record that has `upstream` set is left out.
+    `concern` is private for the same reason `evidence` is: both narrate one
+    observed condition rather than state a portable rule, so neither may
+    feed a public draft. With new_only, a record that has `upstream` set is
+    left out.
     """
     out = []
     for rec in records:
@@ -440,6 +487,7 @@ def public_view(records, new_only=False):
         view = dict(rec)
         view.pop("project", None)
         view.pop("evidence", None)
+        view.pop("concern", None)
         out.append(view)
     return out
 
@@ -674,15 +722,23 @@ def _build_parser():
     a.add_argument("--confidence", required=True, choices=CONFIDENCE)
     a.add_argument("--project")
     a.add_argument("--clause")
+    a.add_argument("--kind", choices=KINDS, default="rule",
+                   help="rule (default) or heuristic")
+    a.add_argument("--concern",
+                   help="heuristic only: why it actually matters")
+    a.add_argument("--resolution-criteria",
+                   help="heuristic only: what counts as done or resolved")
     a.add_argument("--allow-duplicate", action="store_true",
                    help="save even when an active record holds a close rule")
 
     ls = sub.add_parser("list", help="list records")
     ls.add_argument("--project")
     ls.add_argument("--status", choices=STATUSES)
+    ls.add_argument("--kind", choices=KINDS)
 
     m = sub.add_parser("match", help="active records that match the keys")
     m.add_argument("--project")
+    m.add_argument("--kind", choices=KINDS)
     keys(m)
 
     s = sub.add_parser("supersede", help="replace a rule, keep the history")
@@ -768,7 +824,9 @@ def _run(args):
             args.scope, args.rule, args.trigger, args.evidence,
             args.confidence,
             keys=dict((k, getattr(args, k)) for k in KEY_NAMES),
-            project=args.project, clause=args.clause)
+            project=args.project, clause=args.clause, kind=args.kind,
+            concern=args.concern,
+            resolution_criteria=args.resolution_criteria)
         if not args.allow_duplicate:
             hits = find_similar(rec["rule"], rec["trigger"], load_all(d),
                                 top=None)
@@ -781,13 +839,18 @@ def _run(args):
         recs = load_scope(args.project, d)
         if args.status:
             recs = [r for r in recs if r.get("status") == args.status]
+        if args.kind:
+            recs = [r for r in recs if (r.get("kind") or "rule") == args.kind]
         _emit(recs)
     elif args.cmd == "match":
         q = dict((k, getattr(args, k)) for k in KEY_NAMES)
         if not any(_clean(v) for v in q.values()):
             raise DecisionError("give at least one of --category, --family, "
                                 "--parameter, --task")
-        _emit(match(load_scope(args.project, d), q))
+        got = match(load_scope(args.project, d), q)
+        if args.kind:
+            got = [r for r in got if (r.get("kind") or "rule") == args.kind]
+        _emit(got)
     elif args.cmd == "supersede":
         _emit(supersede(args.id, args.rule, args.evidence, d,
                         keep_upstream=args.keep_upstream))

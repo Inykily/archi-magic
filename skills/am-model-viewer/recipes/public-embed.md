@@ -1,4 +1,4 @@
-# Recipe: public embed page for a whiteboard (issue #288, first step)
+# Recipe: public embed page for a whiteboard (issues #198, #288)
 
 Use this recipe when the user wants one model in a whiteboard frame (for example Miro), with no sign-in.
 
@@ -8,6 +8,17 @@ Status: the URL settings and the link checks are a script with tests (`scripts/e
 
 - An embed link opens with no sign-in. Anyone with the link sees the model. Ask the user to confirm that the project allows this. Model data is project data.
 - Publish only an export made for the embed (geometry and option names). Leave out parameters, element ids and names that the frame does not need.
+
+## 1b. Clean a public `.3dm` export (issue #198)
+
+A public `.3dm` needs cleaning, not only trimming. To hide the layer panel in the viewer hides nothing: anyone can download the file. The raw file holds the full layer tree, object names, user text, notes, named views and author names.
+
+- **Rebuild. Do not copy.** Write a new file with meshes only. Use one flat layer for each leaf layer name, with no parent paths. Leave out object names, user text, notes, named views, materials, groups, blocks and bitmaps. To keep a colour for Clay mode, carry the diffuse colour only, with no material name (for example in the object plot colour).
+- **Read the written file back.** Refuse to publish if any of those items survive. Print the layer names that become public. Offer a dry run: it writes nothing and lists those names. Check with a bait file (an object name, user text, a nested root layer): the check must refuse it before the clean step and pass it after.
+- **Include a named option layer even when it is hidden.** Design options often sit on hidden layers. A "visible layers only" export dropped two of three options in one file. With no named layer, take the visible layers only. A child layer can read as visible while its parent is off, so check every parent too.
+- **Write one file for each design option.** Put the shared site layers in each file. Add the option's own layer names, so the viewer can centre on them. Layer names are public and show on click, so use generic names only.
+- **Never rewrite the designer's `.3dm`.** When a fix needs Rhino (for example to mesh a brep with no render mesh), work in a background Rhino on a scratch copy. Hand generated geometry back as a companion `.3dm` to Import.
+- **rhino3dm (Python, 8.x) gaps.** `File3dm` has no `Notes` attribute: read notes with `File3dm.ReadNotes(path)`. `File3dmStringTable` has no `SetString` and no `Count`; `DocumentUserTextCount` is a method, `f.Strings.DocumentUserTextCount()`. `File3dm.Write` always stamps `CreatedBy` and `LastEditedBy` with the Windows login of the person who runs the script. The properties have no setter, and the `USERNAME` variable does not change them. Allow `CreatedBy` only when it equals the local login, and say so in the output.
 
 ## 2. Use the URL settings
 
@@ -27,11 +38,18 @@ Each whiteboard frame keeps only its link. So the page reads its state from the 
 
 ## 3. Open the public route safely
 
-- Allow exact files only, one rule for each file. Do not use a prefix rule: an encoded `..%2f` path can reach private pages through it. Check each path with `embed_settings.py check-path <path> --allow <file>`.
+- Allow exact files only, one rule for each file. Do not use a prefix rule: an encoded `..%2f` path can reach private pages through it. A prefix rule also exposes each future file under it. Check each path with `embed_settings.py check-path <path> --allow <file>`.
+- **Mutation-check the allowlist test both ways before you trust it.** Leave the new files out of the list: the test must fail. Widen the rule to a prefix: the test must fail. Give each new public file test cases for itself and for its blocked neighbours (`x.glb`, `.map`, `../`, `%2f`, `//`). Make each mutation with valid syntax: a mutation that breaks the syntax "fails" for the wrong reason, so do it again correctly.
 - Guard the public folder too, file by file, also inside the asset folders (car models, figures). Keep the allowed files in a list, one on each line, and run `embed_settings.py check-folder <public folder> --allow-file <list>` before each deploy. It fails on a stray file, a link, a missing file, or a list entry that is a folder, prefix or pattern. A folder alone is never a stray. Break it once on purpose (add a stray file, drop one name from the list) and see it fail before you trust it.
+- **A guard that is always red guards nothing.** One folder test failed on `main` from the day the first asset folder was added, because it treated every directory as a stray. Nobody saw the next stray file. Fix the guard and the stray together, and never leave a guard red.
 - Send `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex` on every embed response. `missing_headers()` in the script names any that are missing.
 - Use a long random file name for each model. To revoke a link, remove its file and its allowlist rule. Then check that the old link fails.
-- Check the deployed version, not the merged code. Open the link in a private window with no session, and inside the whiteboard. A merge does not prove a deploy.
+- Check the deployed version, not the merged code. Open the link in a private window with no session, and inside the whiteboard. A merge does not prove a deploy. Compare the sha256 of each live file with the merged main branch. Check that each option URL returns 200 and a non-allowlisted neighbour returns 404.
+
+### Keep public links stable across updates
+
+- **Re-export into the same public id.** Write a new model save to the same `<id>-<n>.3dm` names. Do not mint a new id. The whiteboard frames then keep working with no edit.
+- **Give a new option the next free option number.** Do this even when the option sits earlier in the switch. The display order is separate from the id. In one case "Opt 1.2" went in before "Opt 3", and `?option=2` kept its point at Opt 3. A renumber breaks each frame that pins an option.
 
 ## 4. three.js pitfalls (each cost one debug round)
 
@@ -43,6 +61,11 @@ Each whiteboard frame keeps only its link. So the page reads its state from the 
 - In a hidden Browser pane, animation frames stop and screenshots lag one step. Drive frames by hand in tests. Read the active camera again on each frame, because a stored reference goes stale when the camera type changes.
 
 ## 4b. More pitfalls from live projects (issue #288, follow-ups)
+
+### Display modes and idle spin
+
+- **A top (plan) view never idle-spins.** This holds whatever the `spin` setting says. The 3D and elevation views spin as before. A plan that turns under the reader reads as a defect, not as motion.
+- **Clay follows the material diffuse colour.** Do not use the layer colour, the category colour, or one white for all surfaces. A tint of the layer colour made white massing look pink, because its layer colour was orange. The user expects the render material: white massing stays white, and a lawn stays green. Export the diffuse colour only, with no material name (section 1b). An element with no material gets the default white. In this skill, the exporter already writes that colour as the element `color`, and the viewer "material" colour mode shows it. A custom embed page in Clay mode must use that colour, not the category colour (`catColor`).
 
 ### Ambient occlusion and surfaces
 
@@ -71,3 +94,6 @@ Each whiteboard frame keeps only its link. So the page reads its state from the 
 - `?option=2&bar=0&view=e&display=clay` opens on that state.
 - An option switch does not move the camera. A quick-view flight turns a few degrees per frame at most.
 - Edges stay smooth in the modes with ambient occlusion.
+- A plan view with `spin=1` does not turn. Clay shows the material colour, not the layer colour.
+- The read-back check refuses a bait `.3dm`. A dry run writes nothing and lists the public layer names.
+- The allowlist test fails with the new files left out, and fails again with a prefix rule.

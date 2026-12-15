@@ -78,7 +78,7 @@ Exit code 0 means every image is OK. Exit code 1 means at least one finding. Exi
 
 Report each finding to the user **before** the image enters the storyboard. Do not use the image until the user answers. A file that passes can still be wrong, so look at each key image once.
 
-If an image has the wrong shape (too narrow for the page), or the user wants a still from a video, read `references/image-recipes.md`. It has two recipes: extend an image and keep the original pixels (`scripts/extend_check.py` checks that the original area has a difference of 0), and take a still from a video with or without ffmpeg. Both mark the new image in the storyboard as generated or as a video still.
+If an image has the wrong shape (too narrow for the page), or the user wants a still from a video, read `references/image-recipes.md`. It has two recipes: extend an image and keep the original pixels (`scripts/extend_check.py` checks that the original area has a difference of 0), and take a still from a video with or without ffmpeg. Both mark the new image in the storyboard as generated or as a video still. If the user wants a still from a video pan, ask for a source render or frame first. Stitching a pan into one image is unreliable.
 
 ## 4. Build the HTML mockup
 
@@ -109,6 +109,8 @@ Run these on every rebuilt page, before you show it.
 
 - Manual check: look at the last line of every text block. If it holds one word, change the text, or change the block width a little, or add a no-break space between the last two words (`&nbsp;`). Do not cut a word.
 - Snippet: `scripts/mockup-checks.js` has `amLastLineCheck()`. It lists every text block whose last line holds one word. Open the mockup from a `http://127.0.0.1` address (for example, run `python -m http.server <port> --bind 127.0.0.1` in the mockup folder, or use preview_start). A local file tab is a static snapshot and the page tools cannot run a script there. Paste the file in the JavaScript tool of the Browser pane. Then run `JSON.stringify(amLastLineCheck())`. An empty `oneWordLastLine` list means the check passed. Check `fontsStatus` is `loaded`.
+
+**Page titles.** Every page title sits in the same position on all pages. Do not align a title to the image of one page. Check the title position on each page against the other pages.
 
 **Missing fonts.** `amFontMissing(["Font A", "Font B"])` in the same file lists the fonts that the browser does not have. Run it with the template fonts. Tell the user about each missing font.
 
@@ -177,3 +179,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.
