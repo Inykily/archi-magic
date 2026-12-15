@@ -27,7 +27,9 @@ Use when a reviewer sends markups and the team must act on them and reissue the 
 ## Hand-off commands
 
 - Step 1: `am-markup-intake` writes a `tracker` hand-off (`handoff.py write --kind tracker ...`). It prints the path.
+- Step 2: `am-model-health` writes a `findings` hand-off (`handoff.py write --kind findings ...`). `am-schedule-view` writes a `sheet-list` hand-off (`handoff.py write --kind sheet-list ...`).
 - Step 3: `am-safe-change` runs `handoff.py latest --kind tracker`, then `handoff.py show <path>`. The user picks the rows. The 8 steps run as usual, with the preview and Keep/Discard.
-- Steps 2, 4 and 5: no hand-off file yet. Pass results by hand.
+- Step 4: `am-issue-board` runs `handoff.py latest --kind tracker` (or `--kind findings`), then `handoff.py show <path>`. The user picks the items to update. The board runs its five steps with preview, dry run and Keep/Discard.
+- Step 5: `am-pdf-set-compile` runs `handoff.py latest --kind sheet-list`, then `handoff.py show <path>`, confirms the sheet list and asks for the folders and output file name.
 
 See `docs/chains/README.md` for the full command list.

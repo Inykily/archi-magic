@@ -54,7 +54,9 @@ This file is the short core: the rules, the two output steps and the index below
 | [references/heavy-2d-views.md](references/heavy-2d-views.md) | You report `heavy_2d_views` (severity, signals, grouping) |
 | [references/link-audits.md](references/link-audits.md) | The user asks about Revit or IFC links, Manage Links paths, a reload plan, or one element inside a link |
 | [references/cad-link-audit.md](references/cad-link-audit.md) | You report `cad_links` rows and their flags and suggested fixes |
-| [references/color-fill-schemes.md](references/color-fill-schemes.md) | The user asks what uses a color fill scheme, or wants unused schemes cleaned up |
+| [references/color-fill-schemes.md](references/color-fill-schemes.md) | The user asks what uses a color fill scheme, wants unused schemes cleaned up, or wants filled region types aligned with a color scheme |
+| [references/dangling-reference-markers.md](references/dangling-reference-markers.md) | A detail marker is missing from a plan, a marker shows `-/---`, or the user deleted a detail by hand |
+| [recipes/sync-deletion-report.md](recipes/sync-deletion-report.md) | The user asks what a colleague deleted since the last sync |
 | [references/publish-preflight-and-area-dependents.md](references/publish-preflight-and-area-dependents.md) | The user wants preflight checks on export or publish sets, or the area scheme cross-dependent check |
 | [references/dwg-audit.md](references/dwg-audit.md) | The user wants to audit a local DWG or DXF file without AutoCAD |
 | [references/batch-model-audits.md](references/batch-model-audits.md) | The user wants to audit several model files in a disposable offline host |
@@ -146,3 +148,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

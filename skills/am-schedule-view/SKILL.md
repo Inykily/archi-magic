@@ -54,6 +54,10 @@ Two scripts in this skill do the work. Run them; do not rewrite them.
    - Page tools cannot read a local-file tab. To check the page yourself, take a screenshot with the shared script, then read the PNG: `powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>\scripts\screenshot-html.ps1" -Page <page.html> -Out <file.png>`. It also works for an SVG page. It uses a new Edge profile folder for each run, stops only its own Edge processes, and gives up after `-TimeoutSec` (default 30). Exit 0 prints the PNG path. Exit 1 means timeout or no PNG. Exit 2 means a bad argument. Add `-Width` and `-Height` (default 1400 and 1000) to change the size.
 8. **Explain the result** in ASD-STE100: the schedule name, the row count, the group and total rows, and any cap note.
 
+## Hand-off
+
+After reading a sheet schedule (drawing list), write one `sheet-list` hand-off for `am-pdf-set-compile` and `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## What the page does
 
 - Schedule picker with search. Each entry shows the category, the row count and an "On sheet" tag.
@@ -175,3 +179,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

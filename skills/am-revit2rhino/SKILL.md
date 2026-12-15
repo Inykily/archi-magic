@@ -92,6 +92,10 @@ Never guess a unit. If a unit is `None` or a custom unit, ask the user.
 4. **Reconcile.** Run `python "<this skill dir>\scripts\revit_mesh_batches.py" reconcile --manifest <work>/mesh/manifest.json --progress <work>/mesh/progress.txt`. Report added, skipped, failed and missing. Every element must be added or skipped. Run a missing batch again.
 5. **Report.** Document, unit, counts, layer root, and the undo names. Tell the user: select an object and run `GetUserText` in Rhino to see its Revit element id.
 
+## Hand-off
+
+After the DWG route or Mesh route finishes, write one `geometry` hand-off listing the exported or written files and their confirmed unit. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## Rules
 
 - Never start, close or kill Revit or Rhino. Never close a dialog.
@@ -155,3 +159,9 @@ When several agent sessions share one Revit, follow these rules.
 - Check the holder file (`revit_turn.py status`) and `get_context` before any Revit call; ignore any turn message older than the holder file.
 - Free the Revit turn (`revit_turn.py release`) whenever you wait for the user, and claim it again later.
 - When a child session gets user approval for work its brief excluded, state that approval first in its report.
+- A message to a busy session arrives after its turn ends. It cannot stop a running change. Tell the user to click Discard in Revit to stop a change now.
+- A relayed "no" can arrive too late. After a plan change, ask each session what it already did before you relay the change.
+- Do not copy a pid or a session id from an old brief. Get the Revit pid from the instance list at the start of each Revit turn. Use the app session id, not a transcript file id, to reply to a peer.
+- After Revit restarts, the MCP connection can be stale with no warning. Run `/mcp` and Reconnect by hand in each session.
+- Ask for merge approval only after the pull request is open. The approval must name the pull request number.
+- Before each Revit step, write a one-line state note in the shared notes folder: step, run id, Keep or not, synced or not. After a usage-limit stop, read the note and re-read the model before you resume.

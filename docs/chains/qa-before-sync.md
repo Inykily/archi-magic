@@ -25,8 +25,9 @@ Use before Sync to Central, to find and fix model problems.
 ## Hand-off commands
 
 - Step 1: `am-model-health` writes a `findings` hand-off (`handoff.py write --kind findings ...`). It prints the path.
+- Step 2: `am-param-qa` writes a `findings` hand-off (`handoff.py write --kind findings ...`). `am-naming-standards` can start from a `findings` hand-off (`handoff.py latest --kind findings`, then `handoff.py show <path>`).
 - Step 3: `am-safe-change` runs `handoff.py latest --kind findings`, then `handoff.py show <path>`. The user picks the findings. The 8 steps run as usual, with the preview and Keep/Discard.
-- Steps 2 and 4: no hand-off file yet. Pass results by hand.
+- Step 4: `am-issue-board` runs `handoff.py latest --kind findings`, then `handoff.py show <path>`. The user picks the open items to record. The board runs its five steps with preview, dry run and Keep/Discard.
 
 See `docs/chains/README.md` for the full command list.
 
