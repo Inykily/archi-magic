@@ -200,6 +200,23 @@ without `.rvt`). Use the same name each time. Report what
 the script recorded. The script only records. It never runs
 a scan and never touches a model.
 
+## Saved recheck prompts
+
+A saved prompt can run weeks after you write it. The model
+can change in that time. Do not pin values that can change:
+
+- Key the project on a stable part of the model title. Do
+  not pin the full title. The team can rename the central
+  model. If the title changed, tell the user and ask. Do
+  not stop in silence.
+- Read the agent policy with `get_context` at run time. Do
+  not pin the policy in the prompt. A prompt that pins
+  `auto` is wrong when the policy is `ask`: Keep and
+  Discard prompts then show in Revit.
+- Find each view by name. Find each note by its first line.
+  Do not find a view or a note by element id. An element
+  id can change when a board moves to a new view.
+
 ## What this skill does not do
 
 - It does not rename view names or system family types
@@ -231,6 +248,8 @@ a scan and never touches a model.
   a "no ( )" rule reports data-derived "( )" names
   before the rename is called done. Run them with
   `python -m pytest tests -q` in this folder.
+- `tests/test_skill_doc.py`: doc guards. They keep the saved
+  recheck prompt rules in this file and hold the line cap.
 
 ## Source
 
@@ -239,6 +258,8 @@ workflow across categories: settle global rules first, then
 rename"). It extends issue #77 (filled regions and fill
 patterns) to all categories, and it wires the Step 6 record
 call that the standards-recheck reminder follow-up asked for.
+The saved recheck prompt rules backfill a field report on
+issue #104.
 
 ## House rules (all am-* skills)
 
