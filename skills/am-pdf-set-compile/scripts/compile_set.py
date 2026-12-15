@@ -46,6 +46,9 @@ Rules (fixed, so every package compiles the same way):
 - Only sheets in <sheets.json> go in. PDFs for other sheet numbers are left out and listed.
 - A PDF matches a sheet by the sheet number at the start of its file name. The separator after
   the number can be a space or a hyphen: "A-101 PLAN.pdf", "A-101-PLAN.pdf", "A-101 - PLAN.pdf".
+  Dot, dash and space inside the number are ignored, as in --check-list: a list number "XX1.0"
+  matches the file "XX1-0 EQUIPMENT.pdf", and the run prints NUMBER FORMAT DIFFERS. The
+  bookmark keeps the number as the list writes it.
 - When two or more PDFs have the same sheet number, the script first reads the sheet number in
   each title block (needs pdfplumber). A file whose title block shows another listed sheet goes to
   that sheet (NUMBER FROM TITLE BLOCK, bookmark "<title block number> <title>"). A title block that
@@ -108,7 +111,7 @@ def missing_message(package):
     msg = "%s is missing. Install it with: python -m pip install --user %s" % (package, package)
     return msg + ("\n" + hint if hint else "")
 
-NAME_RE = re.compile(r"^([A-Z]{1,3}-?\d{2,4}(?:\.\d+)?[A-Z]?)\s*(?:-\s*|\s+)(.+?)\.pdf$", re.I)
+NAME_RE = re.compile(r"^([A-Z]{1,3}-?\d{1,4}(?:[.\-]\d{1,3})?[A-Z]?)\s*(?:-\s*|\s+)(.+?)\.pdf$", re.I)
 HIDDEN_OR_SYSTEM = 0x2 | 0x4
 
 
@@ -179,12 +182,16 @@ def output_folder_missing(out):
 
 def merge_sources(primary, fallbacks):
     """Pure logic: sheets found in the primary scan win; a fallback scan fills only sheet numbers
-    the primary does not have. Each entry gets its folder index (0 = primary)."""
+    the primary does not have. Each entry gets its folder index (0 = primary). Numbers compare
+    with dot, dash and space ignored (XX1.0 in the primary blocks XX1-0 in a fallback)."""
     merged = {}
+    seen = set()  # numbers of the scans before this one
     for idx, scan in enumerate([primary] + list(fallbacks)):
         for k, v in scan.items():
-            if k not in merged:
-                merged[k] = [(mt, n, t, idx) for (mt, n, t) in v]
+            if norm_sheet(k) in seen:
+                continue
+            merged.setdefault(k, []).extend((mt, n, t, idx) for (mt, n, t) in v)
+        seen.update(norm_sheet(k) for k in scan)
     return merged
 
 
@@ -259,9 +266,12 @@ def check_same_number(files, listed, folders, reader=None):
             return fs.pick_title_block(fs.title_block_tokens((path, 0))[2], w)
     for k in listed:
         want[re.sub(r"[\s\-\.]", "", k).upper()] = k
+    by_norm = {}
+    for k, v in files.items():
+        by_norm.setdefault(norm_sheet(k), []).extend(v)
     tb = {}
     for k in listed:
-        cands = files.get(k, [])
+        cands = by_norm.get(norm_sheet(k), [])
         if len(cands) < 2:
             continue
         for c in cands:
@@ -272,24 +282,34 @@ def check_same_number(files, listed, folders, reader=None):
 
 
 def build_plan(sheets, files):
-    """Pure logic: return (plan, missing, duplicates, excluded)."""
+    """Pure logic: return (plan, missing, duplicates, excluded). Numbers match with dot, dash
+    and space ignored: a list number XX1.0 takes the file XX1-0 EQUIPMENT.pdf, the bookmark
+    keeps XX1.0, and the entry gets "number_in_source" for the NUMBER FORMAT DIFFERS line."""
     plan, missing, dups = [], [], []
+    by_norm = {}
+    for k, v in files.items():
+        by_norm.setdefault(norm_sheet(k), []).extend((k, c) for c in v)
+    for v in by_norm.values():
+        v.sort(key=lambda kc: -kc[1][0])
     listed = set()
     for s in sheets:
         key = s["sheet"].strip().upper()
-        if key in listed:
+        if norm_sheet(key) in listed:
             continue
-        listed.add(key)
-        cands = files.get(key)
-        if not cands:
+        listed.add(norm_sheet(key))
+        found = by_norm.get(norm_sheet(key))
+        if not found:
             missing.append(s["sheet"] + " " + s.get("title", ""))
             continue
+        cands = [c for _k, c in found]
         mt, name, title = cands[0][:3]
         folder = cands[0][3] if len(cands[0]) > 3 else 0
         if len(cands) > 1:
             dups.append({"sheet": key, "used": name, "ignored": [c[1] for c in cands[1:]]})
         bookmark = key + " " + normalize_title(title)
         entry = {"sheet": key, "bookmark": bookmark, "file": name, "mtime": stamp(mt), "folder": folder}
+        if found[0][0] != key:
+            entry["number_in_source"] = found[0][0]
         if (s.get("list_name") or "").strip():
             entry["list_name"] = s["list_name"].strip()
         if bookmark != key + " " + title:
@@ -297,7 +317,7 @@ def build_plan(sheets, files):
         if len(cands[0]) > 4 and cands[0][4]:
             entry["note"] = "file name says %s, title block says %s" % (cands[0][4], key)
         plan.append(entry)
-    excluded = sorted(c[1] for k, v in files.items() if k not in listed for c in v)
+    excluded = sorted(c[1] for k, v in files.items() if norm_sheet(k) not in listed for c in v)
     return plan, missing, dups, excluded
 
 
@@ -347,7 +367,7 @@ def load_plan(path, drop):
         d = json.load(fh)
     plan, removed = [], []
     for p in d["plan"]:
-        if p["sheet"].upper() in drop:
+        if norm_sheet(p["sheet"]) in drop:
             removed.append(p["sheet"])
             continue
         plan.append({"sheet": p["sheet"], "bookmark": p["bookmark"], "file": os.path.basename(p["file"]),
@@ -355,7 +375,7 @@ def load_plan(path, drop):
         if p.get("list_name"):
             plan[-1]["list_name"] = p["list_name"]
     missing = [(m["sheet"] + " " + m.get("list_title", "")).strip() for m in d.get("missing", [])
-               if m["sheet"].upper() not in drop]
+               if norm_sheet(m["sheet"]) not in drop]
     return plan, missing, removed
 
 
@@ -916,7 +936,7 @@ def main(argv=None):
         return edit_pdf(a.edit, a.remove, a.edit_out, a.overwrite, a.dry, not a.no_title_block, replace=replace,
                         bookmarks=table, from_title_block=a.bookmarks_from_title_block,
                         skip_unknown=a.skip_unknown, bookmark_from_file=a.bookmark_from_file)
-    drop = {x.strip().upper() for x in a.exclude}
+    drop = {norm_sheet(x.strip()) for x in a.exclude}  # XX1-0 excludes the listed XX1.0
     if a.plan:
         a.out = a.out or a.sheets or a.src
         if not a.out:
@@ -931,8 +951,8 @@ def main(argv=None):
             return 2
         with open(a.sheets, encoding="utf-8") as fh:
             sheets = json.load(fh)
-        removed = [s["sheet"] for s in sheets if s["sheet"].strip().upper() in drop]
-        sheets = [s for s in sheets if s["sheet"].strip().upper() not in drop]
+        removed = [s["sheet"] for s in sheets if norm_sheet(s["sheet"]) in drop]
+        sheets = [s for s in sheets if norm_sheet(s["sheet"]) not in drop]
         folders = [a.src] + a.fallback
         files, unparsed = scan_folder(a.src)
         fb_scans = []
@@ -945,7 +965,7 @@ def main(argv=None):
             listed = {s["sheet"].strip().upper() for s in sheets}
             files, moved, check, tb_note = check_same_number(files, listed, folders)
         plan, missing, dups, excluded = build_plan(sheets, files)
-        excluded = [e for e in excluded if not any(e == c[1] for k in drop for c in files.get(k, []))]
+        excluded = [e for e in excluded if not (parse_name(e) and norm_sheet(parse_name(e)[0]) in drop)]
     msg = output_folder_missing(a.out)
     if msg:
         print(msg)
@@ -964,6 +984,9 @@ def main(argv=None):
     for p in plan:
         if "raw" in p:
             print("NAME FIXED  %r -> %r" % (p["raw"], p["bookmark"]))
+    for p in plan:
+        if p.get("number_in_source"):
+            print("NUMBER FORMAT DIFFERS  %s: source says %s" % (p["sheet"], p["number_in_source"]))
     for line in name_lines:
         print(line)
     if a.bookmark_source == "list":

@@ -13,6 +13,15 @@ Every flag in this recipe was checked against `claude --help` of Claude Code 2.1
 
 Do not use this recipe for a change to the model. Every change goes through `am-safe-change`, with a person who answers Keep or Discard in Revit.
 
+## 0. Find the program first
+
+The `claude` command may not be on PATH in the tool shell or in Task Scheduler. In one setup, `Get-Command claude` found nothing (exit 1) in the Git Bash and PowerShell tool shells. The program was in a per-user install folder that those shells do not search. A scheduled task that calls plain `claude` then fails the same way, at night, with no report.
+
+- Find the full path of the installed program first. Do not assume that the shell PATH and the scheduler PATH are the same.
+- Use the full path in the scheduler command, in place of `claude` in every example below.
+- Test the full path before the first scheduled run: `"<full path>" --version` must print a version. Then run the login self-test (section 3) and the deny self-test (section 1) with that same full path.
+- Not verified for other install types. The report above is one per-user install. Test `--version` on your install type before you trust the schedule.
+
 ## 1. Deny the write tools
 
 `--allowedTools` only pre-approves tools. It does not deny any other tool. In a headless run, a tool that is not pre-approved can still run if the permission mode allows it (for example `auto`). A check that looks for `run_modify` in the transcript finds the write after it happened.
@@ -120,15 +129,17 @@ The runtime has no signal that says "Revit is idle". A scheduled run can take Re
 
 ## Before the first scheduled run: checklist
 
-1. The command has `--permission-mode dontAsk` and `--disallowedTools` for `run_modify` and `run_automation`.
-2. The deny self-test passed for both tools.
-3. The write test passed in the report folder and failed outside it.
-4. `claude auth status --text` shows a signed-in account, for the same Windows user as the scheduler.
-5. Every check in the schedule has a time budget and a row cap.
-6. The schedule time is after hours, and the user agreed to it.
+1. The command uses the full path of the installed program, and `"<full path>" --version` prints a version. Plain `claude` may not be on PATH in the tool shell or in Task Scheduler (section 0).
+2. The command has `--permission-mode dontAsk` and `--disallowedTools` for `run_modify` and `run_automation`.
+3. The deny self-test passed for both tools.
+4. The write test passed in the report folder and failed outside it.
+5. `claude auth status --text` shows a signed-in account, for the same Windows user as the scheduler.
+6. Every check in the schedule has a time budget and a row cap.
+7. The schedule time is after hours, and the user agreed to it.
 
 ## Not verified
 
 - No step in this recipe was run in Revit or in a scheduler. The flags were read from `claude --help` only.
+- The PATH report in section 0 is one per-user install. Other install types are not verified.
 - The `Write(path)` and `~` path behavior comes from one user report. It may depend on the Claude Code version.
 - The exact refusal text of `dontAsk` can differ between versions. Check that the call is refused, not the wording.
