@@ -80,6 +80,15 @@ exec(compile(src, p, "exec"), globals())
 2. Run `read_board.py` with `inputs = {"view_name": "<name>"}` (or `view_id`). It lists the text notes in the view. A note with `is_board: true` has the "next new issue is #N" line.
 3. If the view has no board, offer to create one (see "Create a board").
 
+## Check that the team can see the board
+
+A board note can be hidden in its own view. A read by note id then returns the correct text. A view-scoped collector does not return the note. The team does not see a new issue before Sync to Central.
+
+1. Before you report a read, and before every write, check visibility. List the notes in the view with `read_board.py` (`view_name`). The board note id must be in that list. Or check `IsHidden(view)` on the note in a read-only query.
+2. If the note is hidden, warn the user. Do not treat a good read by id as proof that the team can see the board. The cause is not verified: Hide in View, a filter, or a category setting can do it.
+3. To move a hidden board, copy the main note and the archive note to a new drafting view. Compare each copied text with the original text. Check that each copy is not hidden: `IsHidden(view)` is false. Only then delete the originals, in the same transaction. Use a dry run first, and Keep/Discard in Revit, as for every board change.
+4. The copies have new element ids. Update each prompt and script that pins an old note id. Find the board by view name plus first line, not only by element id.
+
 ## Read the board
 
 1. Run `read_board.py` with `inputs = {"note_id": <id>}`. Save the `note` object to a JSON file in your scratchpad (not in the repo).
@@ -98,7 +107,7 @@ Every change uses the same five steps.
    - Change status or close: `status <note.json> <N> "DONE" <YYYY-MM-DD> @<user> "<what was done>"`. A status change always needs a dated comment.
    - Comment: `comment <note.json> <N> <YYYY-MM-DD> @<user> "<text>"`.
    - Relate: `relate <note.json> <A> <B>`. Both issues list each other.
-   - Batch: `batch <note.json> <ops.json>`. One plan for many changes, so Revit shows one Keep prompt. `ops.json` holds a list of `status`, `comment`, `relate` and `add` operations. A batch cannot target an issue that an earlier operation in the same batch adds.
+   - Batch: `batch <note.json> <ops.json>`. One plan for many changes, so Revit shows one Keep prompt. `ops.json` holds a list of `status`, `comment`, `relate` and `add` operations. A batch cannot target an issue that an earlier operation in the same batch adds. Without `batch`, each plan is one change, with one dry run and one Keep prompt: 12 changes need 12 dry runs and 12 Keep prompts.
    - Replace a Finding or To do block: `replace <note.json> <N> finding|todo <lines.json>`. It replaces the whole block, with its detail rows. The title, severity, comments and Related line stay.
    - Shared detail: put it in one parent issue. Give the others `"parent": <N>` (it writes `Path: see #N.`).
 3. **Show** the user the changed paragraphs (old and new). Ask for a go-ahead.
@@ -127,7 +136,8 @@ To fill in an assignee, run `read_board.py` with `inputs = {"creator_ids": [<ele
 1. Ask for the view, the board title line (for example "AUDIT - <date> (by @user)"), and the first issues.
 2. Write a spec file `{"title_line": ..., "issues": [...]}` and run `python board_cli.py create <spec.json>`.
 3. Dry run, then the real run of `apply_board.py` with `inputs = {"plan": <plan>, "view_id": <id>, "x": 0, "y": 0, "width_ft": 0.5}`. Use the view's free space for `x` and `y` (feet). Keep/Discard as above.
-4. Optional: call `capture_view` on the view as a final check of the layout.
+4. After `TextNote.Create`, `GetPlainText()` returns `final_text + "\r"`. Revit adds one trailing paragraph break. A direct compare with `final_text` fails, but the text is correct. Allow one trailing `"\r"` in each verify compare. Compare the read-back `sha1` with `sha1_after`, not with a hash of `final_text`. The archive create mode has the same rule.
+5. Optional: call `capture_view` on the view as a final check of the layout.
 
 ## Standards view
 

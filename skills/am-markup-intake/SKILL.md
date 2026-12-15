@@ -281,7 +281,7 @@ python scripts/bep_document_cli.py "BEP.docx" --facts "model-facts.json"
 
 Review reported document locations against Word. Add `--field "body/block:3=central"` when that exact paragraph is the central model field. Use `current`, `central`, or `cloud` to select the corresponding observed host path. Use `--former-host "Old Project.rvt"` for a confirmed former host alias. An unfamiliar reference stays unresolved until its role or former alias is confirmed. Quote a filename containing spaces when it appears inside prose.
 
-The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
+Report `not_in_live_model_count` first, as "N model-file references are not in the live model." This count needs no `--field` or `--former-host`, so it also catches a stale name that the user does not know. It counts each `mismatch` and each `unrecognized_reference`. It does not count an `ambiguous_alias`, because that name is in the model. The `summary` object gives the count for each status and reason. The JSON identifies filename and folder mismatches and includes the document location and a short excerpt. It reports incomplete coverage for unsupported content such as text boxes, tracked revisions, and merged or nested table cells. Keep both input and output files private. Without a DOCX, the check reports that it did not run.
 
 To edit a BEP or other project document (Word, Excel, questionnaire), or to search all its deliverables for a changed fact, use `am-bep-docs`. This skill only reads.
 

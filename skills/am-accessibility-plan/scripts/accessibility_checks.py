@@ -421,28 +421,111 @@ def _unit(v):
     return (v[0] / length, v[1] / length)
 
 
+# How far from the door point a wall face can be and still count as this door's wall.
+# A face farther away means the door point or the boundary does not match the wall.
+MAX_WALL_FACE_FT = 3.0
+
+
+def _ray_room_entry_ft(loc, direction, boundary, max_ft=MAX_WALL_FACE_FT):
+    """Distance from loc along direction to where the ray first enters the room, or None.
+
+    The room boundary is the only wall face in the read, so this entry distance is where
+    free floor starts on this side of the door. It is 0 when the door point is already in
+    the room or on its boundary. None when the ray does not enter within max_ft.
+    """
+    crossings = []
+    for a, b in oriented_segments(boundary):
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        denom = direction[0] * ey - direction[1] * ex
+        if abs(denom) < EPS:
+            continue  # parallel to the ray: no single crossing point
+        rel = (a[0] - loc[0], a[1] - loc[1])
+        d = (rel[0] * ey - rel[1] * ex) / denom
+        t = (rel[0] * direction[1] - rel[1] * direction[0]) / denom
+        if -EPS <= d <= max_ft and -EPS <= t <= 1.0 + EPS:
+            crossings.append(max(0.0, d))
+    marks = [0.0]
+    for d in sorted(crossings):
+        if d - marks[-1] > 1e-6:
+            marks.append(d)
+    marks.append(max_ft)
+    for i in range(len(marks) - 1):
+        mid = (marks[i] + marks[i + 1]) / 2.0
+        if mid <= marks[i]:
+            continue
+        probe = (loc[0] + direction[0] * mid, loc[1] + direction[1] * mid)
+        if point_in_room(probe, boundary):
+            return marks[i]
+    return None
+
+
 def _side_room(loc, direction, offset_ft, candidates):
-    """The room (from the candidates) that holds the point beside the door, or a reason."""
-    probe = (loc[0] + direction[0] * offset_ft, loc[1] + direction[1] * offset_ft)
+    """(room, reason, wall_face_ft): the candidate room on this side of the door.
+
+    wall_face_ft is the distance from the door point to the room boundary along this
+    side (see _ray_room_entry_ft), or None when no room was found. The room whose face
+    is nearest wins. The old probe point stays as a fallback for a boundary the ray
+    cannot enter cleanly (for example a boundary segment along the ray).
+    """
     missing = False
+    best = None
     for room in candidates:
         if not room.get("boundary"):
             missing = True
             continue
-        if point_in_room(probe, room["boundary"], 0.05):
-            return room, ""
+        entry = _ray_room_entry_ft(loc, direction, room["boundary"])
+        if entry is not None and (best is None or entry < best[1]):
+            best = (room, entry)
+    if best is not None:
+        return best[0], "", best[1]
+    probe = (loc[0] + direction[0] * offset_ft, loc[1] + direction[1] * offset_ft)
+    for room in candidates:
+        if room.get("boundary") and point_in_room(probe, room["boundary"], 0.05):
+            return room, "", None
     if missing:
-        return None, "room boundary missing in the read"
+        return None, "room boundary missing in the read", None
     if not candidates:
-        return None, "no from or to room"
-    return None, "no from or to room holds the point on this side"
+        return None, "no from or to room", None
+    return None, "no from or to room holds the point on this side", None
+
+
+def _start_overlaps_wall(loc, latch, direction, t0, t1, d0, depth_ft, boundary, tol_ft):
+    """True when the start strip of the box lies in a wall, not in free floor.
+
+    A sample on the start edge counts only when it is outside the boundary but the point
+    deeper in the box at the same place across the width is inside: a wall jog or a
+    mullion beside the opening, even when the box center starts at the face. A box that
+    is simply too wide for the room is outside at both depths and does not count.
+    """
+    deep = d0 + min(1.0, depth_ft / 2.0)
+    length = abs(t1 - t0)
+    steps = max(2, int(math.ceil(length / 0.5)))
+    for k in range(steps + 1):
+        t = t0 + (t1 - t0) * k / float(steps)
+        near = (loc[0] + latch[0] * t + direction[0] * d0,
+                loc[1] + latch[1] * t + direction[1] * d0)
+        if point_in_room(near, boundary, tol_ft):
+            continue
+        far = (loc[0] + latch[0] * t + direction[0] * deep,
+               loc[1] + latch[1] * t + direction[1] * deep)
+        if point_in_room(far, boundary, tol_ft):
+            return True
+    return False
 
 
 def door_clearance(door, rooms_by_id, cfg):
     """Check the pull-side and push-side clear floor rectangles of one door.
 
     The pull side is the side the door swings toward. The push side is the other side. Each
-    rectangle starts at the wall face. It is as wide as the door opening plus the latch
+    rectangle starts at the wall face. Half the host wall thickness is only a first guess
+    for that face: it misses a deep curtain-wall mullion and a thick wall whose thickness
+    the read does not carry, and the box then starts inside the wall. So the start moves
+    out to the room boundary when the boundary is farther from the door point than half
+    the host thickness. It never moves in: a boundary inside the wall (for example at the
+    wall center line) must not pull the start into the wall. Each side entry records
+    start_from_door_in, start_moved_to_wall_face, and overlaps_wall (the start edge still
+    lies outside the boundary, for example at a wall jog beside the opening). The
+    rectangle is as wide as the door opening plus the latch
     side extension. FacingOrientation and HandOrientation already include the flips, so the
     flip flags are not used again. The convention (swing toward the facing side, latch
     toward the hand side) is set in the config and must be checked on one door in Revit.
@@ -482,17 +565,25 @@ def door_clearance(door, rooms_by_id, cfg):
                   if door.get(k) is not None and str(door.get(k)) in rooms_by_id]
     results = []
     for name, direction, depth, ext in sides:
-        room, why = _side_room(loc, direction, half_ft + 0.5, candidates)
+        room, why, face_ft = _side_room(loc, direction, half_ft + 0.5, candidates)
         entry = {"status": "UNKNOWN", "reason": why, "room": None,
                  "depth_in": depth, "latch_extension_in": ext}
         if room is not None:
             entry["room"] = room.get("number")
             t0, t1 = -width_ft / 2.0, width_ft / 2.0 + ext / 12.0
-            d0, d1 = half_ft, half_ft + depth / 12.0
+            d0 = half_ft if face_ft is None else max(half_ft, face_ft)
+            d1 = d0 + depth / 12.0
             ok, reason = rect_in_room(loc, latch, direction, t0, t1, d0, d1,
                                       room["boundary"], tol_ft)
             entry["status"] = "PASS" if ok else "FAIL"
+            entry["overlaps_wall"] = _start_overlaps_wall(
+                loc, latch, direction, t0, t1, d0, depth / 12.0, room["boundary"], tol_ft)
+            if entry["overlaps_wall"]:
+                note = "the box still overlaps a wall at its start edge"
+                reason = "%s; %s" % (reason, note) if reason else note
             entry["reason"] = reason
+            entry["start_from_door_in"] = round(d0 * 12.0, 1)
+            entry["start_moved_to_wall_face"] = d0 > half_ft + tol_ft
             entry["corners"] = rect_corners(loc, latch, direction, t0, t1, d0, d1)
         row[name] = entry
         results.append(entry["status"])
@@ -1013,6 +1104,17 @@ def format_report(result, cfg):
         out.extend(_table(["Door", "Side", "Room", "Depth x latch ext. in", "Status", "Note"], rows))
     else:
         out.append("Every door has its clear floor rectangles inside the room boundary.")
+    out.append("")
+    sides = [c[side] for c in clear for side in ("pull", "push") if c.get(side)]
+    moved = [s for s in sides if s.get("start_moved_to_wall_face")]
+    overlap = [s for s in sides if s.get("overlaps_wall")]
+    if moved or overlap:
+        out.append("Box starts: %d box(es) start at the room boundary, farther from the door "
+                   "than half the host wall thickness (a deep wall or a curtain-wall mullion). "
+                   "%d box(es) still overlap a wall at the start edge. Check those boxes in "
+                   "the preview and in the dry run." % (len(moved), len(overlap)))
+        out.append("")
+    out.append("Each box starts at the wall face: at the room boundary when the boundary is farther from the door than half the host wall thickness, and never closer. The boundary is a stand-in for the face. When the boundary itself sits inside a mullion, the check cannot see the overlap. Check one curtain-wall door in the model.")
     out.append("")
     out.append("The check does not see furniture, other door swings, or hardware. Which side a door swings to, and which side is the latch side, come from the config (door_swing_toward_facing, door_latch_toward_hand). Check one door in the model before you trust the table.")
     out.append("")
