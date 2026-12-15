@@ -180,6 +180,63 @@ def test_clearance_unknown_without_width_and_excluded_for_revolving(data, cfg):
     assert rows["D2"]["status"] == "EXCLUDED"
 
 
+def wall_rooms(boundary_b=None):
+    """Two rooms with a 12 in wall between their faces (x=0 and x=1)."""
+    return [{"id": 1, "number": "101", "name": "LOBBY", "level": "Level 1",
+             "boundary": rect(-20, -10, 0, 10)},
+            {"id": 2, "number": "102", "name": "OFFICE", "level": "Level 1",
+             "boundary": boundary_b or rect(1, -10, 21, 10)}]
+
+
+def wall_door(host_width_in):
+    return {"id": 1, "mark": "D1", "level": "Level 1", "family": "Swing_Single",
+            "type": "36 x 84", "width_in": 36.0, "from_room": 1, "to_room": 2,
+            "location": [0.5, 0.0], "facing": [1.0, 0.0], "hand": [0.0, 1.0],
+            "host_width_in": host_width_in}
+
+
+def test_clearance_box_starts_at_the_wall_face_not_half_the_host(cfg):
+    # Field finding (issue #430): 90 of 154 boxes started inside a curtain-wall mullion
+    # or a wall. Half the host thickness (here the 8 in default, or a thin curtain
+    # panel) is not the face of a 12 in wall. The start moves out to the boundary.
+    for host in (None, 4.0):
+        row = ac.door_clearances([wall_door(host)], wall_rooms(), cfg)[0]
+        assert row["pull"]["status"] == "PASS" and row["push"]["status"] == "PASS"
+        assert row["pull"]["start_from_door_in"] == 6.0
+        assert row["pull"]["start_moved_to_wall_face"] is True
+        assert min(p[0] for p in row["pull"]["corners"]) == 1.0   # the wall face
+        assert max(p[0] for p in row["pull"]["corners"]) == 6.0   # full 60 in depth kept
+        assert max(p[0] for p in row["push"]["corners"]) == 0.0   # the other face
+
+
+def test_clearance_box_start_never_moves_into_the_wall(cfg):
+    # A boundary at the wall center line must not pull the start in from half the
+    # host thickness: the box would start inside the wall.
+    rooms = wall_rooms(rect(0.5, -10, 20.5, 10))
+    rooms[0]["boundary"] = rect(-20, -10, 0.5, 10)
+    row = ac.door_clearances([wall_door(12.0)], rooms, cfg)[0]
+    assert row["pull"]["start_from_door_in"] == 6.0
+    assert row["pull"]["start_moved_to_wall_face"] is False
+    assert min(p[0] for p in row["pull"]["corners"]) == 1.0
+
+
+def test_clearance_box_that_still_overlaps_a_wall_is_named(cfg):
+    # A wall jog beside the opening: the center starts at the face, the latch end of
+    # the start edge still lies in the jog.
+    jog = {"outer": [[1, -10], [21, -10], [21, 10], [1, 10], [1, 2], [1.5, 2],
+                     [1.5, 0.8], [1, 0.8]], "inner": []}
+    row = ac.door_clearances([wall_door(None)], wall_rooms(jog), cfg)[0]
+    assert row["pull"]["status"] == "FAIL"
+    assert row["pull"]["overlaps_wall"] is True
+    assert "still overlaps a wall at its start edge" in row["pull"]["reason"]
+    assert row["push"]["overlaps_wall"] is False
+
+
+def test_clearance_box_too_wide_for_the_room_is_not_a_wall_overlap(data, cfg):
+    row = clearance(data, cfg)["D1"]     # 4.5 ft wide rectangle in a 4 ft corridor
+    assert row["pull"]["status"] == "FAIL" and row["pull"]["overlaps_wall"] is False
+
+
 # ---- lifts and ramps in the route -----------------------------------------
 
 def route_rows(data, cfg, links=None, start="101"):

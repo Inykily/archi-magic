@@ -123,12 +123,21 @@ def run(monkeypatch):
     )
     monkeypatch.setitem(sys.modules, "pyrevit.api", NS(DB=db))
     monkeypatch.setitem(sys.modules, "System", NS(Int64=int))
+    # The script imports dry_run_content from the am-safe-change scripts folder (issue #256).
+    content_calls = []
+
+    def collect(doc, view_id, new_ids, tag_ids=None, value_reads=None):
+        content_calls.append((view_id, list(new_ids)))
+        return {"regenerated": True, "elements": [{"id": i} for i in new_ids], "tags": [], "values": []}
+
+    monkeypatch.setitem(sys.modules, "dry_run_content", NS(collect=collect))
     doc = NS(GetElement=get_element, Regenerate=lambda: None, Create=NS(NewFamilyInstance=create))
 
     def execute(**inputs):
         inputs = dict({"family_name": FAMILY, "type_name": TYPE}, **inputs)
         return runpy.run_path(str(SCRIPT), init_globals={"inputs": dict(inputs, view_id=10), "doc": doc})["result"]
 
+    execute.content_calls = content_calls
     return execute, edits, items, symbol
 
 
@@ -163,6 +172,19 @@ def test_explicit_point_creates_one_drain_on_target_level(run):
     assert result["created"] == {"42": 9}
     assert result["z_above_level_should_be_0"] == {"42": 0}
     assert edits == ["Place floor drains"]
+    # Dry-run content (issue #256): the new drain, read against the target view.
+    assert execute.content_calls == [(10, [9])]
+    assert result["content"]["elements"] == [{"id": 9}]
+
+
+def test_a_run_that_places_nothing_has_no_content(run):
+    execute, edits, items, symbol = run
+    items["fixtures"].append(FamilyInstance(symbol, Id(1)))
+    result = execute(points={"42": [4, 4]})
+    assert result["created"] == {}
+    assert "content" not in result
+    assert execute.content_calls == []
+    assert edits == []
 
 
 def test_resnap_requires_drain_ids_from_approved_placement(run):
@@ -286,6 +308,8 @@ def test_resnap_moves_only_approved_drain_to_measured_grid(run):
     assert measured["moved"] == {"42": 9}
     assert moves == [(-0.5, 0.0, 0)]
     assert edits == ["Snap floor drains to tile grid"]
+    assert execute.content_calls == [(10, [9])]
+    assert measured["content"]["elements"] == [{"id": 9}]
 
 
 def test_corner_respects_an_internal_room_boundary(run):

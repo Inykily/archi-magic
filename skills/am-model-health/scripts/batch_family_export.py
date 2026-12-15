@@ -19,7 +19,7 @@ from prepare_batch_family_derivation import verified_working_copy
 from read_batch_family_derivation import family_state
 from read_batch_models import normalized_path
 from read_family_library import encode_record, read_request_file, staged_pair, worker_document
-from stage_family_library import HEADROOM, free_bytes, make_directory, new_file, parts, verify_pair
+from stage_family_library import HEADROOM, free_bytes, make_directory, new_file, parts, require_private_windows_parent, verify_pair
 
 EXPORT_ENV = "ARCHI_MAGIC_FAMILY_EXPORT_DIR"
 
@@ -28,9 +28,8 @@ def reserve_export(plan, decision, raw_destination):
     validate_record(decision, "batch-family-derivation-decision", "decision_sha256")
     if decision["status"] != "kept_verified" or decision["derivation_sha256"] != plan["derivation_sha256"]:
         raise ValueError("Use a verified user Keep for this exact derivation.")
-    if os.name == "nt" and sys.version_info < (3, 13):
-        raise ValueError("Use Python 3.13 or newer for a private Windows export.")
     destination = root_path(raw_destination)
+    require_private_windows_parent(destination)
     name = "family-export-" + uuid4().hex
     workspace = destination / name
     ancestry = []

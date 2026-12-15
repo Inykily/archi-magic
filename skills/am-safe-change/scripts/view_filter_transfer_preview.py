@@ -37,6 +37,7 @@ def graphic_text(row):
 def preview_rows(view, original, desired, source_ids):
     old = {row["id"]: (index, row) for index, row in enumerate(original, 1)}
     placement = ", ".join(item[2] for item in view["placements"])
+    rows = []  # A list, not a generator: IronPython 2.7 in Revit 2026 fails to compile this generator.
     for index, row in enumerate(desired, 1):
         filter_id = row["id"]
         priority, previous = old.get(filter_id, (None, None))
@@ -47,7 +48,8 @@ def preview_rows(view, original, desired, source_ids):
         prefix = [key, view["name"], placement, row["name"], action]
         before = prefix + ([priority, previous["visible"], previous["enabled"], graphic_text(previous)]
                            if previous is not None else [None, None, None, None])
-        yield before, prefix + [index, row["visible"], row["enabled"], graphic_text(row)]
+        rows.append((before, prefix + [index, row["visible"], row["enabled"], graphic_text(row)]))
+    return rows
 
 
 def compute(snapshot):

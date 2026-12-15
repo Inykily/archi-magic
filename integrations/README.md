@@ -1,23 +1,23 @@
 # Provider quota guards
 
-The shared quota policy blocks a new turn below 20% remaining. Provider
-adapters must supply a recent, machine-readable provider quota snapshot. The
-guard does not estimate quota from token counts or make unauthenticated
-requests to provider services.
+The Codex guard blocks a new turn below 20% remaining. Provider adapters
+must supply a recent, machine-readable provider quota snapshot. A guard does
+not estimate quota from token counts. It makes no unauthenticated requests
+to provider services.
 
 ## Claude Code
 
-Claude Code exposes plan rate limits to its status line and supports a native
-`UserPromptSubmit` blocking hook. The optional adapter joins those two native
-interfaces: its status line script stores the latest five-hour and seven-day
-remaining percentage for that session; its prompt hook reads only a recent
-snapshot. See [Claude setup and limits](claude/README.md).
+Claude Code uses the usage guard in `hooks/usage-guard/`. Its status line
+helper records the five-hour and seven-day rate limits. Its hook asks for a
+usage check and for a wrap-up near the limit. See
+`hooks/usage-guard/RULES.md`. This folder has no second Claude guard.
 
-Run the installer only after reviewing the script. It safely merges the user
-settings file and preserves unrelated hooks. It adds a status line only when no
-status line already exists. If a custom status line exists, the installer
-preserves it and documents how to call the snapshot helper from that script.
-Claude workspace trust still applies to command hooks.
+## Codex
+
+Codex has no adapter in `hooks/usage-guard/` yet. The optional Codex hook in
+`codex/` reads the latest rate-limit event from the session transcript. It
+blocks new prompts below 20% remaining and can queue one resume after the
+reset. See [Codex setup and limits](codex/README.md).
 
 ## Gemini CLI
 

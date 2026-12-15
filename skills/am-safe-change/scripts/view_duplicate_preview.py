@@ -16,6 +16,15 @@ MAX_FAMILY = 100
 MODES = ("plain", "detailing", "dependent")
 TEXT = (type(u""), str)
 ID = re.compile(r"^[1-9][0-9]{0,18}\Z")
+# Revit 2026 adds about nine internal elements for each new view and changes one internal element
+# (live check, #143). Each kind below has its own named test. Any other element still stops the run.
+HOUSEKEEPING_PER_VIEW = 12
+HOUSEKEEPING_MODIFIED = 2
+ELEMENT = "Autodesk.Revit.DB.Element"
+SKETCH_PLANE = "Autodesk.Revit.DB.SketchPlane"
+SUN_SETTINGS = "Autodesk.Revit.DB.SunAndShadowSettings"
+VIEWPORT = "Autodesk.Revit.DB.Viewport"
+SUN_PATH, WORK_PLANE_GRID, VIEWPORTS = "-2009609", "-2000055", "-2000510"
 TOKEN = re.compile(r"\{(name|index|id)\}|[{}]")
 
 
@@ -43,8 +52,42 @@ def duplicate_name(pattern, name, index, source_id):
     return result
 
 
+def is_housekeeping(fact, view_ids, modified=False):
+    """True for one internal element that Revit 2026 adds or changes with a view duplicate.
+
+    fact: class (full .NET name), category_id (text or None), owner_id (text), sheet_id (viewports only)."""
+    kind, category, owner = fact["class"], fact["category_id"], fact["owner_id"]
+    if modified:
+        return kind == ELEMENT and category is None and owner == "-1"
+    if category is None:
+        return kind in (ELEMENT, SKETCH_PLANE) and (owner == "-1" or owner in view_ids)
+    if category == SUN_PATH:
+        return kind in (ELEMENT, SUN_SETTINGS) and owner in view_ids
+    if category == WORK_PLANE_GRID:
+        return kind == ELEMENT and owner == "-1"
+    if category == VIEWPORTS:
+        return kind == VIEWPORT and owner == "-1" and fact.get("sheet_id") == "-1"
+    return False
+
+
+def housekeeping_within_limit(added, modified, view_count):
+    return len(added) <= HOUSEKEEPING_PER_VIEW * view_count and len(modified) <= HOUSEKEEPING_MODIFIED
+
+
+def stable_numbers(value):
+    """Round floats to 12 significant digits as text. IronPython and CPython print the same double with
+    different digits (Revit 2026 live check, #141), so the raw json text would give two digests."""
+    if isinstance(value, float):
+        return "float:%.12g" % value
+    if isinstance(value, dict):
+        return dict((key, stable_numbers(item)) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return [stable_numbers(item) for item in value]
+    return value
+
+
 def snapshot_digest(snapshot):
-    data = json.dumps(snapshot, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+    data = json.dumps(stable_numbers(snapshot), sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
     if len(data) > MAX_BYTES:
         raise ValueError("The Revit snapshot exceeds 2 MiB.")
     return hashlib.sha256(data.encode("ascii")).hexdigest()
@@ -197,6 +240,9 @@ def check_receipt(plan, receipt):
     views = {row["id"]: (row, step) for row, step in zip(receipt["views"], plan["steps"])}
     if len(views) != len(plan["steps"]):
         raise ValueError("The receipt repeats a created view ID.")
+    hk = receipt.get("housekeeping", {"added": [], "modified": []})
+    if not housekeeping_within_limit(hk["added"], hk["modified"], len(views)):
+        raise ValueError("The receipt lists too many internal Revit elements.")
     for detail in receipt["details"]:
         if views[detail["view_id"]][1]["mode"] != "detailing" or not detail["uid"]:
             raise ValueError("A copied detail does not belong to a reviewed detailing duplicate.")
@@ -238,6 +284,7 @@ def verify_dry_run(plan, record):
     added = sorted((element_id(str(item)) for item in added), key=int)
     modified = sorted((element_id(str(row["id"])) for row in changes.get("modified", [])), key=int)
     reported = receipt["changes"]
+    hk = receipt.get("housekeeping", {"added": [], "modified": []})
     categories = changes["by_category"]
     if (any(type(changes.get(field)) is not int for field in ("added_count", "modified_count", "deleted_count"))
             or changes["added_count"] != len(added) or changes["modified_count"] != len(modified)
@@ -247,12 +294,12 @@ def verify_dry_run(plan, record):
             or any(type(value) is not int or value <= 0 for value in categories.values())
             or sum(categories.values()) != len(added) + len(modified)
             or added != reported["added"] or modified != reported["modified"] or reported["deleted"]
-            or not set(modified).issubset(plan["ownership_ids"])):
+            or not set(modified).issubset(set(plan["ownership_ids"]) | set(hk["modified"]))):
         raise ValueError("The complete runtime change record disagrees with the duplication receipt.")
     created = [row["id"] for row in receipt["views"]]
     details = [row["id"] for row in receipt["details"]]
     markers = [row["id"] for row in receipt["markers"]]
-    if sorted(created + details + markers, key=int) != added:
+    if sorted(created + details + markers + hk["added"], key=int) != added:
         raise ValueError("The dry run reported an unexplained addition.")
     return receipt
 

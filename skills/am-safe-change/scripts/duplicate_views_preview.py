@@ -225,7 +225,7 @@ def plan(read, source, levels, prefix, template=None, rule=DEFAULT_RULE, exclude
         "steps": steps,
         "document": read["document"],
         "source_view": {"id": src["id"], "name": src["name"]} if src else None,
-        "next": "After Keep, put the new views on sheets with create-sheets.md and place-sheet-views.md.",
+        "next": "After Keep, put the new views on sheets with recipes/sheets-and-views/create-sheets.md and recipes/sheets-and-views/place-sheet-views.md.",
     }
 
 

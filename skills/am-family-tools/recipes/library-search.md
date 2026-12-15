@@ -95,4 +95,4 @@ This recipe does not load or place families.
 
 - The index shows the values that Revit wrote in the file summary at the last save. A formula result or an instance value can differ in the model.
 - The index reads two small parts of each file with bounded reads. It does not read the rest of the file. It does not check file hashes.
-- Tested on synthetic files and on the sample families that install with Revit 2024 and 2026. Not tested on very large office libraries or on Autodesk Docs folders.
+- Tested on synthetic files and on the sample families that install with Revit 2024 and 2026. Live check in Revit 2026 (build 26.5.10.38): three sample families were indexed with thumbnails, loaded into a template copy, and `--in-model` marked all three types as `type loaded`. Not tested on very large office libraries or on Autodesk Docs folders.

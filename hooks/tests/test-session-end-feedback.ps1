@@ -192,6 +192,33 @@ try {
 
     # 12. A note is logged.
     Assert-True 'note saved: logged' ((Get-LogText) -match '"step":"session-end-feedback","level":"info"') (Get-LogText)
+
+    # 13. Context for the later reader (issue #479): origin, last tool, Revit pid. No request text.
+    $busyLines = @(
+        '{"type":"user","entrypoint":"sdk-cli","timestamp":"2026-11-06T15:38:47Z","message":{"role":"user","content":"Private client request text"}}',
+        '{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"q1","name":"mcp__pyrevit__run_query","input":{}}]}}',
+        '{"type":"user","timestamp":"2026-11-06T15:38:50Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"q1","is_error":true,"content":"{\"error\":\"revit_busy\",\"pid\":12345,\"message\":\"a dialog is open\"}"}]}}'
+    )
+    $t = Write-Transcript 'headless-busy.jsonl' $busyLines
+    $f = Join-Path $Root 'note-headless.json'
+    $r = Invoke-Hook $t $f
+    $n = Read-Note $f
+    Assert-True 'headless sdk entrypoint: origin headless' ($n -and $n.origin -eq 'headless') $r.Out
+    Assert-True 'last tool saved' ($n -and $n.last_tool -eq 'mcp__pyrevit__run_query') $r.Out
+    Assert-True 'revit pid saved' ($n -and $n.revit_pid -eq 12345) $r.Out
+    Assert-True 'request text is not copied into the note' ((Get-Content -Raw -LiteralPath $f) -notmatch 'Private client') ''
+
+    $t = Write-Transcript 'interactive-busy.jsonl' @($busyLines[0].Replace('sdk-cli', 'cli'), $busyLines[1], $busyLines[2])
+    $f = Join-Path $Root 'note-interactive.json'
+    $r = Invoke-Hook $t $f
+    $n = Read-Note $f
+    Assert-True 'cli entrypoint: origin interactive' ($n -and $n.origin -eq 'interactive') $r.Out
+
+    $t = Write-Transcript 'noentry-busy.jsonl' @($busyLines[1], '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"q1","is_error":true,"content":"revit_busy"}]}}')
+    $f = Join-Path $Root 'note-noentry.json'
+    $r = Invoke-Hook $t $f
+    $n = Read-Note $f
+    Assert-True 'no entrypoint: origin unknown, pid null' ($n -and $n.origin -eq 'unknown' -and $null -eq $n.revit_pid) $r.Out
 } finally {
     Remove-Item Env:\ARCHI_MAGIC_LOG_DIR -ErrorAction SilentlyContinue
     Remove-Item Env:\ARCHI_MAGIC_NO_FEEDBACK_NUDGE -ErrorAction SilentlyContinue

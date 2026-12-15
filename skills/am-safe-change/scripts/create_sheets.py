@@ -110,6 +110,25 @@ def matches_parameter(parameter, kind, value):
     return parameter.HasValue and element_key(parameter.AsElementId()) == element_key(value)
 
 
+def type_name(element):
+    """Read the Element.Name value on IronPython and on CPython (pythonnet)."""
+    try:
+        return DB.Element.Name.GetValue(element)
+    except AttributeError:
+        return element.Name
+
+
+DERIVED_TYPE_NAMES = {"ViewSheet", "FamilyInstance", "Viewport", "ViewSchedule", "ScheduleSheetInstance",
+                      "SketchPlane", "GraphicsStyle"}
+
+
+def derived_sheet_element(element):
+    """True for the sheet, its title block and what Revit builds with them (no category, or a sheet-layout type)."""
+    if element is None:
+        return False
+    return getattr(element, "Category", None) is None or type(element).__name__ in DERIVED_TYPE_NAMES
+
+
 def title_block_types(document):
     types = []
     collector = DB.FilteredElementCollector(document).OfClass(DB.FamilySymbol).OfCategory(DB.BuiltInCategory.OST_TitleBlocks)
@@ -117,7 +136,7 @@ def title_block_types(document):
         if len(types) >= preview.MAX_TYPES:
             raise ValueError("The complete title block type inventory exceeds its limit.")
         types.append({"id": element_key(symbol.Id), "uid": str(symbol.UniqueId), "family": symbol.FamilyName,
-                      "name": DB.Element.Name.GetValue(symbol)})
+                      "name": type_name(symbol)})
     return sorted(types, key=lambda item: int(item["id"]))
 
 
@@ -189,10 +208,19 @@ def apply(document, plan):
                 events.append(None)
                 return
             added = event.GetAddedElementIds()
-            if added.Count != 2 * len(steps) or event.GetModifiedElementIds().Count or event.GetDeletedElementIds().Count:
+            modified = event.GetModifiedElementIds()
+            if (added.Count < 2 * len(steps) or modified.Count > len(steps) or event.GetDeletedElementIds().Count
+                    or any(type(document.GetElement(identifier)).__name__ != "Element" for identifier in modified)):
                 events.append(None)
                 return
-            events.append({element_key(identifier) for identifier in added})
+            # A title block can bring its own revision schedule, viewports, sketch plane and graphics style.
+            keys = set()
+            for identifier in added:
+                if not derived_sheet_element(document.GetElement(identifier)):
+                    events.append(None)
+                    return
+                keys.add(element_key(identifier))
+            events.append(keys)
         except Exception:
             events.append(None)
 
@@ -223,7 +251,8 @@ def apply(document, plan):
             state = transaction.Commit()
         finally:
             application.DocumentChanged -= record_change
-        if state != DB.TransactionStatus.Committed or events != [{key for pair in created for key in pair}]:
+        wanted = {key for pair in created for key in pair}
+        if state != DB.TransactionStatus.Committed or len(events) != 1 or events[0] is None or not wanted <= events[0]:
             raise ValueError("The committed sheet changes contain unexpected or unverifiable elements.")
 
         records = [checked_sheet(document, document.GetElement(element_id(pair[0])), step)

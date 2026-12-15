@@ -26,10 +26,11 @@ def native_graphics(settings, solid):
 
 
 def require_normal_display(view):
+    # IsModeEnabled is True for every mode that may be switched on (Revit 2026 live check), so read IsModeActive.
     manager = view.TemporaryViewModes
     for name in ("RevealHiddenElements", "TemporaryHideIsolate", "TemporaryViewProperties"):
         mode = getattr(DB.TemporaryViewMode, name)
-        if manager is not None and manager.IsModeAvailable(mode) and manager.IsModeEnabled(mode):
+        if manager is not None and manager.IsModeAvailable(mode) and manager.IsModeActive(mode):
             raise ValueError("Turn off temporary display modes before the color trial.")
 
 

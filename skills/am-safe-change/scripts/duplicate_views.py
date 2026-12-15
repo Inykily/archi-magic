@@ -399,9 +399,27 @@ def identify_marker(document, element, expected_host, expected_views):
             "view_id": next(iter(targets)), "category_id": key(element.Category.Id)}
 
 
-def classify_changes(document, plan, snapshot, new_views, changes):
-    if changes["deleted"] or not set(changes["modified"]).issubset(plan["ownership_ids"]):
+def housekeeping_fact(element, with_sheet=False):
+    category = element.Category
+    fact = {"class": element.GetType().FullName,
+            "category_id": key(category.Id) if category is not None else None,
+            "owner_id": key(element.OwnerViewId)}
+    if with_sheet and isinstance(element, DB.Viewport):
+        fact["sheet_id"] = key(element.SheetId)
+    return fact
+
+
+def classify_changes(document, plan, snapshot, new_views, changes, internal=None):
+    if internal is None:
+        internal = {"added": [], "modified": []}
+    if changes["deleted"]:
         raise ValueError("Revit deleted or modified an element outside the approved scope.")
+    view_ids = {row["id"] for row in new_views}
+    for item in set(changes["modified"]) - set(plan["ownership_ids"]):
+        element = document.GetElement(identifier(item))
+        if element is None or not preview.is_housekeeping(housekeeping_fact(element), view_ids, modified=True):
+            raise ValueError("Revit deleted or modified an element outside the approved scope.")
+        internal["modified"].append(item)
     new_by_id = {row["id"]: row for row in new_views}
     if not set(new_by_id).issubset(changes["added"]):
         raise ValueError("Revit change tracking did not identify every new view.")
@@ -419,6 +437,9 @@ def classify_changes(document, plan, snapshot, new_views, changes):
                 details.append({"id": item, "uid": detail["uid"], "view_id": owner["id"],
                                 "points": detail["points"], "style": detail["style"]})
                 continue
+        if element is not None and preview.is_housekeeping(housekeeping_fact(element, True), view_ids):
+            internal["added"].append(item)
+            continue
         if element is not None:
             host_id = key(element.OwnerViewId)
             if host_id in marker_targets:
@@ -429,6 +450,8 @@ def classify_changes(document, plan, snapshot, new_views, changes):
             raise ValueError("Unverified addition %s has owner view %s. Review its scope and repeat the dry run."
                              % (item, host_id))
         raise ValueError("Revit added an unavailable element (%s)." % item)
+    if not preview.housekeeping_within_limit(internal["added"], internal["modified"], len(new_views)):
+        raise ValueError("Revit added or changed too many internal elements for this batch.")
     for view, step in zip(new_views, plan["steps"]):
         if step["mode"] != "detailing":
             continue
@@ -468,7 +491,7 @@ def apply(document, plan, display):
             added = event.GetAddedElementIds()
             modified = event.GetModifiedElementIds()
             deleted = event.GetDeletedElementIds()
-            if added.Count > MAX_DETAILS or modified.Count > len(plan["ownership_ids"]) or deleted.Count:
+            if added.Count > MAX_DETAILS or modified.Count > len(plan["ownership_ids"]) + preview.HOUSEKEEPING_MODIFIED or deleted.Count:
                 events.append(None)
                 return
             events.append(tuple({key(item) for item in items} for items in (added, modified, deleted)))
@@ -491,14 +514,17 @@ def apply(document, plan, display):
         if state != DB.TransactionStatus.Committed:
             raise ValueError("Revit did not commit the duplication transaction.")
         changes = capture_changes(events)
-        details, markers = classify_changes(document, plan, snapshot, views, changes)
+        internal = {"added": [], "modified": []}
+        details, markers = classify_changes(document, plan, snapshot, views, changes, internal)
+        internal = {field: sorted(items, key=int) for field, items in internal.items()}
         families = verify_families(document, snapshot, views)
         for row, step in zip(views, plan["steps"]):
             current = verify_view(read_view(document, row["id"]), step, row["template_id"], row["view_type"])
             if current != row:
                 raise ValueError("Revit changed a duplicated view while committing it.")
         receipt = {"document": snapshot["document"], "basis_sha256": plan["basis_sha256"],
-                   "views": views, "families": families, "details": details, "markers": markers, "changes": changes}
+                   "views": views, "families": families, "details": details, "markers": markers, "changes": changes,
+                   "housekeeping": internal}
         payload = json.dumps(receipt, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
         preview.check_receipt(plan, receipt)
         if len(payload) > preview.MAX_BYTES:
@@ -562,7 +588,8 @@ def verify_kept(document, plan, receipt):
         markers.append(row)
     result = {"document": document_identity(document), "basis_sha256": plan["basis_sha256"],
               "views": created, "families": families, "details": details, "markers": markers,
-              "changes": receipt["changes"]}
+              "changes": receipt["changes"],
+              "housekeeping": receipt.get("housekeeping", {"added": [], "modified": []})}
     payload = json.dumps(result, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     if len(payload) > preview.MAX_BYTES:
         raise ValueError("The independent verification exceeds 2 MiB.")

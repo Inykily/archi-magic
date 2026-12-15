@@ -31,3 +31,29 @@ foreach ($md in $mds) {
         Write-Host "unchanged $($md.Directory.Name)"
     }
 }
+
+# Provider-neutral instructions (providers/shared/ARCHI-MAGIC.md): the same two sources are copied
+# between marker lines, so an agent of any tool reads the safety rules in one file.
+#   <!-- am-house-rules:start --> ... <!-- am-house-rules:end -->     HOUSE-RULES.md
+#   <!-- am-session-rules:start --> ... <!-- am-session-rules:end -->  hooks/session-rules.md
+$providerMd = Join-Path $root 'providers\shared\ARCHI-MAGIC.md'
+# The rules file lives in hooks/ today and in plugins/*/hooks/ after the plugin split.
+$rulesFile = @((Join-Path $root 'hooks\session-rules.md')) + @(Get-ChildItem (Join-Path $root 'plugins\*\hooks\session-rules.md') -ErrorAction SilentlyContinue | ForEach-Object FullName) |
+    Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $rulesFile) { Write-Host 'FAIL: session-rules.md not found in hooks/ or plugins/*/hooks/'; exit 1 }
+$sessionRules = ([IO.File]::ReadAllText($rulesFile, $utf8) -replace "`r`n", "`n").Trim()
+$pairs = @(@('am-house-rules', $block), @('am-session-rules', $sessionRules))
+$ptext = [IO.File]::ReadAllText($providerMd, $utf8) -replace "`r`n", "`n"
+$pnew = $ptext
+foreach ($p in $pairs) {
+    $rx = New-Object Text.RegularExpressions.Regex ('(?s)<!-- ' + $p[0] + ':start -->\n.*?<!-- ' + $p[0] + ':end -->')
+    if (-not $rx.IsMatch($pnew)) { Write-Host "FAIL: providers/shared/ARCHI-MAGIC.md has no $($p[0]) markers"; exit 1 }
+    $rep = '<!-- ' + $p[0] + ":start -->`n" + $p[1] + "`n<!-- " + $p[0] + ':end -->'
+    $pnew = $rx.Replace($pnew, { param($m) $rep }, 1)
+}
+if ($pnew -ne $ptext) {
+    [IO.File]::WriteAllText($providerMd, $pnew, $utf8)
+    Write-Host 'updated  providers/shared/ARCHI-MAGIC.md'
+} else {
+    Write-Host 'unchanged providers/shared/ARCHI-MAGIC.md'
+}

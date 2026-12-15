@@ -63,7 +63,8 @@ class View:
         self.flags = {201: (True, False), 202: (True, False), 203: (False, False)}
         self.controls = set()
         self.dependents = []
-        self.TemporaryViewModes = NS(IsModeAvailable=lambda mode: True, IsModeEnabled=lambda mode: False)
+        self.TemporaryViewModes = NS(IsModeAvailable=lambda mode: True, IsModeEnabled=lambda mode: True,
+                                      IsModeActive=lambda mode: False)
 
     def AreGraphicsOverridesAllowed(self):
         return True
@@ -214,6 +215,38 @@ def test_each_action_changes_exactly_reviewed_flag(host, action, target):
     assert view.flags[202] == (True, False) and view.flags[203] == (False, False)
 
 
+class DotNetLong:
+    """Like the .NET long that Revit 2026 returns from ElementId.Value: json.dumps rejects it."""
+    def __init__(self, value):
+        self.value = value
+
+    def __int__(self):
+        return self.value
+
+    def __eq__(self, other):
+        return int(other) == self.value
+
+    def __hash__(self):
+        return hash(self.value)
+
+    def __lt__(self, other):
+        return self.value < int(other)
+
+
+def test_template_control_ids_are_written_as_plain_integers(host):
+    doc, view, run = host
+    template = View()
+    template.IsTemplate = True
+    template.UniqueId = "shared-template"
+    template.controls = {-21}
+    template.GetTemplateParameterIds = lambda: [Id(DotNetLong(-21)), Id(DotNetLong(-23))]
+    view.ViewTemplateId = Id(99)
+    doc.elements[99] = template
+    response = run({"mode": "read", "scope": {"element_ids": ["101"]}})
+    assert response["status"] == "ok", response
+    assert json.loads(response["snapshot_json"])["controls"] == [-23, -21]
+
+
 def test_diagnosis_distinguishes_template_direct_and_disabled_filter(host):
     doc, view, run = host
     template = View()
@@ -272,7 +305,7 @@ def test_stale_state_stops_before_transaction(host, change):
     elif change == "dependent":
         view.dependents = [Id(91)]
     else:
-        view.TemporaryViewModes.IsModeEnabled = lambda mode: mode == 1
+        view.TemporaryViewModes.IsModeActive = lambda mode: mode == 1
     assert run({"mode": "apply", "plan": plan})["status"] == "stopped"
     assert doc.transactions == []
 

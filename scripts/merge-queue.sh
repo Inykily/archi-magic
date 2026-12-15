@@ -3,7 +3,7 @@
 # See CONTRIBUTING.md, "Merging several PRs into protected main".
 usage() {
   cat <<'EOF'
-Usage: bash scripts/merge-queue.sh [--dry-run] <pr>[:<sha>] [<pr>[:<sha>] ...]
+Usage: bash scripts/merge-queue.sh [--dry-run] [--wait [--wait-timeout <seconds>]] <pr>[:<sha>] [<pr>[:<sha>] ...]
 
 Merges the pull requests one at a time, in the order given, as ONE run.
 For each pull request the script:
@@ -21,20 +21,27 @@ Pin a reviewed head:
 
 Rules:
   - Needs Write access (WRITE, MAINTAIN or ADMIN) on the repository.
-  - Never start a second run while one is active. The script refuses to start
-    when another run holds the lock.
+  - Never start a second run while one is active. By default the script refuses
+    to start when another run holds the lock. With --wait it waits instead.
+    The lock is a DIRECTORY (see MERGE_QUEUE_LOCK) with a file "pid" inside.
   - If someone pushes to a pull request while the script waits, the script stops.
     Review the new commit, then run it again.
 
 Options:
   --dry-run   Print state, mergeStateStatus and head of each pull request.
               Changes nothing.
+  --wait      When another run holds the lock, print one line and wait (check
+              every 20 seconds) until the lock is gone or stale, then take it.
+  --wait-timeout <seconds>
+              Longest wait for --wait (default: 3600). On timeout the script
+              exits with code 1 and merges nothing.
   -h, --help  Show this text.
 
 Environment variables:
   REPO              Repository (default: zsenarchitect/archi-magic).
   MIN_CHECKS        Minimum number of checks that must exist and pass (default: 3).
   MERGE_QUEUE_LOCK  Lock folder (default: under TMPDIR or /tmp).
+  MERGE_QUEUE_POLL  Seconds between lock checks with --wait (default: 20).
 
 Exit codes: 0 done, 1 stopped at a problem, 2 not allowed or bad input.
 EOF
@@ -47,12 +54,21 @@ MIN_CHECKS=${MIN_CHECKS:-3}
 LOCK=${MERGE_QUEUE_LOCK:-${TMPDIR:-/tmp}/merge-queue-$(printf '%s' "$REPO" | tr -c 'A-Za-z0-9._-' '-').lock}
 
 dry=0
+wait_lock=0
+wait_timeout=3600
+want_timeout=0
 prs=()
 pins=()
 for arg in "$@"; do
+  if [ "$want_timeout" -eq 1 ]; then
+    case "$arg" in ''|*[!0-9]*) echo "--wait-timeout needs a number of seconds: $arg"; exit 2 ;; esac
+    wait_timeout=$arg; want_timeout=0; continue
+  fi
   case "$arg" in
     -h|--help) usage; exit 0 ;;
     --dry-run) dry=1 ;;
+    --wait) wait_lock=1 ;;
+    --wait-timeout) want_timeout=1 ;;
     -*) echo "unknown option: $arg"; usage; exit 2 ;;
     *:*)
       num=${arg%%:*}; pin=${arg#*:}
@@ -66,6 +82,7 @@ for arg in "$@"; do
     *) prs+=("$arg"); pins+=("") ;;
   esac
 done
+if [ "$want_timeout" -eq 1 ]; then echo "--wait-timeout needs a number of seconds"; exit 2; fi
 if [ "${#prs[@]}" -eq 0 ]; then usage; exit 2; fi
 case "$MIN_CHECKS" in ''|*[!0-9]*) echo "MIN_CHECKS must be a number"; exit 2 ;; esac
 
@@ -99,20 +116,35 @@ fi
 have_lock=0
 release_lock() { if [ "$have_lock" -eq 1 ]; then rm -rf "$LOCK"; have_lock=0; fi; }
 acquire_lock() {
-  local try pid
-  for try in 1 2; do
-    if mkdir "$LOCK" 2>/dev/null; then
-      echo "$$" > "$LOCK/pid"; have_lock=1; return 0
+  local try pid waited=0 told=0
+  while :; do
+    for try in 1 2; do
+      if mkdir "$LOCK" 2>/dev/null; then
+        echo "$$" > "$LOCK/pid"; have_lock=1; return 0
+      fi
+      pid=$(cat "$LOCK/pid" 2>/dev/null || true)
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then break; fi
+      echo "removing stale lock $LOCK (pid ${pid:-unknown} is gone)"
+      rm -rf "$LOCK"
+      pid=""
+    done
+    if [ -z "$pid" ]; then
+      echo "STOP: cannot take the lock $LOCK"; return 1
     fi
-    pid=$(cat "$LOCK/pid" 2>/dev/null || true)
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-      echo "STOP: another merge-queue run is active (pid $pid, lock $LOCK). Wait for it."
+    if [ "$wait_lock" -ne 1 ]; then
+      echo "STOP: another merge-queue run is active (pid $pid, lock $LOCK). Wait for it, or use --wait."
       return 1
     fi
-    echo "removing stale lock $LOCK (pid ${pid:-unknown} is gone)"
-    rm -rf "$LOCK"
+    if [ "$told" -eq 0 ]; then
+      echo "waiting: another merge-queue run is active (pid $pid, lock $LOCK); checking every 20 s, timeout ${wait_timeout} s"
+      told=1
+    fi
+    if [ "$waited" -ge "$wait_timeout" ]; then
+      echo "STOP: timeout after ${waited} s; the lock $LOCK is still held by pid $pid. Nothing merged."
+      return 1
+    fi
+    sleep "${MERGE_QUEUE_POLL:-20}"; waited=$((waited + ${MERGE_QUEUE_POLL:-20}))
   done
-  echo "STOP: cannot take the lock $LOCK"; return 1
 }
 acquire_lock || exit 1
 trap release_lock EXIT

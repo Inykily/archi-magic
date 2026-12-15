@@ -76,12 +76,14 @@ def file_identity(document, request, saved=False):
         after = os.fstat(stream.fileno())
     final = os.lstat(path)
     signature = (info.st_dev, info.st_ino, info.st_size, info.st_mtime)
+    # Call hexdigest once: the IronPython hashlib resets its state after it.
+    digest = value.hexdigest()
     if (total != info.st_size
             or any((row.st_dev, row.st_ino, row.st_size, row.st_mtime) != signature
                    for row in (before, after, final))
-            or value.hexdigest() != request[file_key]):
+            or digest != request[file_key]):
         raise ValueError("The staged family bytes differ from the verified copy.")
-    return {path_key: path_sha, file_key: value.hexdigest(),
+    return {path_key: path_sha, file_key: digest,
             "family_uid": str(document.OwnerFamily.UniqueId)}
 
 

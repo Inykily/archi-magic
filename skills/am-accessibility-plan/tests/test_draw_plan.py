@@ -104,6 +104,27 @@ def test_fail_boxes_are_skipped_by_default(read, checks):
     assert len(plan["items"]) + len(fails) == len(every["items"])
 
 
+def test_wall_face_starts_and_wall_overlaps_are_warned(read, checks):
+    # Issue #430: a box must start at the wall face, and a box that still overlaps a
+    # wall must be reported before the dry run, not found on the plan after it.
+    marked = copy.deepcopy(checks)
+    row = [r for r in marked["door_clearances"] if r["id"] == 1][0]
+    row["push"]["start_moved_to_wall_face"] = True
+    row["pull"]["overlaps_wall"] = True
+    plan = dp.build_plan(read, marked, choices(parts=["clearance"], clearance_doors="all",
+                                               draw_fail_boxes=True))
+    item = [i for i in plan["items"] if i["key"] == "clear:1:pull"][0]
+    assert item["overlaps_wall"] is True
+    text = dp.format_counts(plan)
+    assert "still overlaps a wall at its start edge" in text and "clear:1:pull" in text
+    assert "1 clearance box(es) start at the room boundary" in text
+    # a FAIL box that is not drawn names the overlap in its skipped reason
+    skipped = dp.build_plan(read, marked, choices(parts=["clearance"], clearance_doors="all"))
+    why = dict((s["what"], s["reason"]) for s in skipped["skipped"])
+    assert why["clear:1:pull"].endswith("the box still overlaps a wall at its start edge")
+    assert not any("clear:1:pull" in w for w in skipped["warnings"])
+
+
 def test_fail_boxes_need_their_own_style(read, checks):
     with pytest.raises(dp.DrawError, match="must differ"):
         dp.build_plan(read, checks, choices(parts=["clearance"], draw_fail_boxes=True,
@@ -308,10 +329,17 @@ def pack(receipt):
 
 
 def records(plan, receipt, rows, extra_added=(), modified=()):
+    """Dry run, real run and fresh read. Live (Revit 2026): a rolled-back run uses up element ids, so
+    the dry run holds other ids than the real run. Revit lists the plan view as modified in both."""
     ids = [i for c in receipt["created"] for i in c["ids"]]
-    dry = record("r1", "dry_run", "rolled_back", added=ids, result=pack(copy.deepcopy(receipt)))
+    dry_receipt = copy.deepcopy(receipt)
+    for c in dry_receipt["created"]:
+        c["ids"] = [i - 500 for i in c["ids"]]
+    dry_ids = [i for c in dry_receipt["created"] for i in c["ids"]]
+    view = [plan["view"]["id"]]
+    dry = record("r1", "dry_run", "rolled_back", added=dry_ids, result=pack(dry_receipt), modified=view)
     real = record("r2", "modify", "committed", approval="user", added=ids + list(extra_added),
-                  result=pack(receipt), modified=modified)
+                  result=pack(receipt), modified=view + list(modified))
     fresh = record("r3", "query", "rolled_back", result={
         "status": "ok", "verification_json": json.dumps({"kind": "accessibility-draw-readback", "rows": rows})})
     return dry, real, fresh
@@ -326,6 +354,18 @@ def test_verify_passes_on_a_matching_run(plan):
     receipt, rows = made_up(plan)
     result = dp.verify_outcome(plan, *records(plan, receipt, rows))
     assert result["keys"] == len(plan["items"]) and result["checked"] == result["elements"]
+    assert result["wall_overlap_boxes"] == []
+
+
+def test_verify_reports_boxes_that_still_overlap_a_wall(read, checks):
+    marked = copy.deepcopy(checks)
+    row = [r for r in marked["door_clearances"] if r["id"] == 1][0]
+    row["pull"]["overlaps_wall"] = True
+    plan = dp.build_plan(read, marked, choices(parts=["clearance"], clearance_doors="all",
+                                               draw_fail_boxes=True))
+    receipt, rows = made_up(plan)
+    result = dp.verify_outcome(plan, *records(plan, receipt, rows))
+    assert result["wall_overlap_boxes"] == ["clear:1:pull"]
 
 
 def test_verify_catches_a_missing_key(plan):

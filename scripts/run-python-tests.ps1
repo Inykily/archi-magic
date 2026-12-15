@@ -1,12 +1,13 @@
 <#
 .SYNOPSIS
-  Run the Python skill tests on this computer, as CI does: pytest in each skills/*/tests
-  and plugins/*/skills/*/tests folder that has test_*.py files.
+  Run the Python tests on this computer, as CI does: pytest in each skills/*/tests,
+  mods/*/tests, plugins/*/skills/*/tests, and scripts/tests folder that has
+  test_*.py files.
 
 .DESCRIPTION
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-python-tests.ps1 [-Skill am-doctor,am-markup-intake] [-Python <python.exe>]
 
-  -Skill   Only these skills (folder names). Default: every skill with tests.
+  -Skill   Only these skills or mods (folder names). Default: every skill and mod with tests.
   -Python  Use this python.exe. Default: the first that runs Python 3 of
            'py -3', 'python', 'python3'. The Microsoft Store alias and the CPython in
            the pyRevit folder (bin\cengines) are never used: they cannot run the tests.
@@ -80,11 +81,16 @@ if (-not $hasPytest) {
     exit 3
 }
 
-$skillRoots = @((Join-Path $Root 'skills')) +
+$skillRoots = @((Join-Path $Root 'skills'), (Join-Path $Root 'mods')) +
     @(Get-ChildItem -LiteralPath (Join-Path $Root 'plugins') -Directory -ErrorAction SilentlyContinue |
       ForEach-Object { Join-Path $_.FullName 'skills' })
-$dirs = @($skillRoots | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
-    Get-ChildItem -LiteralPath $_ -Directory } | Sort-Object Name | Where-Object {
+$candidateDirs = @($skillRoots | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
+    Get-ChildItem -LiteralPath $_ -Directory })
+$scriptsDir = Join-Path $Root 'scripts'
+if (Test-Path -LiteralPath $scriptsDir) {
+    $candidateDirs += @(Get-Item -LiteralPath $scriptsDir)
+}
+$dirs = @($candidateDirs | Sort-Object Name | Where-Object {
     $t = Join-Path $_.FullName 'tests'
     (Test-Path -LiteralPath $t) -and @(Get-ChildItem -LiteralPath $t -File -Filter 'test_*.py').Count -gt 0
 })

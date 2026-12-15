@@ -43,3 +43,25 @@ For a separately approved disposable floor fixture, use `scripts/probe_floor_spl
 The probe reads the floor and its owned sketch members, obtains the full native deletion list inside a transaction, and rolls the transaction back. Save `cascade_json` privately only after a verified rollback. It identifies the actual floor and sketch deletions by ID and UID and binds them to the reviewed source digests. Reread the disposable project and unrelated controls independently. Use the exact observed deletion list for a separate approval before qualifying any floor replacement. [Autodesk deletion semantics](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/a0461dd1-71d9-4581-1604-2ef8c211dd60.htm)
 
 After the separate deletion approval, run `probe_element_split.py` in dry-run mode for that same single-floor fixture. Add the exact `cascade_json` bytes as `floor_cascade_json` and the separately reviewed digest as `floor_cascade_sha256`. The trial compares the current deletion set with the approval before creating any pieces. It recreates the reviewed profiles with the original type, level, structural flag, and offset, then compares the typed instance values, thickness, volume and complete effects. The trial restores the original floor and sketch. Independently verify that restoration before proceeding. [Autodesk floor creation and profile requirements](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API-MainReference/files/html/0013a9e5-a9c4-bb2c-f29d-aa4b732b815a.htm)
+
+## Apply a wall or column split (issue #151)
+
+Status: **partly verified live** (Live check on a copy of the default template: Revit 2026 (build 26.5.10.38), pyRevit 7.0.0, CPython engine). The evidence query works for walls and a point-located column. The dry run now splits the walls and the column up to the reviewed readback, then stops and rolls back: the readback differs from the approval (an empty adjustment list), and Revit reports helper elements and, for the column, one deleted element. No split is verified as kept yet. Issue #151 stays open.
+
+Scope: walls and straight vertical columns, split at levels. The script stops when a floor is in the scope. A floor split deletes and recreates the floor, so a floor needs the reviewed replacement trial above. Splitting at a grid is not done by this script.
+
+Do these steps first: the preview, the evidence query, the approval file and the unblocked rollback trial of this file. A new piece keeps the type, the orientation and the writable instance parameters of its source. The approval file lists the parameters that may change (for example the base level).
+
+1. Run `scripts/apply_element_split.py` with `run_modify`, `dry_run:true`, the CPython engine and the scripts directory as workspace. Inputs: `source_request` (the same object as for the evidence query), `approval_json` (the exact approved text) and `approval_sha256` (its digest).
+2. Run the same inputs for the real run. Follow am-safe-change step 7: Keep or Discard in Revit.
+
+The script reads the evidence again before it changes anything. It stops with no change when a source id or UniqueId, a type, a geometry value, a parameter, a join or a dependency differs from the preview. It then splits in ONE transaction inside a transaction group, reads every piece back, and compares the pieces with the preview and the approval (extents, type, instance parameters, wall faces, volume, joins). Revit must report the new pieces as added, the sources as modified and nothing deleted. If anything differs, it rolls back the whole group and stops. The result lists each piece with its id and UniqueId. Verify by a fresh read of each source id and piece id.
+
+### Live check to run (template copy only)
+
+1. Copy an architectural template. Make 3 levels, one 3-level-high wall, one tall structural column and one wall that already has 3 non-default instance parameter values.
+2. Run the evidence query, the preview and the rollback trial. Approve the digest.
+3. Run the dry run, then the real run with Discard. Check that the model equals the start.
+4. Run the real run with Keep. Check that the wall and the column have one piece for each level span, that each piece has the same type, and that the instance parameter values are the same.
+5. Run the same inputs again. It must stop with "stale".
+6. Join a second wall to the first wall end and try again. The script must stop with no change.

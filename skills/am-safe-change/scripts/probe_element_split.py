@@ -95,7 +95,7 @@ def ordered_axis(document, element, budget):
         raise ValueError("The current result is not a native column instance.")
     if isinstance(element.Location, DB.LocationPoint):
         geometry, _ = reader.vertical_geometry(document, element, False, budget, require_split_eligible=False)
-        axis = reader.column_point_axis(element, geometry)
+        axis = reader.column_point_axis(element, geometry, anchored=False)
         return None, axis["first_ft"], axis["last_ft"], axis["basis"]
     if not isinstance(element.Location, DB.LocationCurve):
         raise ValueError("The current result lacks a readable defining column curve.")
@@ -125,7 +125,7 @@ def split_piece(document, pieces, elevation, created, budget):
     if curve is None:
         normalized = (elevation - first[2]) / (last[2] - first[2])
     else:
-        projected = curve.Project(DB.XYZ(first[0], first[1], elevation))
+        projected = curve.Project(DB.XYZ(float(first[0]), float(first[1]), float(elevation)))
         if projected is None or projected.Distance > tolerance:
             raise ValueError("The reviewed cut cannot be projected onto the eligible column.")
         normalized = curve.ComputeNormalizedParameter(projected.Parameter)
@@ -300,7 +300,7 @@ def split_wall(document, source, row, facts, expected, created, budget):
     for index, (level, planned) in enumerate(zip(levels, expected["pieces"][1:])):
         if not isinstance(level, DB.Level) or abs(float(planned["base_ft"]) - level.ProjectElevation) > reader.TOLERANCE_FT:
             raise ValueError("The new wall base no longer matches its reviewed level.")
-        line = DB.Line.CreateBound(*(DB.XYZ(x, y, level.ProjectElevation) for x, y in axes["line_xy_ft"]))
+        line = DB.Line.CreateBound(*(DB.XYZ(float(x), float(y), level.ProjectElevation) for x, y in axes["line_xy_ft"]))
         piece = DB.Wall.Create(document, line, source.GetTypeId(), level.Id,
                                float(planned["top_ft"] - planned["base_ft"]), 0.0, axes["flipped"], structural)
         new_id = planner.identifier(str(piece.Id.Value))

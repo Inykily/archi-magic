@@ -380,9 +380,24 @@ def compare(docx, facts, reviewed_fields, former):
                 raise ValueError("DOCX comparison exceeds output limit")
     for location in sorted(set(reviewed_fields) - reviewed_seen):
         skipped(location, "reviewed_field_not_scanned")
+    # A stale name needs no --field or --former-host to count here: each
+    # mismatch and each unrecognized reference is not in the live model.
+    # An ambiguous alias is in the model, so it does not count.
+    not_in_live_model = sum(
+        1 for row in references
+        if row["status"] == "mismatch" or row.get("reason") == "unrecognized_reference")
     return {
         "status": "incomplete" if skipped_counts else "complete",
         "document": filename.name, "references": references,
+        "not_in_live_model_count": not_in_live_model,
+        "summary": {
+            "references": len(references),
+            "not_in_live_model": not_in_live_model,
+            "by_status": dict(sorted(Counter(
+                row["status"] for row in references).items())),
+            "by_reason": dict(sorted(Counter(
+                row["reason"] for row in references if "reason" in row).items())),
+        },
         "reference_status": "found" if references else "none_found",
         "skipped_counts": dict(sorted(skipped_counts.items())), "skipped_examples": skipped_examples,
     }

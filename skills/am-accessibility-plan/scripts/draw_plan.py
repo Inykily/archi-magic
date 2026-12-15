@@ -59,6 +59,11 @@ Items: every item has a stable key and a style name.
   legend:<kind>                legend_entry    a sample (line, box or symbol) and a text note
 The plan also holds "entrance_candidates" (id, mark, inside room, width status), "entrance_doors"
 (the doors used), "entrance_confirmed" (true only when choices has entrance_doors) and "warnings".
+A clearance box starts at the wall face (the checks move the start out to the room boundary
+when half the host wall thickness falls inside a deep wall or a curtain-wall mullion). The
+plan warns how many drawn boxes moved that way, and names each drawn box that still overlaps
+a wall at its start edge ("overlaps_wall" on the item). Report those boxes in the dry run.
+verify returns them again as "wall_overlap_boxes".
 Geometry is in model feet (x, y). The apply script adds the z of the plan view.
 """
 import argparse
@@ -392,11 +397,12 @@ def _entrance_plan(rooms, doors, checks, choices):
             "warnings": warnings}
 
 
-def _clearance_items(doors, checks, choices, route_door_ids, skipped):
+def _clearance_items(doors, checks, choices, route_door_ids, skipped, warnings):
     rows = checks.get("door_clearances")
     if rows is None:
         raise DrawError("checks.json has no door_clearances.")
     items = []
+    moved = 0
     for row in rows:
         door_id = str(row.get("id"))
         if door_id not in doors:
@@ -419,13 +425,29 @@ def _clearance_items(doors, checks, choices, route_door_ids, skipped):
             fail = entry["status"] == "FAIL"
             style = choices["clearance_line_style"]
             if fail and not choices["draw_fail_boxes"]:
-                skipped.append({"what": key, "reason": "FAIL; draw_fail_boxes is false (the report lists it)"})
+                reason = "FAIL; draw_fail_boxes is false (the report lists it)"
+                if entry.get("overlaps_wall"):
+                    reason += "; the box still overlaps a wall at its start edge"
+                skipped.append({"what": key, "reason": reason})
                 continue
             if fail:
                 style = choices["clearance_fail_line_style"]
-            items.append({"key": key, "kind": "clearance_box", "part": "clearance", "style": style,
-                          "door_id": door_id, "door_mark": row.get("mark"), "side": side,
-                          "status": entry["status"], "loop": [list(p) for p in entry["corners"]]})
+            if entry.get("start_moved_to_wall_face"):
+                moved += 1
+            item = {"key": key, "kind": "clearance_box", "part": "clearance", "style": style,
+                    "door_id": door_id, "door_mark": row.get("mark"), "side": side,
+                    "status": entry["status"], "loop": [list(p) for p in entry["corners"]]}
+            if entry.get("overlaps_wall"):
+                item["overlaps_wall"] = True
+                warnings.append("Box %s (door %s, %s side) still overlaps a wall at its start "
+                                "edge. Check it in the preview. Report it in the dry run."
+                                % (key, row.get("mark") or door_id, side))
+            items.append(item)
+    if moved:
+        warnings.append("%d clearance box(es) start at the room boundary, farther from the "
+                        "door than half the host wall thickness (a deep wall or a curtain-wall "
+                        "mullion). Half the host thickness alone would start them inside the "
+                        "wall. Check one such box in the preview." % moved)
     return items
 
 
@@ -499,7 +521,7 @@ def build_plan(read, checks, choices):
     doors = dict((str(d.get("id")), d) for d in read.get("doors") or [] if d.get("level") == level)
     if not rooms:
         raise DrawError("the read has no rooms on level %r" % level)
-    skipped, items, route_doors = [], [], set()
+    skipped, items, route_doors, warnings = [], [], set(), []
     entrances = _entrance_plan(rooms, doors, checks, choices)
     parts = choices["parts"]
     if "route" in parts or "clearance" in parts or "symbols" in parts:
@@ -509,7 +531,7 @@ def build_plan(read, checks, choices):
         if "route" in parts:
             items.extend(routes)
     if "clearance" in parts:
-        items.extend(_clearance_items(doors, checks, choices, route_doors, skipped))
+        items.extend(_clearance_items(doors, checks, choices, route_doors, skipped, warnings))
     if "symbols" in parts:
         items.extend(_symbol_items(rooms, doors, checks, choices, entrances, skipped))
     if "legend" in parts:
@@ -534,7 +556,8 @@ def build_plan(read, checks, choices):
             "entrance_candidates": [dict((k, v) for k, v in c.items() if k != "inside_room_id")
                                     for c in entrances["candidates"]],
             "entrance_doors": [d for d, _ in entrances["doors"]] if entrances["confirmed"] else None,
-            "entrance_confirmed": entrances["confirmed"], "warnings": entrances["warnings"],
+            "entrance_confirmed": entrances["confirmed"],
+            "warnings": entrances["warnings"] + warnings,
             "counts": counts(items), "disclaimer": chk.DISCLAIMER}
     plan["plan_sha256"] = plan_digest(plan)
     return plan
@@ -905,27 +928,35 @@ def verify_outcome(plan, dry, run, fresh, outcome="committed"):
     if dict((k, len(v)) for k, v in dry_ids.items()) != dict((k, len(v)) for k, v in ids_by_key.items()):
         raise DrawError("the dry run and the real run drew different element counts")
     all_ids = [i for v in ids_by_key.values() for i in v]
+    all_dry_ids = [i for v in dry_ids.values() for i in v]
     activated = _ids(receipt.get("activated") or [])
-    for name, changes in (("dry run", dry_changes), ("real run", real_changes)):
+    # Live finding (Revit 2026): a rolled-back run uses up element ids, so the real run gets other
+    # ids than the dry run. Each run is compared with its own receipt. Revit also lists the view
+    # that owns new detail lines as "modified": the plan view and the legend view are allowed.
+    view_ids = set([str(plan["view"]["id"])] + [str(i["view_id"]) for i in plan["items"] if i.get("view_id")])
+    for name, changes, expected_ids in (("dry run", dry_changes, all_dry_ids), ("real run", real_changes, all_ids)):
         added = [str(r["id"]) if isinstance(r, dict) else str(r) for r in changes.get("added") or []]
         legacy = changes.get("added_ids")
         if legacy is not None:
             added = [str(x) for x in legacy]
-        if changes["added_count"] != len(added) or _ids(added) != _ids(all_ids):
+        if changes["added_count"] != len(added) or _ids(added) != _ids(expected_ids):
             raise DrawError("%s: the added elements differ from the receipt (%d added, %d in the receipt)"
-                            % (name, changes["added_count"], len(all_ids)))
+                            % (name, changes["added_count"], len(expected_ids)))
         modified = changes.get("modified_ids")
         if modified is None:
             modified = [str(r["id"]) if isinstance(r, dict) else str(r) for r in changes.get("modified") or []]
-        if changes["modified_count"] != len(activated) or _ids(modified) != activated:
+        modified = [str(m) for m in modified]
+        others = [m for m in modified if m not in view_ids]
+        if changes["modified_count"] != len(modified) or _ids(others) != activated:
             raise DrawError("%s: an existing element was modified (%d modified, %d expected)"
-                            % (name, changes["modified_count"], len(activated)))
+                            % (name, len(others), len(activated)))
         if changes["deleted_count"] or changes.get("deleted") or changes.get("deleted_ids"):
             raise DrawError("%s: an element was deleted" % name)
     fresh_data = read_payload(fresh, "verification_json")
     checked = check_readback(plan, ids_by_key, fresh_data, outcome, float(receipt.get("legend_scale") or 0))
     return {"keys": len(ids_by_key), "elements": len(all_ids), "checked": checked,
-            "outcome": outcome, "plan_sha256": plan["plan_sha256"]}
+            "outcome": outcome, "plan_sha256": plan["plan_sha256"],
+            "wall_overlap_boxes": [i["key"] for i in plan["items"] if i.get("overlaps_wall")]}
 
 
 # ---------------------------------------------------------------------------
@@ -1136,6 +1167,9 @@ def main(argv=None):
                                     load_json(args.fresh), args.decision)
             print("Verified: %(keys)d keys, %(elements)d elements, %(checked)d matched the plan (%(outcome)s)."
                   % result)
+            if result["wall_overlap_boxes"]:
+                print("Boxes that still overlap a wall at the start edge: %s. Report them in "
+                      "the summary." % ", ".join(result["wall_overlap_boxes"]))
         else:
             parser.print_help()
             return 2
