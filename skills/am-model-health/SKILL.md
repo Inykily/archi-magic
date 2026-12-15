@@ -54,7 +54,9 @@ This file is the short core: the rules, the two output steps and the index below
 | [references/heavy-2d-views.md](references/heavy-2d-views.md) | You report `heavy_2d_views` (severity, signals, grouping) |
 | [references/link-audits.md](references/link-audits.md) | The user asks about Revit or IFC links, Manage Links paths, a reload plan, or one element inside a link |
 | [references/cad-link-audit.md](references/cad-link-audit.md) | You report `cad_links` rows and their flags and suggested fixes |
-| [references/color-fill-schemes.md](references/color-fill-schemes.md) | The user asks what uses a color fill scheme, or wants unused schemes cleaned up |
+| [references/color-fill-schemes.md](references/color-fill-schemes.md) | The user asks what uses a color fill scheme, wants unused schemes cleaned up, or wants filled region types aligned with a color scheme |
+| [references/dangling-reference-markers.md](references/dangling-reference-markers.md) | A detail marker is missing from a plan, a marker shows `-/---`, or the user deleted a detail by hand |
+| [recipes/sync-deletion-report.md](recipes/sync-deletion-report.md) | The user asks what a colleague deleted since the last sync |
 | [references/publish-preflight-and-area-dependents.md](references/publish-preflight-and-area-dependents.md) | The user wants preflight checks on export or publish sets, or the area scheme cross-dependent check |
 | [references/dwg-audit.md](references/dwg-audit.md) | The user wants to audit a local DWG or DXF file without AutoCAD |
 | [references/batch-model-audits.md](references/batch-model-audits.md) | The user wants to audit several model files in a disposable offline host |
