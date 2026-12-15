@@ -133,6 +133,12 @@ jobs:
         run: |
           .\scripts\tests\test-checks.ps1
           exit $LASTEXITCODE
+      # The runner test below runs the runner with its default Python (py -3),
+      # which needs pytest; this job installs nothing else for Python.
+      - name: Install pytest for the default Python (py -3)
+        run: |
+          py -3 -m pip install --quiet pytest
+          exit $LASTEXITCODE
       - name: Python test runner covers mods (mod folder runs, failing mod test is red)
         run: |
           .\scripts\tests\test-run-python-tests.ps1
