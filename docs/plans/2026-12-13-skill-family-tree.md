@@ -1,6 +1,6 @@
 # Plan: skill family tree, chains and a modular design
 
-Status: in progress (2026-12-13). Phase 1 is additive. Phase 4 is closed with no change (see the table). Phase 5 keeps script paths stable.
+Status: complete (2026-12-14). Phases 1, 2 (expanded to all 27 producing/consuming skills), 3, 4 (closed: no change) and 5 are complete.
 Related: `docs/plans/2026-10-24-plugin-split.md` (packaging by app), `docs/rfcs/001-autocad-support.md`.
 Base: main `0aafa6c`.
 
@@ -121,13 +121,13 @@ Move the watched child-process runner (`Invoke-CliWatched` in `scripts/revit-aut
 
 ## 7. Phases
 
-| Phase | Change | Risk | Gate |
-|---|---|---|---|
-| 1 | `metadata` in every SKILL.md; index columns; generated tree; `--check` rules; `docs/chains/` playbooks; hand-off schema doc | Low. Additive. | None |
-| 2 | A small hand-off writer and reader. Pilot in am-markup-intake (tracker), am-model-health (findings), am-safe-change (reads change-set and tracker) | Medium | Tests plus one live chain run |
-| 3 | Shared watched runner; app helpers adopt it | Medium | Helper tests stay green |
-| 4 | **Decision: no change.** Keep the generated house-rules tail in each SKILL.md. | None | Closed. Reason: the tail has one source and a drift check. It keeps each skill self-contained for subagents, for other AI tools that load a skill without the session hook, and for skills copied alone. A pointer would save tokens only when the session already holds the full rules, which the 12-line session hook does not. |
-| 5 | Split am-safe-change into the gate SKILL.md plus recipe packs inside the skill: `recipes/<pack>/` folders (sheets and views, annotation and dimensions, graphics and materials, datums and geometry, families and content, data and parameters), each with an `INDEX.md`. Scripts stay in `scripts/` with the same names, so tests, other skills and installed users keep working. | Medium: recipe links move; scripts do not | Link check (every recipe link resolves) and the skill's tests stay green. Moving packs into separate skills or plugins waits for plugin-split PR 2. |
+| Phase | Status | Change | Risk | Gate |
+|---|---|---|---|---|
+| 1 | Done | `metadata` in every SKILL.md; index columns; generated tree; `--check` rules; `docs/chains/` playbooks; hand-off schema doc | Low. Additive. | Passed (`scripts/build-skill-index.py --check`, `scripts/tests/test_skill_metadata.py`) |
+| 2 | Done | Hand-off writer and reader (`scripts/lib/handoff.py`), piloted in `am-markup-intake`, `am-model-health` and `am-safe-change`, then expanded to all 27 skills declaring `produces` or `consumes` with `scripts/handoff.py` copies, `references/handoff.md` guides and updated `docs/chains/` playbooks | Medium | Passed (`scripts/tests/test_handoff.py`, `scripts/check-skills.ps1`, plus live chain run in `docs/chains/qa-before-sync.md`) |
+| 3 | Done | Shared watched runner (`scripts/lib/am-run-watched.ps1`); app helpers adopt it | Medium | Passed (helper tests green, shared-file sync checked) |
+| 4 | Closed (no change) | **Decision: no change.** Keep the generated house-rules tail in each SKILL.md. | None | Closed. Reason: the tail has one source and a drift check. It keeps each skill self-contained for subagents, for other AI tools that load a skill without the session hook, and for skills copied alone. A pointer would save tokens only when the session already holds the full rules, which the 12-line session hook does not. |
+| 5 | Done | Split `am-safe-change` into the gate SKILL.md plus recipe packs inside the skill: `recipes/<pack>/` folders (sheets and views, annotation and dimensions, graphics and materials, datums and geometry, families and content, data and parameters), each with an `INDEX.md`. Scripts stay in `scripts/` with the same names, so tests, other skills and installed users keep working. | Medium: recipe links move; scripts do not | Passed (link check and skill tests green. Moving packs into separate skills or plugins waits for plugin-split PR 2.) |
 
 ## 8. Fit with the plugin split
 

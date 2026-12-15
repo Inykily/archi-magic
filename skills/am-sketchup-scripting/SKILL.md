@@ -69,6 +69,7 @@ On a timeout, a dialog may block SketchUp. Ask the user to start SketchUp once b
 - SketchUp to IFC to `am-ifc-check`, or to Revit. See `references/exchange.md`.
 - SketchUp to DWG or OBJ to Rhino. See `references/exchange.md`. Rhino work goes through `am-rhino-setup` and the Rhino tools.
 - Changes in Revit go through `am-safe-change`. Do not write to Revit from this skill.
+- After step 6 verifies exported geometry files, write one `geometry` hand-off for `am-ifc-check` and `am-rhino2revit`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
 
 ## MCP and AI connectors
 

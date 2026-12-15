@@ -105,6 +105,10 @@ A schedule shows live values. A snapshot table shows a dated copy with flags. Us
 4. Always state what the check did NOT cover (`not_checked`).
 5. Offer to select the unused materials in Revit with `show_elements`, using the `ids` of one row. `show_elements` changes the user's selection and view, so offer it; do not do it unasked.
 
+## Hand-off
+
+After the color audit or texture-path audit report, write one `findings` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Texture-path audit (new mode)
 
 The color audit above does not check appearance assets. The texture-path audit does. It answers "find all material appearance assets with a missing image path".

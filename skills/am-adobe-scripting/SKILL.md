@@ -96,6 +96,10 @@ Ask the user to approve the plan. A yes covers only the files and the settings i
 3. For Photoshop, open nothing. Read the result JSON of the recipe: it holds the pixel size and the color mode of each output.
 4. Tell the user the output folder, the count, and what you did not check.
 
+## Hand-off
+
+After step 6 verifies the output files, write one `image-set` hand-off for `am-portfolio-layout`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## Rules
 
 - No Revit and no Rhino in this skill.

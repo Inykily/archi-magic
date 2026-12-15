@@ -112,6 +112,10 @@ Deleting an `AreaScheme` in Revit deletes every element in `AreaScheme.GetDepend
 - Lists each scheme's dependents by category, groups dependent `Areas` by their own `AreaScheme`, and warns with counts per scheme and level when deleting scheme X would delete areas of scheme Y.
 - When clean, reports `"No cross-scheme areas (scheme '<X>' has <N> own area(s))."` as a positive control.
 
+## Hand-off
+
+After the report, write one `findings` hand-off when you found flagged rooms, program deltas or cross-scheme warnings. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).

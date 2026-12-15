@@ -74,6 +74,10 @@ Write, in plain words for an architect:
 4. **What to do next**: MISSING means the parameter is not added to this category (Manage > Project Parameters, or the shared parameter file). EMPTY means somebody must enter the value (a schedule is the fastest way).
 5. Offer to select the offenders of one category in Revit with `show_elements`, using `offender_ids`. `show_elements` changes the user's selection and view, so offer it; do not do it unasked.
 
+## Hand-off
+
+After the check or inventory report, write one `findings` hand-off for `am-safe-change` and `am-issue-board`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Inventory mode: "parameter inventory"
 
 Use this mode when the user asks for a list of the parameters themselves: bindings, groups, GUIDs, or usage. Examples: "list all parameters", "which parameters are bound", "find duplicate parameter names", "where is this parameter used". This mode is read-only, like the check above. It changes nothing.

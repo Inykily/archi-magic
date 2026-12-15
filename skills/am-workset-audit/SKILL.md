@@ -56,6 +56,10 @@ exec(compile(src, p, "exec"), globals())
 
 Text in the result has non-ASCII characters escaped as `\uXXXX` (the runtime JSON encoder needs this). Decode them before you show names or put a name back into `inputs`.
 
+## Hand-off
+
+After Step 1 reports the audit findings, write one `findings` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Step 2: fix (optional, needs approval)
 
 Do this step only when the user asks for it and `moves` is not empty.

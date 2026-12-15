@@ -154,6 +154,10 @@ The user may say "apply my changes" or "I made some changes, apply to Revit" and
 
 If the page text has no pending rows, or no viewer tab is open, ask the user to click "copy changes for revit" in the viewer and paste the result.
 
+## Hand-off
+
+After confirming pending gumball changes, write one `change-set` hand-off for `am-safe-change`. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line. This step changes nothing in the model.
+
 ## Browser pane troubleshooting (issue #260)
 
 The Browser pane is the web view next to the conversation. These points come from sessions that built the viewer many times.
