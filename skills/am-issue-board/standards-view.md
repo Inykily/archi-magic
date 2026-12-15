@@ -65,8 +65,20 @@ other model changes.
 9. If a note is gone, stop. Tell the user which note is gone. Do not
    recreate it silently. The user decides if it comes back.
 10. If the user says a section looks cut off, do not say "nothing is
-    clipped" from the stored text alone. Compare the stored text with
-    what the user's screen shows. Ask for the zoom level. Then decide.
+    clipped" from the stored text alone. Your own `capture_view`
+    picture is not proof. It can show the full text while the user's
+    screen cuts the section off. Stored text, note width, crops, and
+    overlaps can all look correct. Compare the stored text with what
+    the user's screen shows. Ask for the zoom level. Then decide.
+11. Bold text can change on notes that your run does not edit. In one
+    case, bold body text became regular in about one hour. The format
+    status of those notes became "Mixed". Other sessions, or a
+    Synchronize with Central, ran in between. The cause is not
+    verified. An edit alone is not the cause: a rewrite of 31 other
+    notes kept bold, italic, and underline. Record the format status
+    of each owned note in your snapshot. In the next read-back, show
+    a "format changed since last read" line for each change. That
+    line also shows if a person broke the style rule.
 
 ## Content rule: proposal only
 
