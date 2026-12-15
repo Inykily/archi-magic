@@ -9,6 +9,14 @@
 
 archi-magic gives Claude Code skills for architects who work in Revit and Rhino. You do not need to know how to code. You talk to Claude in normal words, and Claude does the technical steps.
 
+## Orchestrator mode
+
+Ask Archi Magic to **enable orchestrator mode** on this computer. Ask it to **disable orchestrator mode** to turn it off.
+The preference applies to this Windows account across supported clients that load the Archi Magic rules.
+For substantial jobs, the strongest available model plans and reviews the work. A lower-cost worker executes bounded tasks when available.
+The host controls model selection. A client without worker support can complete the task in the current session.
+No model names, accounts, or credentials are shared between providers.
+
 ## Codex on Windows
 
 Open this repository in Codex. Ask **Set up pyRevit 7 for Codex** or run this command from the repository root in PowerShell.
