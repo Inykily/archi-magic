@@ -53,6 +53,7 @@ Attendee flow (registration, pre-function, meeting or hall) and exhibit flow (do
 - Floor to floor: varies; see notes
 - Grid: 18 to 30 m (typical range)
 - Notes: Exhibition clear height is typically 8 to 12 m on a wide grid, or column-free. Floor load is high for exhibits and forklifts. Meeting levels use ordinary height. Operable walls need track load and a storage pocket.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

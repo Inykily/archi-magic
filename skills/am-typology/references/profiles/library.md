@@ -51,9 +51,10 @@ Public loop: entrance, service desk, open stacks and reading, study areas. The c
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 4.0 to 5.0 m (typical range)
+- Floor to floor: 4 to 5 m (typical range)
 - Grid: varies; see notes
 - Notes: Floor height fits shelf height plus lighting. Coordinate the grid with shelf-row spacing. Stack floor load is far above reading load; dense shelving more again. Fix structural zones first.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

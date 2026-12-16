@@ -52,9 +52,10 @@ Members flow entry, locker, exercise zone, locker, exit. The locker room is the 
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 3.6 to 6.0 m (typical range)
-- Grid: 7.5 to 12.0 m (typical range)
+- Floor to floor: 3.6 to 6 m (typical range)
+- Grid: 7.5 to 12 m (typical range)
 - Notes: Exercise clear height is typically 3 to 5 m, more for courts and climbing. Weights zones need floor load and vibration control beyond office floors. Humidity control sizes the mechanical plant in wet zones.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

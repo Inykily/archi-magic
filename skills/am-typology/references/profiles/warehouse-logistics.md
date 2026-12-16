@@ -52,8 +52,9 @@ Goods flow: dock, staging, storage, picking, dock. Rear-load puts docks on one f
 ## Structure, floor height, grid (typical ranges)
 
 - Floor to floor: varies; see notes
-- Grid: 12 to 15 m (typical range)
-- Notes: Modern distribution clear height is typically 9.8 to 12 m; older or light stock runs 5.5 to 8.5 m. The dock face speed bay runs deeper. Dock height about 1.2 m aligns with trailers. Truck court depth starts at about 40 m, deeper with trailer spaces. Floor flatness and load decide forklift and racking use.
+- Grid: 12 to 17 m (typical range)
+- Notes: Grid 12 to 17 m typical range: older stock near 12 m, modern Class-A spacing near 15 to 17 m. Modern distribution clear height is typically 9.8 to 12 m; older or light stock runs 5.5 to 8.5 m. The dock face speed bay runs deeper. Dock height about 1.2 m aligns with trailers. Truck court depth starts at about 40 m, deeper with trailer spaces. Floor flatness and load decide forklift and racking use.
+- Range strength: spot-checked. Logistics operator guide: Class-A clear height 32-36 ft, column spacing about 50-56 ft (15.2-17.1 m); older stock grids run smaller.
 
 ## Code watch points
 

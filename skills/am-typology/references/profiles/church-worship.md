@@ -52,6 +52,7 @@ Gathering flow runs entrance, foyer, worship hall. The education wing keeps cont
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Worship hall clear height is typically 6 m and above, by size, on a long span. Classroom wings use ordinary floor height. Keep columns out of hall sight lines. Acoustic volume and reverberation set the section.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

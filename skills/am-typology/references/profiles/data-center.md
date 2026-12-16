@@ -51,7 +51,8 @@ People enter by security layers: site gate, lobby mantrap, data-hall access cont
 
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
-- Notes: Data-hall clear height is typically 4.5 to 6 m, with raised floor or overhead busway and tray layers. Floor load is high for cabinets, batteries, and UPS. Align the grid with cabinet rows and aisles. Size the dock-to-hall route for the largest equipment.
+- Notes: Data-hall clear height is typically 3.7 to 5.5 m; high-density halls run taller, with raised floor or overhead busway and tray layers. Floor load is high for cabinets, batteries, and UPS. Align the grid with cabinet rows and aisles. Size the dock-to-hall route for the largest equipment.
+- Range strength: spot-checked. Data-center design guide: data-hall clear height 12-18 ft typical, 14-16 ft preferred for airflow and overhead services.
 
 ## Code watch points
 

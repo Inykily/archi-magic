@@ -53,6 +53,7 @@ Parent pickup is single-point controlled with access control and sign-in; parent
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Classroom clear height is typically 2.8 to 3.4 m. Ground floor is preferred for egress and direct outdoor access; upper infant rooms need evacuation-crib egress. Slip-resistant, impact-safe floors and low window sight lines apply.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

@@ -4,6 +4,9 @@ Pick the type, then the scale band (small, medium, large), then ask
 the threshold questions in the profile. Occupancy is an IBC
 tendency, not a ruling. Separation intensity: low, medium,
 medium-high, high, extreme (separation itself is the safety rule).
+Range strength sits in each profile: `spot-checked` ranges name a
+public source checked 2026-12-16; `experience-default` ranges have
+no direct source and must be quoted as experience defaults.
 
 ## Core 30
 

@@ -172,7 +172,9 @@
           9
         ],
         "notes": "Operating and imaging floors run higher. Align the grid with the ward module and the OR clear space. Imaging and microscope floors need load and vibration control. Services in the ceiling drive the floor height.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Hospital floor-to-floor 14-16 ft in public floor-height guides; grid 7.2-8.4 m in a structural-grid table. Interstitial hospitals run higher."
       },
       "code_watch": [
         "I-2 egress strategy for people who cannot self-evacuate",
@@ -304,7 +306,9 @@
         ],
         "grid_m": null,
         "notes": "Long-span roof, tens of metres. Baggage conveyors and service layers drive floor height. Keep columns clear of check-in islands, screening lanes, and claim carousels.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 waiting with very large occupant load",
@@ -424,7 +428,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Gallery clear height is typically 4 to 7 m, more for large objects. Wide grid, walls that take hanging loads. Storage and stone sculpture floors carry far more than office floors; dense shelving carries more again.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 occupant load by gallery area",
@@ -547,7 +553,9 @@
           9
         ],
         "notes": "Ceiling clear height is typically 2.7 to 3.0 m. Make the grid divide the facade module (about 1.5 m). Window-to-core depth, typically 9 to 15 m, sets daylight and desk layout.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Office floor-to-floor 12.5-14 ft and a common 30 ft (9.1 m) bay in public guides."
       },
       "code_watch": [
         "B occupancy; high-rise triggers smoke control, fire lift, and emergency power",
@@ -667,7 +675,9 @@
         ],
         "grid_m": null,
         "notes": "Align columns or shear walls with unit partitions. Stack kitchens and bathrooms on wet walls. A transfer level over a podium is a cost and risk point.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Residential floor-to-floor 9.5-10.5 ft in public floor-height guides."
       },
       "code_watch": [
         "R-2 sprinklers, corridor fire rating, smoke and CO alarms in units",
@@ -786,7 +796,9 @@
         ],
         "grid_m": null,
         "notes": "Guest floors run 3.0 to 3.4 m; lobby and banquet levels run far higher. Make the grid divide the room bay, typically 3.6 to 4.2 m. Stack bathroom risers. A transfer level sits between podium and tower.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Hotel guest floors 10-11 ft floor to floor in public floor-height guides."
       },
       "code_watch": [
         "R-1 corridor fire rating and full sprinklers",
@@ -915,7 +927,9 @@
           9
         ],
         "notes": "Classroom clear height is typically 3.0 to 3.6 m. Gym and auditorium are long-span, high volumes. Align the grid with the classroom module; classroom width is typically 7 to 9 m. Corridors run wider than office corridors for lockers and flow.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "State school-facility guide: classroom ceiling at least 8 ft 8 in to 9 ft, minimum classroom width 24 ft (7.3 m). Range here is a quality typical, above the minimum."
       },
       "code_watch": [
         "E occupancy egress from classrooms both ways, corridor fire rating",
@@ -1041,7 +1055,9 @@
         ],
         "grid_m": null,
         "notes": "Classroom and office floors run 3.8 to 4.5 m; laboratory floors run higher. A raked lecture hall sets the section. Where one grid must serve classrooms and laboratories, use a common multiple of both modules.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "B base with A-3, R-2, or H parts by use",
@@ -1161,7 +1177,9 @@
         ],
         "grid_m": null,
         "notes": "Floor height fits shelf height plus lighting. Coordinate the grid with shelf-row spacing. Stack floor load is far above reading load; dense shelving more again. Fix structural zones first.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 occupant load and egress in stack areas",
@@ -1284,7 +1302,9 @@
         ],
         "grid_m": null,
         "notes": "Shop levels run 4.5 to 6 m; the atrium is full height. Coordinate the grid with shopfront modules. Cinema and supermarket spans and loads form their own structural zone.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Retail ground floors 14-16 ft floor to floor in public floor-height guides; mall levels run higher."
       },
       "code_watch": [
         "M plus covered-mall clauses: egress through the concourse follows special rules",
@@ -1412,7 +1432,9 @@
           12.0
         ],
         "notes": "Sales clear height is typically 3.5 to 5 m. Cart aisles run wider than the accessible minimum, typically 1.8 to 2.4 m. Keep columns out of aisle and checkout modules. Refrigeration plant, floor drainage, and dock levellers are structure, not fit-out.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "M base; prepared-food seating can be A-2",
@@ -1538,7 +1560,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Dining clear height is typically 3 to 4.5 m. The kitchen needs an exhaust shaft to the roof. Keep columns clear of table modules and the equipment line. Floor drainage, slip resistance, and cold-room load apply.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-2 at 50 or more occupants; small shops can be B",
@@ -1669,7 +1693,9 @@
         ],
         "grid_m": null,
         "notes": "Clear height is typically 2.8 to 4 m. The counter run, queue depth, and seat modules set the plan before the grid does. Water, drainage, and power cluster at the bar; moving the bar later is a rebuild.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-2 at 50 or more occupants; small cafes can be B",
@@ -1798,10 +1824,12 @@
         "floor_to_floor_m": null,
         "grid_m": [
           12,
-          15
+          17
         ],
-        "notes": "Modern distribution clear height is typically 9.8 to 12 m; older or light stock runs 5.5 to 8.5 m. The dock face speed bay runs deeper. Dock height about 1.2 m aligns with trailers. Truck court depth starts at about 40 m, deeper with trailer spaces. Floor flatness and load decide forklift and racking use.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "notes": "Grid 12 to 17 m typical range: older stock near 12 m, modern Class-A spacing near 15 to 17 m. Modern distribution clear height is typically 9.8 to 12 m; older or light stock runs 5.5 to 8.5 m. The dock face speed bay runs deeper. Dock height about 1.2 m aligns with trailers. Truck court depth starts at about 40 m, deeper with trailer spaces. Floor flatness and load decide forklift and racking use.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Logistics operator guide: Class-A clear height 32-36 ft, column spacing about 50-56 ft (15.2-17.1 m); older stock grids run smaller."
       },
       "code_watch": [
         "S-1 or S-2 by goods; high-piled storage fire rules",
@@ -1930,7 +1958,9 @@
           24
         ],
         "notes": "Light production clear height is typically 5.5 to 9 m; crane halls run higher. Long-span grid with crane beam loads. Floor load, equipment foundations, and vibration isolation strengthen locally.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "F-1 or F-2, H when hazard quantities pass thresholds",
@@ -2059,7 +2089,9 @@
         ],
         "grid_m": null,
         "notes": "Lab module width is typically 3.2 to 3.4 m: two bench rows plus aisle. Ducts and exhaust fill the ceiling zone. Control floor vibration for microscopes and precision instruments. Make the grid divide the module.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "University laboratory guidelines: floor-to-floor 14 ft 8 in minimum, 16 ft preferred, planning module 10 ft 8 in (3.25 m); WBDG module about 10 ft 6 in."
       },
       "code_watch": [
         "B base, H when chemical quantities pass thresholds",
@@ -2184,7 +2216,9 @@
         ],
         "grid_m": null,
         "notes": "Exam rooms repeat on a small module. Keep columns out of exam-room walls, or make the grid divide the module. Imaging and day-surgery zones need local height and load.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Medical office floor-to-floor about 12 ft 8 in in public floor-height guides."
       },
       "code_watch": [
         "B occupancy, with an upgrade path when anesthesia enters",
@@ -2316,7 +2350,9 @@
           9.0
         ],
         "notes": "Residential floors run typically 3.0 to 3.6 m floor to floor. Corridors run wider than apartments for beds and two wheelchairs, typically 1.8 to 2.4 m. A bed lift, not only a passenger lift, sizes the core.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "I-2 tendency for skilled nursing",
@@ -2452,7 +2488,9 @@
           9.0
         ],
         "notes": "Classroom clear height is typically 2.8 to 3.4 m. Ground floor is preferred for egress and direct outdoor access. Low window sills, child-height fixtures, and impact-safe, slip-resistant floors apply.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "E tendency above about age 2.5 years",
@@ -2587,7 +2625,9 @@
           12.0
         ],
         "notes": "Exercise clear height is typically 3 to 5 m, more for courts and climbing. Weights zones need floor load and vibration control beyond office floors. Humidity control sizes the mechanical plant in wet zones.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 tendency for exercise rooms",
@@ -2715,7 +2755,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Auditorium and stage are column-free long spans. The fly tower is the tallest volume. Raked seating structure, sight lines, and acoustic section set the plan. Dressing and backstage levels stack at ordinary height.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-1 fixed-seat occupant load, aisle and row spacing, vomitory egress spread",
@@ -2840,7 +2882,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Auditorium clear height is typically 6 to 12 m by screen size and rake. The span is column-free. Raked floors, acoustic wall build-up, and seat-row modules fix the section before the plan.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-1 for fixed-seat assembly",
@@ -2964,7 +3008,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Worship hall clear height is typically 6 m and above, by size, on a long span. Classroom wings use ordinary floor height. Keep columns out of hall sight lines. Acoustic volume and reverberation set the section.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 fixed-seat occupant load and egress",
@@ -3078,12 +3124,14 @@
       },
       "structure": {
         "floor_to_floor_m": [
-          3.0,
-          3.4
+          3.1,
+          3.7
         ],
         "grid_m": null,
-        "notes": "Double-loaded bay width is typically 16 to 18 m. Clear height floor is about 2.1 m; the van-accessible route needs about 2.5 m. Ramp slope up to about 6.7 percent (1:15) is the code-limit order; express ramps run steeper with transition zones. Columns divide the stall width (about 2.7 m) and land on stall lines.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "notes": "Double-loaded bay width is typically 16 to 18 m. Clear height floor is about 2.13 m (7 ft); the van-accessible route needs about 2.5 m. Ramp slope up to about 6.7 percent (1:15) is the code-limit order; express ramps run steeper with transition zones. Columns divide the stall width (about 2.7 m) and land on stall lines.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Parking guides: floor-to-floor 10 ft 2 in to 12 ft, double-loaded bay 54-60 ft, car clear height 7 ft, van clearance 98 in, ramp about 6.7 percent."
       },
       "code_watch": [
         "S-2 open-garage ventilation openings and egress distance",
@@ -3208,7 +3256,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Concourse and platform clear height is typically 4 to 6 m, more underground with service layers. Keep columns clear of platform waiting and the train envelope. Underground structure, waterproofing, and construction method set the section.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 waiting with mixed support",
@@ -3333,8 +3383,10 @@
       "structure": {
         "floor_to_floor_m": null,
         "grid_m": null,
-        "notes": "Data-hall clear height is typically 4.5 to 6 m, with raised floor or overhead busway and tray layers. Floor load is high for cabinets, batteries, and UPS. Align the grid with cabinet rows and aisles. Size the dock-to-hall route for the largest equipment.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "notes": "Data-hall clear height is typically 3.7 to 5.5 m; high-density halls run taller, with raised floor or overhead busway and tray layers. Floor load is high for cabinets, batteries, and UPS. Align the grid with cabinet rows and aisles. Size the dock-to-hall route for the largest equipment.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Data-center design guide: data-hall clear height 12-18 ft typical, 14-16 ft preferred for airflow and overhead services."
       },
       "code_watch": [
         "occupancy ruling varies; confirm locally",
@@ -3459,7 +3511,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Bay clear height is typically 4.5 to 6 m for vehicles and exhaust extraction, column-free. Living areas use ordinary floor height. Size doors, floor load, and drainage with oil separation for the largest vehicle.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "mixed B and S-2 ruling varies; confirm locally",
@@ -3578,7 +3632,9 @@
         ],
         "grid_m": null,
         "notes": "Courtroom levels run 4.5 to 6 m for clear height and acoustics; office levels run lower. Keep columns out of courtrooms. Custody areas need impact-resistant, self-harm-resistant construction.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 courtrooms, B offices, I-3 character in holding",
@@ -3700,7 +3756,9 @@
         ],
         "grid_m": null,
         "notes": "Clear height is typically 2.4 to 3.0 m. Timber or masonry bearing walls use a small module; open spans need beams. Roof form decides attic and basement use.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "R-3 or IRC: bedroom escape windows, smoke and CO alarms, stair geometry",
@@ -3822,7 +3880,9 @@
         ],
         "grid_m": null,
         "notes": "Unit width is typically 4.8 to 7.9 m. Floor to floor is typically 2.7 to 3.2 m. The stair, the wet stack, and the party-wall structure repeat unit to unit; variety comes from the section, not the grid.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "R-3 or residential-code tendency",
@@ -3949,7 +4009,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Offices use ordinary floor height. Custody and interview areas need impact-resistant, self-harm-resistant construction and observation windows. Evidence store load, fire, and water protection follow museum-storage logic.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "B with I-3 character in custody areas",
@@ -4069,7 +4131,9 @@
           12
         ],
         "notes": "Ground retail floors run 4.5 to 6 m with 3.6 to 5 m clear. Wide, sparse grid. Floor load above office load. Shopfront width is commercial value.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "spot-checked",
+        "range_basis": "Retail ground floors 14-16 ft floor to floor in public floor-height guides."
       },
       "code_watch": [
         "M occupant load, exit count and width",
@@ -4194,7 +4258,9 @@
         ],
         "grid_m": null,
         "notes": "Concourse levels run 4 to 6 m. Raked seating structure plus a long-span roof (cantilever, truss, or cable). Keep columns out of sight lines, or behind the last row.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-5 outdoors, A-4 indoors",
@@ -4318,7 +4384,9 @@
         ],
         "grid_m": null,
         "notes": "Residential floors run 3.0 to 3.4 m. Corridors run wider than apartments for two wheelchairs plus handrails, typically 1.8 to 2.4 m. Units repeat; bathrooms are fully accessible.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "R-4 / I-1 / I-2 grading by headcount and self-evacuation; wrong grading is the largest code risk",
@@ -4441,7 +4509,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Classroom clear height is typically 2.8 to 3.4 m. Ground floor is preferred for egress and direct outdoor access; upper infant rooms need evacuation-crib egress. Slip-resistant, impact-safe floors and low window sight lines apply.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "E against I-4 at about age 2.5 years",
@@ -4569,7 +4639,9 @@
           30
         ],
         "notes": "Exhibition clear height is typically 8 to 12 m on a wide grid, or column-free. Floor load is high for exhibits and forklifts. Meeting levels use ordinary height. Operable walls need track load and a storage pocket.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "A-3 exhibition and meeting, A-2 banquet",
@@ -4690,7 +4762,9 @@
         "floor_to_floor_m": null,
         "grid_m": null,
         "notes": "Podium wide grid and high floors against tower small grid and low floors: the transfer level or transfer beams are the cost and risk point. Stacked floor heights fight the zoning height limit. Coordinate parking levels with retail and housing modules.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value.",
+        "range_strength": "experience-default",
+        "range_basis": "Experience default by analogy with related types. No direct public source checked 2026-12-16."
       },
       "code_watch": [
         "multi-occupancy area and height rules, by strictest use or by separation",
@@ -4737,5 +4811,9 @@
       ],
       "profile_file": "references/profiles/mixed-use.md"
     }
-  ]
+  ],
+  "range_strength_scale": {
+    "spot-checked": "Range checked 2026-12-16 against the named public source in range_basis. Still a typical range, not a code or design value.",
+    "experience-default": "No direct public source was checked for this range. It is an experience default by analogy with related types. Say so when you quote it."
+  }
 }

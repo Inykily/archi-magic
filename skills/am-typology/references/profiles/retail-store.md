@@ -48,9 +48,10 @@ Customers browse in a loop or one-way path: entrance, main goods, checkout, exit
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 4.5 to 6.0 m (typical range)
+- Floor to floor: 4.5 to 6 m (typical range)
 - Grid: 8 to 12 m (typical range)
 - Notes: Ground retail floors run 4.5 to 6 m with 3.6 to 5 m clear. Wide, sparse grid. Floor load above office load. Shopfront width is commercial value.
+- Range strength: spot-checked. Retail ground floors 14-16 ft floor to floor in public floor-height guides.
 
 ## Code watch points
 

@@ -48,9 +48,10 @@ Three streams never meet: public, restricted, secure. Each has its own corridors
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 4.5 to 6.0 m (typical range)
+- Floor to floor: 4.5 to 6 m (typical range)
 - Grid: varies; see notes
 - Notes: Courtroom levels run 4.5 to 6 m for clear height and acoustics; office levels run lower. Keep columns out of courtrooms. Custody areas need impact-resistant, self-harm-resistant construction.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

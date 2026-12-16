@@ -1,6 +1,6 @@
 {
   "schema": "am-masterformat keyword map, version 1",
-  "edition_basis": "Division numbers and groups follow the publicly checkable MasterFormat 2020 division level. A project manual edition governs a real project.",
+  "edition_basis": "Division titles checked 2026-12-16 against a CSI-licensed division list (Associated Builders and Contractors) and CSI-attributed 2026 summaries: MasterFormat 2026 is current, the division level stays 50 numbers with 35 assigned and 15 reserved, and Division 40 is Process Integration in 2026 (Process Interconnections in 2020 and earlier public lists). The full official 2026 numbers-and-titles list sits in paid CSI Dynamic Standards and was not read directly, so section-level 2026 titles stay unverified here. Check the project edition.",
   "copyright_note": "Division numbers and generic descriptions only, in our own words. No CSI proprietary text and no official numbers-and-titles list.",
   "divisions": [
     {
@@ -365,14 +365,14 @@
     },
     {
       "division": "40",
-      "name_en": "Process Interconnections",
+      "name_en": "Process Integration",
       "name_zh": "工艺互联",
       "subgroup": "Process Equipment Subgroup",
       "status": "assigned",
       "scope_en": "Process piping, instrumentation, and controls that join process equipment (industrial plants).",
       "scope_zh": "连接工艺设备的工艺管道、仪表与控制（工业/处理厂）。",
-      "name_en_alt": "Process Integration",
-      "edition_note": "2020 and earlier public lists use Process Interconnections; secondary sources report a newer name. Check the project edition."
+      "name_en_alt": "Process Interconnections",
+      "edition_note": "2026 title, checked 2026-12-16 against a CSI-licensed division list. 2020 and earlier public lists use Process Interconnections. Check the project edition."
     },
     {
       "division": "41",
@@ -4446,7 +4446,7 @@
         "交通信号"
       ],
       "division": "34",
-      "section_hint": "34 41 00",
+      "section_hint": "34 41 13",
       "confidence": "high",
       "multi_word": true,
       "note_en": "",
@@ -4467,7 +4467,7 @@
         "码头"
       ],
       "division": "35",
-      "section_hint": "35 31 00",
+      "section_hint": null,
       "confidence": "high",
       "multi_word": false,
       "note_en": "",

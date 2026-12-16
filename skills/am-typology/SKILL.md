@@ -37,6 +37,11 @@ separates by streams. Always settle the type and the scale band first.
   owner standard, and the consultants. This skill is not a code review.
 - Quote numbers from the profile file or the script output. Do not
   restate numbers from memory.
+- Each profile marks its range strength. `spot-checked` means the
+  range was checked against a named public source. `experience-default`
+  means no direct source was checked; it is an experience default by
+  analogy. Say which one you quote. Never present an experience
+  default as a sourced value.
 
 ## Step 1: name the type, the scale, and the thresholds
 

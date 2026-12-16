@@ -48,9 +48,10 @@ Car flow (enter, search, exit) and pedestrian flow (space to core to exit) desig
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 3.0 to 3.4 m (typical range)
+- Floor to floor: 3.1 to 3.7 m (typical range)
 - Grid: varies; see notes
-- Notes: Double-loaded bay width is typically 16 to 18 m. Clear height floor is about 2.1 m; the van-accessible route needs about 2.5 m. Ramp slope up to about 6.7 percent (1:15) is the code-limit order; express ramps run steeper with transition zones. Columns divide the stall width (about 2.7 m) and land on stall lines.
+- Notes: Double-loaded bay width is typically 16 to 18 m. Clear height floor is about 2.13 m (7 ft); the van-accessible route needs about 2.5 m. Ramp slope up to about 6.7 percent (1:15) is the code-limit order; express ramps run steeper with transition zones. Columns divide the stall width (about 2.7 m) and land on stall lines.
+- Range strength: spot-checked. Parking guides: floor-to-floor 10 ft 2 in to 12 ft, double-loaded bay 54-60 ft, car clear height 7 ft, van clearance 98 in, ramp about 6.7 percent.
 
 ## Code watch points
 

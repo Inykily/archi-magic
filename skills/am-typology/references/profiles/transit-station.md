@@ -52,6 +52,7 @@ Passenger flow: street entrance, concourse across the fare gate (paid against un
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Concourse and platform clear height is typically 4 to 6 m, more underground with service layers. Keep columns clear of platform waiting and the train envelope. Underground structure, waterproofing, and construction method set the section.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

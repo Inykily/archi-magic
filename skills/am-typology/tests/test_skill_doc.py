@@ -174,3 +174,13 @@ class SkillDocTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRangeStrength20261216(unittest.TestCase):
+    def test_every_profile_labels_range_strength(self):
+        data = json.loads((SKILL_DIR / "data" / "typologies.json").read_text(encoding="utf-8"))
+        for prof in data["typologies"]:
+            st = prof["structure"]
+            self.assertIn(st["range_strength"], ("spot-checked", "experience-default"), prof["id"])
+            profile = (SKILL_DIR / "references" / "profiles" / (prof["id"] + ".md")).read_text(encoding="utf-8")
+            self.assertIn("Range strength: " + st["range_strength"], profile, prof["id"])

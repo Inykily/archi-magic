@@ -89,7 +89,7 @@ newer edition with a stable division level; check the project edition.
 
 | Division | Common name | Scope |
 |---|---|---|
-| 40 | Process Interconnections (also reported as Process Integration) | Process piping, instrumentation, and controls that join process equipment (industrial plants). |
+| 40 | Process Integration | Process piping, instrumentation, and controls that join process equipment (industrial plants). |
 | 41 | Material Processing and Handling Equipment | Conveyors, cranes, bulk-material handling and storage equipment. |
 | 42 | Process Heating, Cooling, and Drying Equipment | Industrial furnaces and kilns, heat exchange, process cooling and drying. |
 | 43 | Process Gas and Liquid Handling, Purification, and Storage Equipment | Industrial pumps, compressors, filtration and purification, storage tanks. |
@@ -100,9 +100,20 @@ newer edition with a stable division level; check the project edition.
 | 48 | Electrical Power Generation | Power plants and generation equipment. A standby generator for one building is usually Division 26. |
 | 49 | Reserved | Reserved for future use. Never output this division. |
 
-Division 40 name note: 2020 and earlier public lists use Process
-Interconnections. Secondary sources report Process Integration in a
-newer edition. Record both names with the edition.
+Division 40 name note: MasterFormat 2026 uses Process Integration.
+2020 and earlier public lists use Process Interconnections. Record
+the name with the edition.
+
+Edition check (2026-12-16): all 35 assigned division titles above
+match a CSI-licensed division list (Associated Builders and
+Contractors, abc.org) and CSI-attributed 2026 summaries. Those
+sources report MasterFormat 2026 as current, with the division
+level stable at 50 numbers, 35 assigned, 15 reserved, and Division
+40 as the one retitled division. Source strength: licensed list
+plus attributed summaries, not the official list itself. The full
+official 2026 numbers-and-titles list sits in paid CSI Dynamic
+Standards and was not read here, so section-level 2026 titles stay
+unverified. Check the project edition.
 
 Machine-readable source: `../data/keyword-map.json`. It holds this table
 and the keyword map. Edit the JSON and this file together; the tests

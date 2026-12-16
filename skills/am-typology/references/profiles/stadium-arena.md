@@ -50,9 +50,10 @@ Spectators circulate on concourse rings by level and ticket class. Screening and
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 4.0 to 6.0 m (typical range)
+- Floor to floor: 4 to 6 m (typical range)
 - Grid: varies; see notes
 - Notes: Concourse levels run 4 to 6 m. Raked seating structure plus a long-span roof (cantilever, truss, or cable). Keep columns out of sight lines, or behind the last row.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

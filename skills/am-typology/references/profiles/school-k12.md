@@ -56,6 +56,7 @@ Visitors pass one controlled point before the teaching zone. Younger children si
 - Floor to floor: varies; see notes
 - Grid: 7 to 9 m (typical range)
 - Notes: Classroom clear height is typically 3.0 to 3.6 m. Gym and auditorium are long-span, high volumes. Align the grid with the classroom module; classroom width is typically 7 to 9 m. Corridors run wider than office corridors for lockers and flow.
+- Range strength: spot-checked. State school-facility guide: classroom ceiling at least 8 ft 8 in to 9 ft, minimum classroom width 24 ft (7.3 m). Range here is a quality typical, above the minimum.
 
 ## Code watch points
 
