@@ -37,6 +37,7 @@ flowchart TB
     am_are["am-are"]
     am_area_report["am-area-report"]
     am_design_principles["am-design-principles"]
+    am_enscape_prep["am-enscape-prep"]
     am_family_tools["am-family-tools"]
     am_fill_standards["am-fill-standards"]
     am_markup_intake["am-markup-intake"]
@@ -79,6 +80,7 @@ flowchart TB
   am_are -->|findings| am_issue_board
   am_are --> am_study_plan
   am_autocad_scripting --> am_model_health
+  am_enscape_prep -->|findings| am_safe_change
   am_family_tools --> am_safe_change
   am_fill_standards -->|findings| am_safe_change
   am_grill_me --> am_grilling
@@ -119,6 +121,7 @@ flowchart TB
 | `am-corner-guard` | L3 | revit | write | - | - | - |
 | `am-design-principles` | L2 | none | read | - | findings | - |
 | `am-doctor` | L1 | revit | meta | - | - | - |
+| `am-enscape-prep` | L2 | revit | write | - | findings | am-safe-change |
 | `am-excel-vba` | L1 | office | write | - | - | - |
 | `am-family-tools` | L2 | revit | read | - | - | am-safe-change |
 | `am-feedback` | L0 | none | meta | - | - | - |
