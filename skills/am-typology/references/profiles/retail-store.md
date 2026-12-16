@@ -1,6 +1,7 @@
 # Retail / Store (零售店)
 
 - Id: `retail-store`
+- Set: appendix (outside the core 30; lookup and check work the same)
 - Aliases: shop, store, retail
 - Occupancy tendency (IBC): M. Retail is M. Food parts can be A-2.
 - Separation intensity: medium

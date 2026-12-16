@@ -1,6 +1,7 @@
 # Convention Center (会展中心)
 
 - Id: `convention-center`
+- Set: appendix (outside the core 30; lookup and check work the same)
 - Aliases: exhibition center, conference center, expo center
 - Occupancy tendency (IBC): A-3, A-2. Exhibition and meeting A-3, banquet A-2.
 - Separation intensity: high

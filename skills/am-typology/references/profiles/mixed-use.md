@@ -1,6 +1,7 @@
 # Mixed-Use (混合用途)
 
 - Id: `mixed-use`
+- Set: appendix (outside the core 30; lookup and check work the same)
 - Aliases: mixed use, TOD, urban complex, podium tower
 - Occupancy tendency (IBC): multiple. Several occupancy groups combined, separated or nonseparated by code strategy. Mixed-use is a combination, not one occupancy.
 - Separation intensity: high

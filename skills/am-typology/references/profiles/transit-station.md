@@ -1,6 +1,7 @@
 # Transit Station (交通枢纽站)
 
 - Id: `transit-station`
+- Set: core (one of the core 30)
 - Aliases: station, metro station, subway station, rail station, bus station
 - Occupancy tendency (IBC): A-3. A-3 waiting with B and M support. Track areas carry their own rule set.
 - Separation intensity: high

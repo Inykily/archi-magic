@@ -1,6 +1,7 @@
 # Hospital (综合医院)
 
 - Id: `hospital`
+- Set: core (one of the core 30)
 - Aliases: medical center, inpatient hospital, general hospital
 - Occupancy tendency (IBC): I-2. Inpatient care is I-2. Outpatient departments are often B.
 - Separation intensity: extreme

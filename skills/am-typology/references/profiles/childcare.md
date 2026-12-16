@@ -1,7 +1,8 @@
-# Childcare (托育 / 幼儿园)
+# Childcare (托育)
 
 - Id: `childcare`
-- Aliases: daycare, preschool, kindergarten, nursery school
+- Set: appendix (outside the core 30; lookup and check work the same)
+- Aliases: daycare
 - Occupancy tendency (IBC): E, I-4. E above about age 2.5 years; I-4 at or below 2.5 years or for day care of that group.
 - Separation intensity: high
 - Scale sensitivity: medium

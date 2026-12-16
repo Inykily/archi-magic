@@ -1,6 +1,7 @@
 # School (K-12) (中小学)
 
 - Id: `school-k12`
+- Set: core (one of the core 30)
 - Aliases: school, elementary school, high school, primary school
 - Occupancy tendency (IBC): E. K-12 is E. Auditorium and gym parts can be A support.
 - Separation intensity: high

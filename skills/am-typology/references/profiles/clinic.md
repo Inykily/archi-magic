@@ -1,6 +1,7 @@
 # Clinic (诊所 / 门诊中心)
 
 - Id: `clinic`
+- Set: core (one of the core 30)
 - Aliases: outpatient clinic, medical office building, MOB, ambulatory care, surgery center, ASC
 - Occupancy tendency (IBC): B. Ambulatory care is usually B. Surgery or anesthesia can move the project to the I-2/B boundary; confirm with the authority.
 - Separation intensity: medium-high

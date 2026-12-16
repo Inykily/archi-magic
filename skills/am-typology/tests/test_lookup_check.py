@@ -68,10 +68,36 @@ class LookupTest(unittest.TestCase):
         self.assertIn("`courthouse`", result.stdout)
         self.assertNotIn("`office`", result.stdout)
 
-    def test_list_all_thirty(self):
+    def test_list_all_thirty_seven(self):
         result = run(LOOKUP, "--list", "--format", "json")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(json.loads(result.stdout)), 30)
+        rows = json.loads(result.stdout)
+        self.assertEqual(len(rows), 37)
+        self.assertEqual(
+            len([r for r in rows if r["set"] == "core"]), 30)
+        self.assertEqual(
+            len([r for r in rows if r["set"] == "appendix"]), 7)
+
+    def test_new_core_types_resolve_by_name(self):
+        for query, expected in (
+                ("supermarket", "supermarket"), ("cafe", "cafe"),
+                ("gym", "gym"), ("cinema", "cinema"),
+                ("townhouse", "townhouse"),
+                ("nursing home", "nursing-home"),
+                ("kindergarten", "kindergarten"),
+                ("retail mall", "shopping-mall")):
+            result = run(LOOKUP, query, "--format", "json")
+            self.assertEqual(result.returncode, 0, query + result.stderr)
+            profile = json.loads(result.stdout)
+            self.assertEqual(profile["id"], expected, query)
+            self.assertEqual(profile["set"], "core", query)
+
+    def test_appendix_types_still_resolve(self):
+        for query in ("police station", "senior living", "childcare",
+                      "mixed-use"):
+            result = run(LOOKUP, query, "--format", "json")
+            self.assertEqual(result.returncode, 0, query + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["set"], "appendix")
 
     def test_compare_two_types(self):
         result = run(LOOKUP, "--compare", "hospital", "clinic")
@@ -169,6 +195,13 @@ class CheckTest(unittest.TestCase):
         })
         result = run(CHECK, "--answers", path)
         self.assertEqual(result.returncode, 2)
+
+    def test_appendix_check_template_works(self):
+        result = run(CHECK, "--typology", "police-station", "--template")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        template = json.loads(result.stdout)
+        self.assertEqual(template["typology"], "police-station")
+        self.assertTrue(template["answers"])
 
     def test_unknown_typology_exits_2_with_candidates(self):
         path = self.write_answers({"typology": "hospita", "answers": {}})

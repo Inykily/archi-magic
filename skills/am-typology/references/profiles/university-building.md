@@ -1,6 +1,7 @@
 # University Building (大学建筑)
 
 - Id: `university-building`
+- Set: core (one of the core 30)
 - Aliases: college building, faculty building, campus building, lecture hall building
 - Occupancy tendency (IBC): B. Above grade 12 the base is B, not E. Lecture halls are A-3, dormitories R-2, laboratories B or H by hazard.
 - Separation intensity: medium-high

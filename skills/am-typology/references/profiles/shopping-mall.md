@@ -1,7 +1,8 @@
 # Shopping Mall (购物中心)
 
 - Id: `shopping-mall`
-- Aliases: mall, shopping centre, shopping center, strip center
+- Set: core (one of the core 30)
+- Aliases: mall, shopping centre, shopping center, strip center, retail mall
 - Occupancy tendency (IBC): M. M with covered-mall special rules. Cinema is A-1, food court is A-2.
 - Separation intensity: high
 - Scale sensitivity: high

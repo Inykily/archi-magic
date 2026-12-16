@@ -1,6 +1,7 @@
 # Theater / Performing Arts (剧场 / 演艺)
 
 - Id: `theater-performing-arts`
+- Set: core (one of the core 30)
 - Aliases: theatre, theater, concert hall, opera house, performing arts center
 - Occupancy tendency (IBC): A-1. A-1 for fixed-seat assembly with a stage.
 - Separation intensity: high

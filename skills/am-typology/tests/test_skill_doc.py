@@ -1,6 +1,6 @@
 """Doc and data guards for am-typology.
 
-The JSON file is the single source of truth. The 30 profile markdown
+The JSON file is the single source of truth. The 37 profile markdown
 files carry the same fields. These tests fail when a profile is
 missing, when JSON and markdown disagree, when a check loses its
 failure signal, when SKILL.md outgrows the 300-line cap (house rules
@@ -30,10 +30,27 @@ class TypologyDataTest(unittest.TestCase):
         cls.data = json.loads(read(SKILL_DIR / "data" / "typologies.json"))
         cls.profiles = cls.data["typologies"]
 
-    def test_thirty_profiles_with_unique_ids(self):
-        self.assertEqual(len(self.profiles), 30)
+    def test_core_thirty_plus_appendix_seven(self):
+        self.assertEqual(len(self.profiles), 37)
         ids = [p["id"] for p in self.profiles]
-        self.assertEqual(len(set(ids)), 30)
+        self.assertEqual(len(set(ids)), 37)
+        core = [p["id"] for p in self.profiles if p["set"] == "core"]
+        appendix = [p["id"] for p in self.profiles if p["set"] == "appendix"]
+        self.assertEqual(core, [
+            "hospital", "airport-terminal", "museum", "office",
+            "apartment-multifamily", "hotel", "school-k12",
+            "university-building", "library", "shopping-mall",
+            "supermarket", "restaurant", "cafe", "warehouse-logistics",
+            "factory-industrial", "laboratory", "clinic", "nursing-home",
+            "kindergarten", "gym", "theater-performing-arts", "cinema",
+            "church-worship", "parking-garage", "transit-station",
+            "data-center", "fire-station", "courthouse",
+            "single-family-house", "townhouse"])
+        self.assertEqual(appendix, [
+            "police-station", "retail-store", "stadium-arena",
+            "senior-living", "childcare", "convention-center", "mixed-use"])
+        self.assertEqual(
+            sum(len(p["checks"]) for p in self.profiles), 206)
 
     def test_twelve_patterns(self):
         self.assertEqual(len(self.data["patterns"]), 12)
@@ -49,6 +66,7 @@ class TypologyDataTest(unittest.TestCase):
             text = read(path)
             self.assertIn(profile["name_en"], text)
             self.assertIn("`{}`".format(profile["id"]), text)
+            self.assertIn("- Set: " + profile["set"], text, profile["id"])
             for space in profile["must_have_spaces"]:
                 self.assertIn(space, text, profile["id"])
             for check in profile["checks"]:
@@ -67,6 +85,7 @@ class TypologyDataTest(unittest.TestCase):
         pattern_ids = {p["id"] for p in self.data["patterns"]}
         check_ids = []
         for profile in self.profiles:
+            self.assertIn(profile["set"], ("core", "appendix"))
             self.assertIn("threshold_questions", profile)
             self.assertIsInstance(profile["threshold_questions"], list)
             self.assertIn(profile["separation_intensity"],
@@ -90,6 +109,7 @@ class TypologyDataTest(unittest.TestCase):
 
     def test_index_lists_every_type(self):
         index = read(SKILL_DIR / "references" / "index.md")
+        self.assertIn("core 30 + appendix 7", index)
         for profile in self.profiles:
             self.assertIn("`{}`".format(profile["id"]), index)
 

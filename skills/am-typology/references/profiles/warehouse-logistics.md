@@ -1,6 +1,7 @@
 # Warehouse / Logistics (仓库 / 物流)
 
 - Id: `warehouse-logistics`
+- Set: core (one of the core 30)
 - Aliases: warehouse, distribution center, logistics center, fulfillment center
 - Occupancy tendency (IBC): S-1, S-2. S-1 or S-2 by goods. Office parts are B.
 - Separation intensity: medium-high

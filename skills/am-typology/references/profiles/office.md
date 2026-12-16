@@ -1,6 +1,7 @@
 # Office (办公楼)
 
 - Id: `office`
+- Set: core (one of the core 30)
 - Aliases: office building, workplace, headquarters
 - Occupancy tendency (IBC): B. Office is B. High-rise rules add a full second layer.
 - Separation intensity: medium

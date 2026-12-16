@@ -1,6 +1,7 @@
 # Fire Station (消防站)
 
 - Id: `fire-station`
+- Set: core (one of the core 30)
 - Aliases: firehouse, fire hall
 - Occupancy tendency (IBC): B, S-2. B with S-2 garage character; dormitory parts carry residential character. Mixed rulings vary by place.
 - Separation intensity: high

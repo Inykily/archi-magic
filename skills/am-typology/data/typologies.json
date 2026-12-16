@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_note": "Single source of truth for am-typology. Reference markdown profiles carry the same fields; tests check that they agree.",
+  "generated_note": "Single source of truth for am-typology: 30 core typologies plus 7 appendix profiles. Reference markdown profiles carry the same fields; tests check that they agree.",
   "data_discipline": "Numbers are typical ranges for order-of-magnitude judgement, not code values and not design values. Occupancy is an IBC tendency; other jurisdictions classify differently. Confirm with the local code and the authority having jurisdiction.",
   "separation_intensity_scale": {
     "low": "One stream basically works.",
@@ -14,49 +14,49 @@
       "id": "front-back-of-house",
       "name": "Front / back of house (FOH/BOH)",
       "rule": "Guest or public space and service space form two systems. The boundary is continuous. Crossings are few and controlled. Back of house is not leftover space; its share grows with the service level.",
-      "applies_to": "hotel, theater, museum, restaurant, retail, convention center"
+      "applies_to": "hotel, theater, museum, restaurant, retail, convention center, supermarket, cafe, cinema, gym"
     },
     {
       "id": "clean-dirty",
       "name": "Clean / dirty one-way flow",
       "rule": "Clean goods and soiled goods do not cross. If they must cross, use time separation, an airlock, or a sealed container, and mark the downgrade on the plan. Air pressure follows the same gradient: clean side positive, soiled side negative. Cleanrooms and biosafety labs reverse the direction; do not copy the sign blindly.",
-      "applies_to": "hospital, clinic, fire station, laboratory, restaurant, hotel laundry and kitchen"
+      "applies_to": "hospital, clinic, fire station, laboratory, restaurant, hotel laundry and kitchen, supermarket, nursing home, cafe"
     },
     {
       "id": "public-private-gradient",
       "name": "Public-to-private gradient",
       "rule": "Access tightens step by step from the entrance to the most private room. Each step has a door, a sight line, or an acoustic threshold. An inverted gradient (quiet room at the entrance) or a skipped step (public reaches the private zone) is the failure signal.",
-      "applies_to": "single-family house, apartment, school, library, church, office"
+      "applies_to": "single-family house, apartment, school, library, church, office, townhouse, nursing home"
     },
     {
       "id": "three-stream-separation",
       "name": "Three-stream separation",
       "rule": "Public, restricted, and secure streams do not meet in daily use. Draw all three on one plan and one section. Count the uncontrolled intersections. More than zero is a failure. Egress may merge in an emergency; mark that merge as emergency only.",
-      "applies_to": "courthouse, police station, airport terminal, transit station, data center, childcare"
+      "applies_to": "courthouse, police station, airport terminal, transit station, data center, childcare, kindergarten"
     },
     {
       "id": "controlled-boundary-buffer",
       "name": "Controlled boundary with a buffer space",
       "rule": "A security line, airlock, decontamination room, quarantine room, or fare gate is a space with area, not a line. It holds the queue, the change of clothes, and the check. A boundary drawn as one door usually blocks egress or gets bypassed.",
-      "applies_to": "airport terminal, school, data center, laboratory, fire station, museum"
+      "applies_to": "airport terminal, school, data center, laboratory, fire station, museum, kindergarten, nursing home"
     },
     {
       "id": "service-spine",
       "name": "Service spine",
       "rule": "Each served space has a back interface: a rear door, a pantry, or a service room. The service route does not pass through front of house. Examples are the mall service corridor, the hospital logistics level, and the warehouse dock face.",
-      "applies_to": "shopping mall, hospital, hotel, convention center, warehouse"
+      "applies_to": "shopping mall, hospital, hotel, convention center, warehouse, supermarket"
     },
     {
       "id": "invisible-plans",
       "name": "Noise, smell, and fire compartments are invisible plans",
       "rule": "The noise gradient, the exhaust path, and the smoke compartments do not show on a floor plan. State them as explicit fields in the profile, or no check can find them.",
-      "applies_to": "library, school, hotel, senior living, restaurant, mixed-use, hospital"
+      "applies_to": "library, school, hotel, senior living, restaurant, mixed-use, hospital, gym, cinema, townhouse"
     },
     {
       "id": "peak-not-average",
       "name": "The peak minute sizes the space, not the average",
       "rule": "Security queues, stadium exit, Sunday parking, school drop-off, and elevator peaks size the key spaces. Check the peak scene, not the daily average.",
-      "applies_to": "airport terminal, stadium, church, school, convention center, transit station, office"
+      "applies_to": "airport terminal, stadium, church, school, convention center, transit station, office, cinema, cafe, gym"
     },
     {
       "id": "scale-is-logic",
@@ -68,24 +68,25 @@
       "id": "threshold-flips-occupancy",
       "name": "A threshold flips the occupancy group",
       "rule": "Assembly near 50 people, daycare near age 2.5 years, assisted living by headcount and self-evacuation, chemical control areas, and open versus enclosed parking can each flip the code group. Ask the threshold question first. Do not use a default. See references/occupancy-thresholds.md.",
-      "applies_to": "restaurant, childcare, senior living, laboratory, parking garage, church"
+      "applies_to": "restaurant, childcare, senior living, laboratory, parking garage, church, cafe, kindergarten, nursing home"
     },
     {
       "id": "large-object-route",
       "name": "The large-object route",
       "rule": "Trace the largest object from the dock to its place: crate, scenery, server, bed, trailer, exhibit. Check the smallest door, turn, load, and clear height on the route. One bottleneck fails the route. People routes are often right while object routes are wrong.",
-      "applies_to": "museum, theater, data center, hospital, warehouse, convention center"
+      "applies_to": "museum, theater, data center, hospital, warehouse, convention center, gym equipment, cinema seats"
     },
     {
       "id": "after-hours-zoning",
       "name": "After-hours zoning (lock off part of the building)",
       "rule": "When part of the building stays open, the rest locks off as one zone. The open part keeps its own egress and toilets. Test the night scene and the weekend scene, not only the full-open scene.",
-      "applies_to": "school, library, church, shopping mall, university building, mixed-use"
+      "applies_to": "school, library, church, shopping mall, university building, mixed-use, gym"
     }
   ],
   "typologies": [
     {
       "id": "hospital",
+      "set": "core",
       "name_en": "Hospital",
       "name_zh": "综合医院",
       "aliases": [
@@ -221,123 +222,8 @@
       "profile_file": "references/profiles/hospital.md"
     },
     {
-      "id": "clinic",
-      "name_en": "Clinic",
-      "name_zh": "诊所 / 门诊中心",
-      "aliases": [
-        "outpatient clinic",
-        "medical office building",
-        "MOB",
-        "ambulatory care",
-        "surgery center",
-        "ASC"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "B"
-        ],
-        "notes": "Ambulatory care is usually B. Surgery or anesthesia can move the project to the I-2/B boundary; confirm with the authority."
-      },
-      "threshold_questions": [
-        "Does it include surgery or anesthesia (an ASC)?",
-        "Does it include imaging or dialysis?",
-        "Do infectious and non-infectious patients share a waiting room?"
-      ],
-      "separation_intensity": "medium-high",
-      "scale_sensitivity": "high",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "reception and waiting",
-        "exam rooms in groups",
-        "treatment and procedure rooms",
-        "basic laboratory and imaging (by scope)",
-        "pharmacy or dispensing point",
-        "staff office and workroom",
-        "clean and soiled storage",
-        "records and IT"
-      ],
-      "circulation": {
-        "streams": [
-          "patients",
-          "clinical staff",
-          "clean and soiled goods"
-        ],
-        "entrance_hierarchy": [
-          "main patient entrance",
-          "staff and service entrance where size allows"
-        ],
-        "notes": "Public front, semi-controlled treatment zone, staff back zone. Exam rooms often have two doors: patient side and staff corridor side. One entrance can still split infectious, pediatric, and adult waiting."
-      },
-      "separation": [
-        {
-          "type": "clean-dirty",
-          "rule": "Soiled goods and specimens do not pass through waiting. Clean and soiled storage stay apart."
-        },
-        {
-          "type": "privacy",
-          "rule": "Acoustic and visual privacy is the clinic-specific separation. An isolation room runs at negative pressure."
-        }
-      ],
-      "scale_variants": {
-        "small": "One corridor. One door separates front and back.",
-        "medium": "Specialty pods share imaging and laboratory. Flow nears a small hospital, with no inpatient chain.",
-        "large": "A medical office building or an ambulatory surgery center (ASC). An ASC needs a small copy of the OR three-zone logic plus PACU. Do not plan it as ordinary exam rooms."
-      },
-      "structure": {
-        "floor_to_floor_m": [
-          3.7,
-          4.3
-        ],
-        "grid_m": null,
-        "notes": "Exam rooms repeat on a small module. Keep columns out of exam-room walls, or make the grid divide the module. Imaging and day-surgery zones need local height and load.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "B occupancy, with an upgrade path when anesthesia enters",
-        "accessible exam rooms and wheelchair waiting places",
-        "hearing and vision support"
-      ],
-      "checks": [
-        {
-          "id": "clinic-patient-through-back",
-          "ask": "Must patients pass through the staff back zone?",
-          "fail_signal": "They must.",
-          "pattern_ref": "front-back-of-house"
-        },
-        {
-          "id": "clinic-soiled-through-waiting",
-          "ask": "Do soiled goods or specimens leave through the waiting room?",
-          "fail_signal": "They do.",
-          "pattern_ref": "clean-dirty"
-        },
-        {
-          "id": "clinic-exam-door-sightline",
-          "ask": "Does an exam-room door open to a direct view of the exam table from waiting?",
-          "fail_signal": "It does; privacy fails.",
-          "pattern_ref": "public-private-gradient"
-        },
-        {
-          "id": "clinic-isolation-waiting",
-          "ask": "Is there separate waiting and exhaust for fever or isolation triage?",
-          "fail_signal": "There is none, above all in a respiratory clinic.",
-          "pattern_ref": "controlled-boundary-buffer"
-        },
-        {
-          "id": "clinic-asc-one-way",
-          "ask": "Does an ASC run one way: pre-op, OR, PACU?",
-          "fail_signal": "The flow reverses or crosses itself.",
-          "pattern_ref": "clean-dirty"
-        }
-      ],
-      "profile_file": "references/profiles/clinic.md"
-    },
-    {
       "id": "airport-terminal",
+      "set": "core",
       "name_en": "Airport Terminal",
       "name_zh": "机场航站楼",
       "aliases": [
@@ -462,6 +348,7 @@
     },
     {
       "id": "museum",
+      "set": "core",
       "name_en": "Museum",
       "name_zh": "博物馆 / 美术馆",
       "aliases": [
@@ -580,6 +467,7 @@
     },
     {
       "id": "office",
+      "set": "core",
       "name_en": "Office",
       "name_zh": "办公楼",
       "aliases": [
@@ -702,6 +590,7 @@
     },
     {
       "id": "apartment-multifamily",
+      "set": "core",
       "name_en": "Apartment / Multifamily",
       "name_zh": "公寓 / 多户住宅",
       "aliases": [
@@ -820,127 +709,128 @@
       "profile_file": "references/profiles/apartment-multifamily.md"
     },
     {
-      "id": "single-family-house",
-      "name_en": "Single-Family House",
-      "name_zh": "独栋住宅",
+      "id": "hotel",
+      "set": "core",
+      "name_en": "Hotel",
+      "name_zh": "酒店",
       "aliases": [
-        "house",
-        "detached house",
-        "villa",
-        "residence"
+        "resort",
+        "motel",
+        "lodging"
       ],
       "occupancy_tendency": {
         "system": "IBC",
         "groups": [
-          "R-3"
+          "R-1"
         ],
-        "notes": "R-3, or the residential code (IRC) where it applies."
+        "notes": "Guest rooms are R-1. Banquet and restaurant parts are A-2, retail is M."
       },
       "threshold_questions": [
-        "Who lives there, and for how long (aging in place)?",
-        "Is a home office or guest suite part of the program?",
-        "Attached garage or detached?"
+        "Select-service or full-service?",
+        "Banquet and conference share?",
+        "Laundry on site or outsourced?"
       ],
-      "separation_intensity": "low",
-      "scale_sensitivity": "medium",
+      "separation_intensity": "high",
+      "scale_sensitivity": "high",
       "scale_bands": [
         "small",
         "medium",
         "large"
       ],
       "must_have_spaces": [
-        "living space",
-        "kitchen and dining",
-        "bedroom group with a primary suite",
-        "bathrooms",
-        "laundry",
-        "storage",
-        "garage or parking",
-        "entry transition (hall or mudroom)",
-        "outdoor space"
+        "guest room floors on a repeating module",
+        "lobby and front desk",
+        "restaurant, bar, banquet and meeting rooms",
+        "fitness and pool",
+        "back of house: kitchen, laundry and linen, receiving dock",
+        "staff changing and dining",
+        "engineering plant",
+        "administration, luggage, and concierge"
       ],
       "circulation": {
         "streams": [
-          "household daily route",
-          "guest route",
-          "service route from garage to kitchen"
+          "guests",
+          "banquet guests",
+          "staff and service"
         ],
         "entrance_hierarchy": [
-          "main entrance",
-          "garage and mudroom entrance",
-          "garden doors"
+          "guest main entrance",
+          "banquet entrance of its own",
+          "staff and receiving entrance at the back"
         ],
-        "notes": "Public living and dining, semi-private family space, private bedrooms. The guest toilet stays out of the bedroom zone. The garage-to-mudroom-to-kitchen service line splits from the guest line. Stair position decides the floor split."
+        "notes": "Guest and service systems run apart: guest lifts and corridors against service lifts and back corridors. Linen, food carts, and refuse do not pass guest areas. A central core with double-loaded corridors is the common room floor; each floor keeps a housekeeping pantry."
       },
       "separation": [
         {
-          "type": "noise",
-          "rule": "Bedrooms split from living space and the garage."
+          "type": "front-back",
+          "rule": "Front and back of house is the governing separation."
         },
         {
-          "type": "smell and fire",
-          "rule": "Kitchen and bathroom exhaust out. Garage splits from living space by fire and carbon monoxide."
+          "type": "clean-dirty",
+          "rule": "Laundry splits soiled in from clean out. The kitchen splits raw from cooked and clean dishes from returns."
         },
         {
-          "type": "privacy",
-          "rule": "Primary bedroom splits from children and guest rooms in sound and sight."
+          "type": "noise-smell",
+          "rule": "Banquet, plant, and laundry split from guest rooms. Kitchen exhaust does not enter guest-room fresh air."
         }
       ],
       "scale_variants": {
-        "small": "Open plan, one bathroom, stacked functions. Storage is the scarce resource.",
-        "medium": "Clear public and private zones, a guest toilet, a mudroom.",
-        "large": "Function rooms multiply: study, gym, guest suite, second living room. Risk shifts to long routes, idle rooms, and energy use."
+        "small": "Select-service or boutique. Back of house compresses, laundry outsources, one food outlet. A service lift may share by time, but the linen route still avoids the lobby.",
+        "medium": "Full-service with banquet rooms and a service core.",
+        "large": "Resort or convention hotel. Several restaurants and banquet halls; back of house is typically about a fifth of area, by positioning. Back-of-house efficiency is operating cost."
       },
       "structure": {
         "floor_to_floor_m": [
-          2.7,
-          3.2
+          3.0,
+          3.4
         ],
         "grid_m": null,
-        "notes": "Clear height is typically 2.4 to 3.0 m. Timber or masonry bearing walls use a small module; open spans need beams. Roof form decides attic and basement use.",
+        "notes": "Guest floors run 3.0 to 3.4 m; lobby and banquet levels run far higher. Make the grid divide the room bay, typically 3.6 to 4.2 m. Stack bathroom risers. A transfer level sits between podium and tower.",
         "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
       },
       "code_watch": [
-        "R-3 or IRC: bedroom escape windows, smoke and CO alarms, stair geometry",
-        "garage separation",
-        "accessibility is often not mandatory; a ground-floor bedroom with a full bathroom and wide doors is the aging-in-place reserve"
+        "R-1 corridor fire rating and full sprinklers",
+        "accessible room share and accessible banquet space",
+        "kitchen hood suppression and pool rules",
+        "high-rise set where it applies"
       ],
       "checks": [
         {
-          "id": "single-family-house-guest-through-bedrooms",
-          "ask": "Must guests cross the bedroom zone to reach a toilet?",
-          "fail_signal": "They must.",
-          "pattern_ref": "public-private-gradient"
+          "id": "hotel-linen-through-lobby",
+          "ask": "Do linen or refuse routes pass the lobby or guest lifts?",
+          "fail_signal": "They do.",
+          "pattern_ref": "clean-dirty"
         },
         {
-          "id": "single-family-house-bedroom-door-sightline",
-          "ask": "Does a bedroom door open to a direct view from living or dining?",
-          "fail_signal": "It does; privacy signal.",
-          "pattern_ref": "public-private-gradient"
-        },
-        {
-          "id": "single-family-house-service-crosses-living",
-          "ask": "Does the grocery route from car to kitchen cross the living room?",
-          "fail_signal": "It does.",
+          "id": "hotel-banquet-crossing",
+          "ask": "Do banquet guests, resident guests, and kitchen service cross?",
+          "fail_signal": "They cross.",
           "pattern_ref": "front-back-of-house"
         },
         {
-          "id": "single-family-house-bedroom-escape",
-          "ask": "Does every bedroom have escape and daylight?",
-          "fail_signal": "A bedroom has no window.",
-          "pattern_ref": "threshold-flips-occupancy"
+          "id": "hotel-service-lift-distance",
+          "ask": "Is the service lift far from the farthest room, with no floor pantry?",
+          "fail_signal": "Pantry missing or distance long; operating failure.",
+          "pattern_ref": "service-spine"
         },
         {
-          "id": "single-family-house-storage-places",
-          "ask": "Is storage present at the entry, bedrooms, and cleaning points?",
-          "fail_signal": "It is missing; daily friction follows.",
-          "pattern_ref": "scale-is-logic"
+          "id": "hotel-room-noise-source",
+          "ask": "Do guest rooms touch lift shafts, plant, or the banquet ceiling?",
+          "fail_signal": "They touch; noise signal.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "hotel-dock-vs-arrival",
+          "ask": "Does the receiving dock share the guest arrival drive?",
+          "fail_signal": "It shares.",
+          "pattern_ref": "three-stream-separation"
         }
       ],
-      "profile_file": "references/profiles/single-family-house.md"
+      "profile_file": "references/profiles/hotel.md"
     },
     {
       "id": "school-k12",
+      "set": "core",
       "name_en": "School (K-12)",
       "name_zh": "中小学",
       "aliases": [
@@ -1076,6 +966,7 @@
     },
     {
       "id": "university-building",
+      "set": "core",
       "name_en": "University Building",
       "name_zh": "大学建筑",
       "aliases": [
@@ -1192,366 +1083,8 @@
       "profile_file": "references/profiles/university-building.md"
     },
     {
-      "id": "hotel",
-      "name_en": "Hotel",
-      "name_zh": "酒店",
-      "aliases": [
-        "resort",
-        "motel",
-        "lodging"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "R-1"
-        ],
-        "notes": "Guest rooms are R-1. Banquet and restaurant parts are A-2, retail is M."
-      },
-      "threshold_questions": [
-        "Select-service or full-service?",
-        "Banquet and conference share?",
-        "Laundry on site or outsourced?"
-      ],
-      "separation_intensity": "high",
-      "scale_sensitivity": "high",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "guest room floors on a repeating module",
-        "lobby and front desk",
-        "restaurant, bar, banquet and meeting rooms",
-        "fitness and pool",
-        "back of house: kitchen, laundry and linen, receiving dock",
-        "staff changing and dining",
-        "engineering plant",
-        "administration, luggage, and concierge"
-      ],
-      "circulation": {
-        "streams": [
-          "guests",
-          "banquet guests",
-          "staff and service"
-        ],
-        "entrance_hierarchy": [
-          "guest main entrance",
-          "banquet entrance of its own",
-          "staff and receiving entrance at the back"
-        ],
-        "notes": "Guest and service systems run apart: guest lifts and corridors against service lifts and back corridors. Linen, food carts, and refuse do not pass guest areas. A central core with double-loaded corridors is the common room floor; each floor keeps a housekeeping pantry."
-      },
-      "separation": [
-        {
-          "type": "front-back",
-          "rule": "Front and back of house is the governing separation."
-        },
-        {
-          "type": "clean-dirty",
-          "rule": "Laundry splits soiled in from clean out. The kitchen splits raw from cooked and clean dishes from returns."
-        },
-        {
-          "type": "noise-smell",
-          "rule": "Banquet, plant, and laundry split from guest rooms. Kitchen exhaust does not enter guest-room fresh air."
-        }
-      ],
-      "scale_variants": {
-        "small": "Select-service or boutique. Back of house compresses, laundry outsources, one food outlet. A service lift may share by time, but the linen route still avoids the lobby.",
-        "medium": "Full-service with banquet rooms and a service core.",
-        "large": "Resort or convention hotel. Several restaurants and banquet halls; back of house is typically about a fifth of area, by positioning. Back-of-house efficiency is operating cost."
-      },
-      "structure": {
-        "floor_to_floor_m": [
-          3.0,
-          3.4
-        ],
-        "grid_m": null,
-        "notes": "Guest floors run 3.0 to 3.4 m; lobby and banquet levels run far higher. Make the grid divide the room bay, typically 3.6 to 4.2 m. Stack bathroom risers. A transfer level sits between podium and tower.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "R-1 corridor fire rating and full sprinklers",
-        "accessible room share and accessible banquet space",
-        "kitchen hood suppression and pool rules",
-        "high-rise set where it applies"
-      ],
-      "checks": [
-        {
-          "id": "hotel-linen-through-lobby",
-          "ask": "Do linen or refuse routes pass the lobby or guest lifts?",
-          "fail_signal": "They do.",
-          "pattern_ref": "clean-dirty"
-        },
-        {
-          "id": "hotel-banquet-crossing",
-          "ask": "Do banquet guests, resident guests, and kitchen service cross?",
-          "fail_signal": "They cross.",
-          "pattern_ref": "front-back-of-house"
-        },
-        {
-          "id": "hotel-service-lift-distance",
-          "ask": "Is the service lift far from the farthest room, with no floor pantry?",
-          "fail_signal": "Pantry missing or distance long; operating failure.",
-          "pattern_ref": "service-spine"
-        },
-        {
-          "id": "hotel-room-noise-source",
-          "ask": "Do guest rooms touch lift shafts, plant, or the banquet ceiling?",
-          "fail_signal": "They touch; noise signal.",
-          "pattern_ref": "invisible-plans"
-        },
-        {
-          "id": "hotel-dock-vs-arrival",
-          "ask": "Does the receiving dock share the guest arrival drive?",
-          "fail_signal": "It shares.",
-          "pattern_ref": "three-stream-separation"
-        }
-      ],
-      "profile_file": "references/profiles/hotel.md"
-    },
-    {
-      "id": "retail-store",
-      "name_en": "Retail / Store",
-      "name_zh": "零售店",
-      "aliases": [
-        "shop",
-        "store",
-        "retail"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "M"
-        ],
-        "notes": "Retail is M. Food parts can be A-2."
-      },
-      "threshold_questions": [
-        "Single level or several levels?",
-        "Food retail with cold chain?",
-        "Anchor size or small shop?"
-      ],
-      "separation_intensity": "medium",
-      "scale_sensitivity": "medium",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "sales floor",
-        "fitting rooms or service counter",
-        "checkout",
-        "stockroom",
-        "staff area",
-        "delivery rear door",
-        "shopfront and sign face"
-      ],
-      "circulation": {
-        "streams": [
-          "customers",
-          "staff and restocking"
-        ],
-        "entrance_hierarchy": [
-          "customer entrance at the shopfront",
-          "delivery rear entrance"
-        ],
-        "notes": "Customers browse in a loop or one-way path: entrance, main goods, checkout, exit. Staff and restocking use the short stockroom-to-sales line and do not block the main customer aisle; use set hours or a back corridor."
-      },
-      "separation": [
-        {
-          "type": "public-staff",
-          "rule": "Checkout and the stockroom door form the boundary."
-        },
-        {
-          "type": "security",
-          "rule": "High-value goods sit in a controlled zone. Fitting rooms balance privacy against theft sight lines."
-        },
-        {
-          "type": "food",
-          "rule": "Food retail splits raw from cooked and keeps the cold chain apart."
-        }
-      ],
-      "scale_variants": {
-        "small": "One space, stockroom in a corner. The shopfront is the advertisement.",
-        "medium": "Sales floor with a real stockroom and staff area.",
-        "large": "Anchor store: several levels and entrances, stock system, escalators organize vertical flow. Department zoning and restock efficiency drive the plan."
-      },
-      "structure": {
-        "floor_to_floor_m": [
-          4.5,
-          6.0
-        ],
-        "grid_m": [
-          8,
-          12
-        ],
-        "notes": "Ground retail floors run 4.5 to 6 m with 3.6 to 5 m clear. Wide, sparse grid. Floor load above office load. Shopfront width is commercial value.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "M occupant load, exit count and width",
-        "accessible aisles and checkout",
-        "stockroom fire separation and sprinklers; high racking adds rules"
-      ],
-      "checks": [
-        {
-          "id": "retail-store-restock-through-aisle",
-          "ask": "Does restocking cross the main customer aisle?",
-          "fail_signal": "It crosses.",
-          "pattern_ref": "front-back-of-house"
-        },
-        {
-          "id": "retail-store-checkout-queue",
-          "ask": "Does the checkout queue block the entrance or egress?",
-          "fail_signal": "It blocks.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "retail-store-fitting-blind-zone",
-          "ask": "Are fitting rooms a full blind zone for staff sight lines?",
-          "fail_signal": "They are.",
-          "pattern_ref": "public-private-gradient"
-        },
-        {
-          "id": "retail-store-delivery-vs-customer",
-          "ask": "Does delivery share the customer entrance in a large store?",
-          "fail_signal": "It shares.",
-          "pattern_ref": "service-spine"
-        },
-        {
-          "id": "retail-store-deep-store-egress",
-          "ask": "Does a deep sales floor rely on one visible exit?",
-          "fail_signal": "Single-exit deep store; egress signal.",
-          "pattern_ref": "peak-not-average"
-        }
-      ],
-      "profile_file": "references/profiles/retail-store.md"
-    },
-    {
-      "id": "shopping-mall",
-      "name_en": "Shopping Mall",
-      "name_zh": "购物中心",
-      "aliases": [
-        "mall",
-        "shopping centre",
-        "shopping center",
-        "strip center"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "M"
-        ],
-        "notes": "M with covered-mall special rules. Cinema is A-1, food court is A-2."
-      },
-      "threshold_questions": [
-        "Enclosed mall, open-air centre, or strip?",
-        "How many anchors, and where?",
-        "Cinema or entertainment with late hours?"
-      ],
-      "separation_intensity": "high",
-      "scale_sensitivity": "high",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "anchor stores",
-        "concourse or atrium internal street",
-        "small shops",
-        "food court and restaurants",
-        "cinema and entertainment",
-        "parking",
-        "service corridor behind shops",
-        "loading docks",
-        "management, security, and plant"
-      ],
-      "circulation": {
-        "streams": [
-          "shoppers",
-          "service and deliveries",
-          "late-night entertainment crowds"
-        ],
-        "entrance_hierarchy": [
-          "mall entrances",
-          "anchor entrances",
-          "dock and service entrances",
-          "cinema late entrance"
-        ],
-        "notes": "Shopper flow is a loop or a dumbbell: anchor to anchor pulls people past small shops. The service corridor behind the shops links docks to every shop rear door, so restock and refuse stay out of the concourse. Atrium escalators organize level change; egress stairs sit on the service face."
-      },
-      "separation": [
-        {
-          "type": "public-service",
-          "rule": "Two systems: concourse and service corridor."
-        },
-        {
-          "type": "food-waste",
-          "rule": "Kitchen exhaust and refuse collect in the back zone."
-        },
-        {
-          "type": "fire",
-          "rule": "Covered-mall rules on concourse width, shop separation, and smoke exhaust are the typology-specific code topic."
-        }
-      ],
-      "scale_variants": {
-        "small": "Community or strip centre: shops open to an external walkway, service by a rear lane. No internal street.",
-        "medium": "Enclosed mall with two anchors and one atrium.",
-        "large": "Regional mall or lifestyle centre: several anchors, multi-level atrium, more food and entertainment. An open-air form uses streets in place of the concourse; service moves below grade or to rear lanes."
-      },
-      "structure": {
-        "floor_to_floor_m": [
-          4.5,
-          6.0
-        ],
-        "grid_m": null,
-        "notes": "Shop levels run 4.5 to 6 m; the atrium is full height. Coordinate the grid with shopfront modules. Cinema and supermarket spans and loads form their own structural zone.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "M plus covered-mall clauses: egress through the concourse follows special rules",
-        "shop fire separation",
-        "accessible route and parking end to end",
-        "A-group food and cinema separation"
-      ],
-      "checks": [
-        {
-          "id": "shopping-mall-shop-rear-door",
-          "ask": "Does every shop have a rear door to the service corridor?",
-          "fail_signal": "A shop has none; restock crosses the concourse.",
-          "pattern_ref": "service-spine"
-        },
-        {
-          "id": "shopping-mall-anchor-pull",
-          "ask": "Do anchors pull flow past the small shops?",
-          "fail_signal": "Anchors cluster at one end; dead-corner signal.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "shopping-mall-food-waste-route",
-          "ask": "Do food refuse or grease routes pass through the concourse?",
-          "fail_signal": "They do.",
-          "pattern_ref": "clean-dirty"
-        },
-        {
-          "id": "shopping-mall-cinema-late-exit",
-          "ask": "Can cinema crowds exit after the mall locks?",
-          "fail_signal": "No independent exit.",
-          "pattern_ref": "after-hours-zoning"
-        },
-        {
-          "id": "shopping-mall-concourse-egress",
-          "ask": "Do concourse exits spread in more than one direction?",
-          "fail_signal": "Egress depends on one direction.",
-          "pattern_ref": "peak-not-average"
-        }
-      ],
-      "profile_file": "references/profiles/shopping-mall.md"
-    },
-    {
       "id": "library",
+      "set": "core",
       "name_en": "Library",
       "name_zh": "图书馆",
       "aliases": [
@@ -1670,27 +1203,30 @@
       "profile_file": "references/profiles/library.md"
     },
     {
-      "id": "courthouse",
-      "name_en": "Courthouse",
-      "name_zh": "法院",
+      "id": "shopping-mall",
+      "set": "core",
+      "name_en": "Shopping Mall",
+      "name_zh": "购物中心",
       "aliases": [
-        "court building",
-        "court"
+        "mall",
+        "shopping centre",
+        "shopping center",
+        "strip center",
+        "retail mall"
       ],
       "occupancy_tendency": {
         "system": "IBC",
         "groups": [
-          "A-3",
-          "B"
+          "M"
         ],
-        "notes": "Courtrooms A-3, offices B. Holding areas carry I-3 character."
+        "notes": "M with covered-mall special rules. Cinema is A-1, food court is A-2."
       },
       "threshold_questions": [
-        "Criminal cases with custody, or civil and appeals only?",
-        "How many courtrooms repeat?",
-        "Jury trials or judge-only?"
+        "Enclosed mall, open-air centre, or strip?",
+        "How many anchors, and where?",
+        "Cinema or entertainment with late hours?"
       ],
-      "separation_intensity": "extreme",
+      "separation_intensity": "high",
       "scale_sensitivity": "high",
       "scale_bands": [
         "small",
@@ -1698,45 +1234,48 @@
         "large"
       ],
       "must_have_spaces": [
-        "courtroom groups: courtroom, judge chambers, jury deliberation, witness waiting, holding",
-        "public lobby with security screening",
-        "clerk public counter",
-        "lawyer and public waiting",
-        "prosecution and public defender offices",
-        "records",
-        "security and custody transfer (sallyport)"
+        "anchor stores",
+        "concourse or atrium internal street",
+        "small shops",
+        "food court and restaurants",
+        "cinema and entertainment",
+        "parking",
+        "service corridor behind shops",
+        "loading docks",
+        "management, security, and plant"
       ],
       "circulation": {
         "streams": [
-          "public, lawyers, and media",
-          "restricted: judges, jury, court staff",
-          "secure: people in custody"
+          "shoppers",
+          "service and deliveries",
+          "late-night entertainment crowds"
         ],
         "entrance_hierarchy": [
-          "public entrance with screening",
-          "restricted entrance and parking",
-          "sallyport for custody vehicles"
+          "mall entrances",
+          "anchor entrances",
+          "dock and service entrances",
+          "cinema late entrance"
         ],
-        "notes": "Three streams never meet: public, restricted, secure. Each has its own corridors, lifts, and entrance, and its own door into the courtroom near its seats. Any uncontrolled intersection is a security breach. This is the defining rule of the type."
+        "notes": "Shopper flow is a loop or a dumbbell: anchor to anchor pulls people past small shops. The service corridor behind the shops links docks to every shop rear door, so restock and refuse stay out of the concourse. Atrium escalators organize level change; egress stairs sit on the service face."
       },
       "separation": [
         {
-          "type": "three-stream",
-          "rule": "Public, restricted, and secure split in plan and section."
+          "type": "public-service",
+          "rule": "Two systems: concourse and service corridor."
         },
         {
-          "type": "jury-witness",
-          "rule": "Jury splits from parties and media. Witness waiting splits from the public."
+          "type": "food-waste",
+          "rule": "Kitchen exhaust and refuse collect in the back zone."
         },
         {
-          "type": "acoustic",
-          "rule": "Courtroom sound isolation and deliberation secrecy. Judge parking splits from public parking."
+          "type": "fire",
+          "rule": "Covered-mall rules on concourse width, shop separation, and smoke exhaust are the typology-specific code topic."
         }
       ],
       "scale_variants": {
-        "small": "Local or magistrate court: public and restricted streams, small custody volume handled by time and escort.",
-        "medium": "Several courtrooms on a repeating group, holding on one level.",
-        "large": "Federal or combined court: full three streams, custody level of its own. Appeals and bankruptcy courts usually have no custody and need two streams. Section stacking of the three streams drives efficiency."
+        "small": "Community or strip centre: shops open to an external walkway, service by a rear lane. No internal street.",
+        "medium": "Enclosed mall with two anchors and one atrium.",
+        "large": "Regional mall or lifestyle centre: several anchors, multi-level atrium, more food and entertainment. An open-air form uses streets in place of the concourse; service moves below grade or to rear lanes."
       },
       "structure": {
         "floor_to_floor_m": [
@@ -1744,188 +1283,73 @@
           6.0
         ],
         "grid_m": null,
-        "notes": "Courtroom levels run 4.5 to 6 m for clear height and acoustics; office levels run lower. Keep columns out of courtrooms. Custody areas need impact-resistant, self-harm-resistant construction.",
+        "notes": "Shop levels run 4.5 to 6 m; the atrium is full height. Coordinate the grid with shopfront modules. Cinema and supermarket spans and loads form their own structural zone.",
         "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
       },
       "code_watch": [
-        "A-3 courtrooms, B offices, I-3 character in holding",
-        "screening queue space at the public entrance",
-        "accessible jury box, witness stand, and public seating",
-        "egress must not break the three-stream split in daily use"
+        "M plus covered-mall clauses: egress through the concourse follows special rules",
+        "shop fire separation",
+        "accessible route and parking end to end",
+        "A-group food and cinema separation"
       ],
       "checks": [
         {
-          "id": "courthouse-three-stream-crossing",
-          "ask": "Do the three streams cross in plan or section in daily use?",
-          "fail_signal": "Any daily crossing exists.",
-          "pattern_ref": "three-stream-separation"
+          "id": "shopping-mall-shop-rear-door",
+          "ask": "Does every shop have a rear door to the service corridor?",
+          "fail_signal": "A shop has none; restock crosses the concourse.",
+          "pattern_ref": "service-spine"
         },
         {
-          "id": "courthouse-judge-route",
-          "ask": "Does the judge reach the bench from chambers without public areas?",
-          "fail_signal": "The route passes public areas.",
-          "pattern_ref": "three-stream-separation"
-        },
-        {
-          "id": "courthouse-custody-route",
-          "ask": "Does the sallyport to holding to courtroom route avoid public and restricted areas?",
-          "fail_signal": "It passes one of them.",
-          "pattern_ref": "three-stream-separation"
-        },
-        {
-          "id": "courthouse-jury-route",
-          "ask": "Does the jury enter deliberation without public waiting?",
-          "fail_signal": "The route passes public waiting.",
-          "pattern_ref": "three-stream-separation"
-        },
-        {
-          "id": "courthouse-screening-queue",
-          "ask": "Does the screening queue block main-entrance egress?",
-          "fail_signal": "It blocks.",
-          "pattern_ref": "controlled-boundary-buffer"
-        }
-      ],
-      "profile_file": "references/profiles/courthouse.md"
-    },
-    {
-      "id": "fire-station",
-      "name_en": "Fire Station",
-      "name_zh": "消防站",
-      "aliases": [
-        "firehouse",
-        "fire hall"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "B",
-          "S-2"
-        ],
-        "notes": "B with S-2 garage character; dormitory parts carry residential character. Mixed rulings vary by place."
-      },
-      "threshold_questions": [
-        "Career crew sleeping on site, or volunteer?",
-        "How many apparatus bays?",
-        "Public education or headquarters functions included?"
-      ],
-      "separation_intensity": "high",
-      "scale_sensitivity": "medium",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "apparatus bay, long span and high clear height",
-        "turnout gear storage",
-        "decontamination: showers and laundry",
-        "dormitory",
-        "kitchen, dining, and dayroom",
-        "fitness room",
-        "office and public reception",
-        "training and meeting room",
-        "storage, outdoor training, and parking"
-      ],
-      "circulation": {
-        "streams": [
-          "crew turnout route",
-          "return and decontamination route",
-          "public visitors"
-        ],
-        "entrance_hierarchy": [
-          "public entrance apart from the apparatus apron",
-          "apparatus doors",
-          "crew entrance"
-        ],
-        "notes": "Turnout route: dormitory and living areas to the bay to the street, shortest distance, no obstacles or threshold delays. Return route: bay to decontamination to showers to living areas, one way. The public does not enter living or bay areas."
-      },
-      "separation": [
-        {
-          "type": "hot-warm-cold",
-          "rule": "Hot zone is the bay and contaminated areas. Warm zone is decontamination, showers, and gear cleaning. Cold zone is living and office. This cancer-prevention zoning is the modern pattern."
-        },
-        {
-          "type": "air",
-          "rule": "Bay at negative pressure, living areas positive, separate air systems. No bay door straight into kitchen or dormitory."
-        },
-        {
-          "type": "noise",
-          "rule": "Alarm and turnout noise against dormitory and neighbours."
-        }
-      ],
-      "scale_variants": {
-        "small": "Volunteer or single-bay station. Living areas compress; zones simplify to doors and airlocks.",
-        "medium": "Career station with dormitory, decontamination, and public reception.",
-        "large": "Multi-company or headquarters: several bays, training tower, administration and public education as their own zone. Apron width and site entry drive the plan; drive-through bays beat reversing in."
-      },
-      "structure": {
-        "floor_to_floor_m": null,
-        "grid_m": null,
-        "notes": "Bay clear height is typically 4.5 to 6 m for vehicles and exhaust extraction, column-free. Living areas use ordinary floor height. Size doors, floor load, and drainage with oil separation for the largest vehicle.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "mixed B and S-2 ruling varies; confirm locally",
-        "source-capture exhaust, emergency power",
-        "essential-facility resilience after earthquake or storm",
-        "accessible public areas"
-      ],
-      "checks": [
-        {
-          "id": "fire-station-turnout-route",
-          "ask": "Is the dormitory-to-bay route short and obstacle-free?",
-          "fail_signal": "It detours or passes public areas.",
+          "id": "shopping-mall-anchor-pull",
+          "ask": "Do anchors pull flow past the small shops?",
+          "fail_signal": "Anchors cluster at one end; dead-corner signal.",
           "pattern_ref": "peak-not-average"
         },
         {
-          "id": "fire-station-decon-one-way",
-          "ask": "Does the return route run one way through decontamination before living areas?",
-          "fail_signal": "It passes living areas first.",
+          "id": "shopping-mall-food-waste-route",
+          "ask": "Do food refuse or grease routes pass through the concourse?",
+          "fail_signal": "They do.",
           "pattern_ref": "clean-dirty"
         },
         {
-          "id": "fire-station-bay-door-to-living",
-          "ask": "Does a bay door open straight into kitchen or dormitory?",
-          "fail_signal": "It does.",
-          "pattern_ref": "clean-dirty"
+          "id": "shopping-mall-cinema-late-exit",
+          "ask": "Can cinema crowds exit after the mall locks?",
+          "fail_signal": "No independent exit.",
+          "pattern_ref": "after-hours-zoning"
         },
         {
-          "id": "fire-station-apron-vs-pedestrians",
-          "ask": "Does the apparatus apron cross public or pedestrian routes with no signal control?",
-          "fail_signal": "It crosses.",
-          "pattern_ref": "three-stream-separation"
-        },
-        {
-          "id": "fire-station-gear-in-exhaust",
-          "ask": "Is turnout gear stored in the bay exhaust zone?",
-          "fail_signal": "It is; health failure.",
-          "pattern_ref": "clean-dirty"
+          "id": "shopping-mall-concourse-egress",
+          "ask": "Do concourse exits spread in more than one direction?",
+          "fail_signal": "Egress depends on one direction.",
+          "pattern_ref": "peak-not-average"
         }
       ],
-      "profile_file": "references/profiles/fire-station.md"
+      "profile_file": "references/profiles/shopping-mall.md"
     },
     {
-      "id": "police-station",
-      "name_en": "Police Station",
-      "name_zh": "警察局",
+      "id": "supermarket",
+      "set": "core",
+      "name_en": "Supermarket",
+      "name_zh": "超市",
       "aliases": [
-        "police headquarters",
-        "substation",
-        "precinct"
+        "grocery store",
+        "grocery",
+        "food store",
+        "hypermarket"
       ],
       "occupancy_tendency": {
         "system": "IBC",
         "groups": [
-          "B"
+          "M"
         ],
-        "notes": "B, with I-3 character in custody and interview areas."
+        "notes": "Retail food sales are M. Seating for prepared food can be A-2 at the assembly line."
       },
       "threshold_questions": [
-        "Holding cells on site, or transfer out?",
-        "Evidence storage on site?",
-        "Public reporting counter hours and risk level?"
+        "Prepared-food seating against the 50-occupant line?",
+        "Fresh preparation on site, or delivered ready to sell?",
+        "Online order picking from the sales floor, or from a back room?"
       ],
-      "separation_intensity": "extreme",
+      "separation_intensity": "medium-high",
       "scale_sensitivity": "high",
       "scale_bands": [
         "small",
@@ -1933,116 +1357,258 @@
         "large"
       ],
       "must_have_spaces": [
-        "public reception and reporting",
-        "patrol briefing and changing",
-        "detective offices",
-        "interview room group",
-        "holding and booking",
-        "evidence store, controlled",
-        "armory",
-        "vehicles and equipment",
-        "command and dispatch (often separate)",
-        "administration"
+        "sales floor with fresh departments on the perimeter",
+        "dry-goods aisles",
+        "entrance with cart storage",
+        "checkout and self-checkout zone",
+        "produce, meat, deli, and bakery preparation",
+        "cold and dry storage",
+        "receiving dock and back room",
+        "waste and compactor area",
+        "staff changing and break room",
+        "toilets",
+        "order pickup point"
       ],
       "circulation": {
         "streams": [
-          "public reporting",
-          "officers and staff",
-          "people in custody",
-          "evidence"
+          "customers with carts",
+          "staff replenishment",
+          "goods from dock to storage to shelf",
+          "waste and returns"
         ],
         "entrance_hierarchy": [
-          "public entrance",
-          "staff entrance",
-          "sallyport for custody vehicles"
+          "customer entrance with carts",
+          "receiving dock",
+          "staff entrance"
         ],
-        "notes": "Public, staff, and detainee streams separate, on courthouse logic at smaller scale and higher crossing risk. The sallyport has its own entrance. Evidence runs receiving, logging, store, and does not pass public areas."
+        "notes": "Customers run a loop: entrance, fresh perimeter, aisles, checkout. Goods run the other way: dock, storage, preparation, shelf. The two systems meet at the shelf face, not in the aisle. Checkout is a controlled boundary with a queue, not a wall."
       },
       "separation": [
         {
-          "type": "public-secure",
-          "rule": "A hardened reception face by risk level."
+          "type": "customer-service",
+          "rule": "Replenishment carts and pallets stay out of customer aisles at peak hours, or use a back corridor."
         },
         {
-          "type": "interview",
-          "rule": "Interview rooms split in sound and observation from waiting."
+          "type": "food-hygiene",
+          "rule": "Raw meat, ready-to-eat food, and waste keep separate preparation and storage zones."
         },
         {
-          "type": "evidence-chain",
-          "rule": "Chain of custody has rooms: receiving, temporary store, long-term store, destruction. Weapons and ammunition store apart."
+          "type": "cold-chain",
+          "rule": "Cold goods move dock to cold room to case with no warm break."
         }
       ],
       "scale_variants": {
-        "small": "Substation: public counter, offices, one holding room. Streams separate by access control and time.",
-        "medium": "District station with booking, evidence, and briefing.",
-        "large": "Headquarters with full booking and custody group, forensics and evidence centre, training and command. Custody construction rules and the public face (open against fortress) drive the plan."
+        "small": "Small grocery: fresh perimeter compressed, storage minimal, deliveries frequent. The dock and waste point decide success.",
+        "medium": "Full supermarket: perimeter fresh departments, aisle grid inside, checkout bank, back room behind the sales wall.",
+        "large": "Hypermarket or warehouse club: non-food departments, food court, and order picking grow. Picking needs its own zone and route."
       },
       "structure": {
-        "floor_to_floor_m": null,
-        "grid_m": null,
-        "notes": "Offices use ordinary floor height. Custody and interview areas need impact-resistant, self-harm-resistant construction and observation windows. Evidence store load, fire, and water protection follow museum-storage logic.",
+        "floor_to_floor_m": [
+          4.5,
+          6.0
+        ],
+        "grid_m": [
+          7.5,
+          12.0
+        ],
+        "notes": "Sales clear height is typically 3.5 to 5 m. Cart aisles run wider than the accessible minimum, typically 1.8 to 2.4 m. Keep columns out of aisle and checkout modules. Refrigeration plant, floor drainage, and dock levellers are structure, not fit-out.",
         "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
       },
       "code_watch": [
-        "B with I-3 character in custody areas",
-        "accessible public areas and sound-private reporting rooms",
-        "emergency power and communications",
-        "vehicle area exhaust and fire separation"
+        "M base; prepared-food seating can be A-2",
+        "refrigeration and cold-room rules",
+        "high-piled storage in the back room",
+        "health code for preparation areas",
+        "egress past checkout barriers"
       ],
       "checks": [
         {
-          "id": "police-station-detainee-route",
-          "ask": "Does the detainee route pass public or office areas?",
-          "fail_signal": "It does.",
-          "pattern_ref": "three-stream-separation"
+          "id": "supermarket-receiving-crossing",
+          "ask": "Does receiving cross the sales floor to reach storage?",
+          "fail_signal": "Goods cross customer aisles.",
+          "pattern_ref": "service-spine"
         },
         {
-          "id": "police-station-public-into-detectives",
-          "ask": "Can the reporting public see or reach detective offices directly?",
-          "fail_signal": "They can.",
-          "pattern_ref": "public-private-gradient"
+          "id": "supermarket-checkout-egress",
+          "ask": "Do checkout barriers and queues block a required exit route?",
+          "fail_signal": "The exit route is blocked.",
+          "pattern_ref": "peak-not-average"
         },
         {
-          "id": "police-station-evidence-counter",
-          "ask": "Does evidence receiving share the public counter?",
-          "fail_signal": "It shares.",
-          "pattern_ref": "controlled-boundary-buffer"
+          "id": "supermarket-raw-cooked",
+          "ask": "Do raw and ready-to-eat preparation share one zone or one route?",
+          "fail_signal": "They share.",
+          "pattern_ref": "clean-dirty"
         },
         {
-          "id": "police-station-interview-crossing",
-          "ask": "Do interview-room entries cross waiting public?",
-          "fail_signal": "They cross.",
-          "pattern_ref": "three-stream-separation"
+          "id": "supermarket-cold-chain-break",
+          "ask": "Does the cold route break between dock, cold room, and case?",
+          "fail_signal": "Cold goods wait in a warm zone.",
+          "pattern_ref": "clean-dirty"
         },
         {
-          "id": "police-station-sallyport-sharing",
-          "ask": "Does the sallyport share public parking or entrance?",
-          "fail_signal": "It shares.",
-          "pattern_ref": "three-stream-separation"
+          "id": "supermarket-waste-entrance",
+          "ask": "Does waste leave through the customer entrance?",
+          "fail_signal": "It passes the entrance.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "supermarket-picking-conflict",
+          "ask": "Does order picking block aisles at the customer peak?",
+          "fail_signal": "Pickers and carts block each other.",
+          "pattern_ref": "peak-not-average"
         }
       ],
-      "profile_file": "references/profiles/police-station.md"
+      "profile_file": "references/profiles/supermarket.md"
     },
     {
-      "id": "parking-garage",
-      "name_en": "Parking Garage",
-      "name_zh": "停车楼",
+      "id": "restaurant",
+      "set": "core",
+      "name_en": "Restaurant",
+      "name_zh": "餐厅",
       "aliases": [
-        "parking structure",
-        "car park",
-        "garage"
+        "dining",
+        "food service",
+        "bar"
       ],
       "occupancy_tendency": {
         "system": "IBC",
         "groups": [
-          "S-2"
+          "A-2"
         ],
-        "notes": "S-2. Open against enclosed is the fundamental fork."
+        "notes": "A-2 at 50 or more occupants. A small shop can be B."
       },
       "threshold_questions": [
-        "Open (natural ventilation) or enclosed?",
-        "How many spaces and levels?",
-        "EV charging share and van-accessible route?"
+        "Seat count against the 50-occupant line?",
+        "Cooking type and exhaust route to the roof?",
+        "Takeout and delivery share?"
+      ],
+      "separation_intensity": "medium-high",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "dining area",
+        "kitchen in one-way order: storage, preparation, cooking, pass, dish return and washing",
+        "bar by concept",
+        "cold and dry storage",
+        "staff changing",
+        "refuse and grease room",
+        "delivery access",
+        "toilets",
+        "takeout pickup point"
+      ],
+      "circulation": {
+        "streams": [
+          "diners",
+          "servers and food",
+          "delivery riders",
+          "refuse"
+        ],
+        "entrance_hierarchy": [
+          "diner entrance with waiting",
+          "staff and delivery entrance",
+          "takeout pickup point"
+        ],
+        "notes": "Diners and staff-food run as two lines. Service from the pass to tables is short and step-free. Delivery riders split from dine-in waiting. The kitchen flows one way; dirty dish return does not cross the pass."
+      },
+      "separation": [
+        {
+          "type": "clean-dirty",
+          "rule": "Raw against cooked, clean dishes against dirty returns, inside the kitchen."
+        },
+        {
+          "type": "exhaust",
+          "rule": "Cooking exhaust splits from dining and neighbours. Refuse smell splits from the entrance."
+        },
+        {
+          "type": "acoustic",
+          "rule": "Kitchen and bar noise grade against dining."
+        }
+      ],
+      "scale_variants": {
+        "small": "Fast food or small restaurant: kitchen share high, seats few, back-of-house compressed. Exhaust and refuse decide success.",
+        "medium": "Full kitchen with bar, storage, and staff areas.",
+        "large": "Banquet or food hall: zoned kitchens, banquet service corridors, central-kitchen delivery. Pass distance and service-station spread drive the plan."
+      },
+      "structure": {
+        "floor_to_floor_m": null,
+        "grid_m": null,
+        "notes": "Dining clear height is typically 3 to 4.5 m. The kitchen needs an exhaust shaft to the roof. Keep columns clear of table modules and the equipment line. Floor drainage, slip resistance, and cold-room load apply.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-2 at 50 or more occupants; small shops can be B",
+        "kitchen hood suppression and grease separation",
+        "health code often runs finer than building code",
+        "accessible seats and toilets",
+        "occupant load by seats or area"
+      ],
+      "checks": [
+        {
+          "id": "restaurant-kitchen-one-way",
+          "ask": "Does the kitchen flow one way, with dirty returns clear of the pass?",
+          "fail_signal": "Flow reverses across the pass.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "restaurant-exhaust-path",
+          "ask": "Is there an exhaust path to the roof, above all in a mixed building?",
+          "fail_signal": "No path; the scheme fails.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "restaurant-refuse-route",
+          "ask": "Does the refuse route avoid dining and the main entrance?",
+          "fail_signal": "It passes through one of them.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "restaurant-takeout-blocking",
+          "ask": "Does takeout pickup block waiting or the entrance?",
+          "fail_signal": "It blocks.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "restaurant-server-vs-toilet-queue",
+          "ask": "Do server routes cross the toilet queue?",
+          "fail_signal": "They cross.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "restaurant-storage-delivery-distance",
+          "ask": "Do cold and dry storage sit near delivery, clear of dining?",
+          "fail_signal": "Goods cross dining to reach storage.",
+          "pattern_ref": "service-spine"
+        }
+      ],
+      "profile_file": "references/profiles/restaurant.md"
+    },
+    {
+      "id": "cafe",
+      "set": "core",
+      "name_en": "Cafe",
+      "name_zh": "咖啡馆",
+      "aliases": [
+        "coffee shop",
+        "coffeehouse",
+        "espresso bar"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-2",
+          "B"
+        ],
+        "notes": "A-2 at 50 or more occupants. A small cafe can be B. Full cooking moves it toward the restaurant profile."
+      },
+      "threshold_questions": [
+        "Seat count against the 50-occupant line?",
+        "Warming only, or full cooking with exhaust?",
+        "Grab-and-go, dwell and work, or both?"
       ],
       "separation_intensity": "medium",
       "scale_sensitivity": "medium",
@@ -2052,103 +1618,109 @@
         "large"
       ],
       "must_have_spaces": [
-        "parking levels: stalls, aisles, ramps",
-        "entries, exits, and payment or access control",
-        "stair and lift cores",
-        "payment and management room",
-        "accessible spaces group",
-        "bicycle and EV charging in a modern garage",
-        "drainage and ventilation if enclosed"
+        "counter with separate order and pickup points",
+        "barista bar and back counter",
+        "quick seats near the counter",
+        "dwell seats with power",
+        "pastry and food preparation",
+        "cold and dry storage",
+        "dish return point",
+        "toilets",
+        "refuse point",
+        "outdoor seats by concept"
       ],
       "circulation": {
         "streams": [
-          "cars",
-          "pedestrians to cores",
-          "bicycles"
+          "customers in the queue",
+          "customers who dwell",
+          "staff behind the counter",
+          "delivery riders"
         ],
         "entrance_hierarchy": [
-          "vehicle entries and exits",
-          "pedestrian core entrances",
-          "bicycle entrance"
+          "customer entrance",
+          "pickup point clear of the queue",
+          "staff and delivery entrance"
         ],
-        "notes": "Car flow (enter, search, exit) and pedestrian flow (space to core to exit) design apart: pedestrian routes short, visible, and clear of ramps. Forms: flat plate with external ramps, split-level, single or double helix. One-way circulation cuts conflict points."
+        "notes": "Two customer speeds share one room: the queue moves, dwell seats stay. Order and pickup split so the queue does not cross seated customers. The counter is the front/back boundary; dish return sits on the customer side of it."
       },
       "separation": [
         {
-          "type": "car-pedestrian",
-          "rule": "Pedestrian routes do not cross ramps or main car aisles unprotected."
+          "type": "queue-dwell",
+          "rule": "The queue and pickup crowd stay clear of dwell seats."
         },
         {
-          "type": "fire",
-          "rule": "Open garages meet natural-ventilation openings; enclosed garages need mechanical ventilation and sprinklers. The garage splits by fire from the building it serves, with independent egress."
+          "type": "order-pickup",
+          "rule": "Order, payment, and pickup are three points, not one crowd."
         },
         {
-          "type": "ev",
-          "rule": "EV charging fire risk is a new zoning topic."
+          "type": "noise-smell",
+          "rule": "Grinder, steam, and music grade against quiet work seats. Cooking smell needs an exhaust path."
         }
       ],
       "scale_variants": {
-        "small": "One level or ground plus one. Ramps eat a high share of area.",
-        "medium": "Several flat levels with external or internal ramps.",
-        "large": "Multi-level helix. Efficiency in area per space drives the plan; about 300 to 350 sq ft per space is the efficient band, as a typical range. Ramp system must fit the site proportions; a narrow site collapses efficiency."
+        "small": "Kiosk or small cafe: production takes about half the area, seats are few. Queue and pickup decide success.",
+        "medium": "Neighbourhood cafe: seating share grows past production. Dwell zones, power, and acoustic comfort drive the plan.",
+        "large": "Flagship or roastery cafe: retail, training, events, and visible production join. Production separates from seating like a small factory."
       },
       "structure": {
         "floor_to_floor_m": [
-          3.0,
-          3.4
+          3.2,
+          4.5
         ],
         "grid_m": null,
-        "notes": "Double-loaded bay width is typically 16 to 18 m. Clear height floor is about 2.1 m; the van-accessible route needs about 2.5 m. Ramp slope up to about 6.7 percent (1:15) is the code-limit order; express ramps run steeper with transition zones. Columns divide the stall width (about 2.7 m) and land on stall lines.",
+        "notes": "Clear height is typically 2.8 to 4 m. The counter run, queue depth, and seat modules set the plan before the grid does. Water, drainage, and power cluster at the bar; moving the bar later is a rebuild.",
         "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
       },
       "code_watch": [
-        "S-2 open-garage ventilation openings and egress distance",
-        "accessible space count, size, and van height",
-        "vehicle barriers, drainage with oil separation",
-        "CO ventilation in enclosed garages"
+        "A-2 at 50 or more occupants; small cafes can be B",
+        "health code for food preparation",
+        "grease and exhaust if cooking is added",
+        "accessible counter, seats, and toilets",
+        "outdoor seat permits and pavement clear width"
       ],
       "checks": [
         {
-          "id": "parking-garage-pedestrian-vs-ramp",
-          "ask": "Do pedestrian routes to cores cross ramps or main aisles unprotected?",
-          "fail_signal": "They cross.",
-          "pattern_ref": "three-stream-separation"
+          "id": "cafe-order-pickup-collision",
+          "ask": "Do order and pickup crowds collide at one counter point?",
+          "fail_signal": "They collide.",
+          "pattern_ref": "front-back-of-house"
         },
         {
-          "id": "parking-garage-column-in-door-swing",
-          "ask": "Do columns land in car-door swing zones?",
-          "fail_signal": "They do; efficiency and complaint signal.",
-          "pattern_ref": "large-object-route"
-        },
-        {
-          "id": "parking-garage-ramp-slope",
-          "ask": "Do ramp slope and top and bottom transitions stay in limit?",
-          "fail_signal": "Slope over limit or cars ground out.",
-          "pattern_ref": "threshold-flips-occupancy"
-        },
-        {
-          "id": "parking-garage-accessible-route",
-          "ask": "Do accessible spaces reach the lift within slope and clear-height limits?",
-          "fail_signal": "Slope or height over limit.",
-          "pattern_ref": "public-private-gradient"
-        },
-        {
-          "id": "parking-garage-area-per-space",
-          "ask": "Is area per space far above the efficient band?",
-          "fail_signal": "It is; plan efficiency fails.",
-          "pattern_ref": "scale-is-logic"
-        },
-        {
-          "id": "parking-garage-entry-queue",
-          "ask": "Does the entry queue spill into the street?",
-          "fail_signal": "It spills.",
+          "id": "cafe-queue-blocking",
+          "ask": "Does the queue block the entrance or the dwell seats?",
+          "fail_signal": "It blocks one of them.",
           "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "cafe-dish-return-crossing",
+          "ask": "Does dish return cross the pickup crowd?",
+          "fail_signal": "Dirty dishes cross pickup.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "cafe-exhaust-path",
+          "ask": "Is there an exhaust path if the menu needs cooking?",
+          "fail_signal": "No path; the menu fails.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "cafe-rider-blocking",
+          "ask": "Do delivery riders block the queue or the door?",
+          "fail_signal": "They block.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "cafe-dwell-power-noise",
+          "ask": "Do dwell seats lack power or sit in the noise zone?",
+          "fail_signal": "Work seats fail on power or noise.",
+          "pattern_ref": "invisible-plans"
         }
       ],
-      "profile_file": "references/profiles/parking-garage.md"
+      "profile_file": "references/profiles/cafe.md"
     },
     {
       "id": "warehouse-logistics",
+      "set": "core",
       "name_en": "Warehouse / Logistics",
       "name_zh": "仓库 / 物流",
       "aliases": [
@@ -2279,6 +1851,7 @@
     },
     {
       "id": "factory-industrial",
+      "set": "core",
       "name_en": "Factory / Industrial",
       "name_zh": "工厂 / 工业",
       "aliases": [
@@ -2408,6 +1981,7 @@
     },
     {
       "id": "laboratory",
+      "set": "core",
       "name_en": "Laboratory",
       "name_zh": "实验室",
       "aliases": [
@@ -2535,7 +2109,1156 @@
       "profile_file": "references/profiles/laboratory.md"
     },
     {
+      "id": "clinic",
+      "set": "core",
+      "name_en": "Clinic",
+      "name_zh": "诊所 / 门诊中心",
+      "aliases": [
+        "outpatient clinic",
+        "medical office building",
+        "MOB",
+        "ambulatory care",
+        "surgery center",
+        "ASC"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "B"
+        ],
+        "notes": "Ambulatory care is usually B. Surgery or anesthesia can move the project to the I-2/B boundary; confirm with the authority."
+      },
+      "threshold_questions": [
+        "Does it include surgery or anesthesia (an ASC)?",
+        "Does it include imaging or dialysis?",
+        "Do infectious and non-infectious patients share a waiting room?"
+      ],
+      "separation_intensity": "medium-high",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "reception and waiting",
+        "exam rooms in groups",
+        "treatment and procedure rooms",
+        "basic laboratory and imaging (by scope)",
+        "pharmacy or dispensing point",
+        "staff office and workroom",
+        "clean and soiled storage",
+        "records and IT"
+      ],
+      "circulation": {
+        "streams": [
+          "patients",
+          "clinical staff",
+          "clean and soiled goods"
+        ],
+        "entrance_hierarchy": [
+          "main patient entrance",
+          "staff and service entrance where size allows"
+        ],
+        "notes": "Public front, semi-controlled treatment zone, staff back zone. Exam rooms often have two doors: patient side and staff corridor side. One entrance can still split infectious, pediatric, and adult waiting."
+      },
+      "separation": [
+        {
+          "type": "clean-dirty",
+          "rule": "Soiled goods and specimens do not pass through waiting. Clean and soiled storage stay apart."
+        },
+        {
+          "type": "privacy",
+          "rule": "Acoustic and visual privacy is the clinic-specific separation. An isolation room runs at negative pressure."
+        }
+      ],
+      "scale_variants": {
+        "small": "One corridor. One door separates front and back.",
+        "medium": "Specialty pods share imaging and laboratory. Flow nears a small hospital, with no inpatient chain.",
+        "large": "A medical office building or an ambulatory surgery center (ASC). An ASC needs a small copy of the OR three-zone logic plus PACU. Do not plan it as ordinary exam rooms."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          3.7,
+          4.3
+        ],
+        "grid_m": null,
+        "notes": "Exam rooms repeat on a small module. Keep columns out of exam-room walls, or make the grid divide the module. Imaging and day-surgery zones need local height and load.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "B occupancy, with an upgrade path when anesthesia enters",
+        "accessible exam rooms and wheelchair waiting places",
+        "hearing and vision support"
+      ],
+      "checks": [
+        {
+          "id": "clinic-patient-through-back",
+          "ask": "Must patients pass through the staff back zone?",
+          "fail_signal": "They must.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "clinic-soiled-through-waiting",
+          "ask": "Do soiled goods or specimens leave through the waiting room?",
+          "fail_signal": "They do.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "clinic-exam-door-sightline",
+          "ask": "Does an exam-room door open to a direct view of the exam table from waiting?",
+          "fail_signal": "It does; privacy fails.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "clinic-isolation-waiting",
+          "ask": "Is there separate waiting and exhaust for fever or isolation triage?",
+          "fail_signal": "There is none, above all in a respiratory clinic.",
+          "pattern_ref": "controlled-boundary-buffer"
+        },
+        {
+          "id": "clinic-asc-one-way",
+          "ask": "Does an ASC run one way: pre-op, OR, PACU?",
+          "fail_signal": "The flow reverses or crosses itself.",
+          "pattern_ref": "clean-dirty"
+        }
+      ],
+      "profile_file": "references/profiles/clinic.md"
+    },
+    {
+      "id": "nursing-home",
+      "set": "core",
+      "name_en": "Nursing Home",
+      "name_zh": "护理院",
+      "aliases": [
+        "skilled nursing facility",
+        "SNF",
+        "nursing facility",
+        "care home"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "I-2"
+        ],
+        "notes": "Skilled nursing with residents who cannot self-evacuate is I-2. Lighter care levels sit in the senior-living appendix profile."
+      },
+      "threshold_questions": [
+        "Skilled nursing beds, or lighter assisted care?",
+        "Can residents self-evacuate?",
+        "Secured memory-care households inside?"
+      ],
+      "separation_intensity": "high",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "resident rooms with private bathrooms",
+        "household living and dining for a small resident group",
+        "nursing station",
+        "medication and treatment rooms",
+        "rehabilitation gym",
+        "kitchen with clean and soiled sides",
+        "laundry with clean and soiled sides",
+        "staff changing and break rooms",
+        "family visiting space",
+        "ambulance access",
+        "discreet holding room"
+      ],
+      "circulation": {
+        "streams": [
+          "residents on short daily routes",
+          "care staff with medication and linen",
+          "visitors through reception",
+          "clean goods in, soiled goods out",
+          "deceased leaving discreetly"
+        ],
+        "entrance_hierarchy": [
+          "main entrance with reception control",
+          "ambulance entrance",
+          "service entrance for kitchen, laundry, and waste"
+        ],
+        "notes": "Residents live in households, not wards: a small group shares living and dining near their rooms. Care, food, and laundry serve the household from behind. Clean and soiled routes never cross, and the deceased never pass dining or lobby."
+      },
+      "separation": [
+        {
+          "type": "household-institution",
+          "rule": "Household rooms feel domestic; institutional service stays behind them."
+        },
+        {
+          "type": "clean-soiled",
+          "rule": "Clean linen, food, and medication split from soiled linen, waste, and the deceased."
+        },
+        {
+          "type": "memory-care",
+          "rule": "Secured households loop with no dead ends and controlled exits."
+        },
+        {
+          "type": "infection",
+          "rule": "Isolation capacity and hand-hygiene points sit inside each household."
+        }
+      ],
+      "scale_variants": {
+        "small": "Small home: one household, domestic scale, shared living room.",
+        "medium": "Several households share therapy, kitchen, and laundry. Household size stays small; the building grows by copying households.",
+        "large": "Large campus: short-stay rehabilitation and long-stay households split. Central services grow, household logic does not change."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          3.0,
+          3.6
+        ],
+        "grid_m": [
+          6.0,
+          9.0
+        ],
+        "notes": "Residential floors run typically 3.0 to 3.6 m floor to floor. Corridors run wider than apartments for beds and two wheelchairs, typically 1.8 to 2.4 m. A bed lift, not only a passenger lift, sizes the core.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "I-2 tendency for skilled nursing",
+        "defend-in-place egress and smoke compartments",
+        "licensing rules for rooms, ratios, and areas",
+        "full accessibility and fall prevention",
+        "infection-control requirements"
+      ],
+      "checks": [
+        {
+          "id": "nursing-home-ward-scale",
+          "ask": "Is the resident group a ward, not a household?",
+          "fail_signal": "Too many residents share one living space.",
+          "pattern_ref": "scale-is-logic"
+        },
+        {
+          "id": "nursing-home-clean-soiled-crossing",
+          "ask": "Do clean and soiled routes cross?",
+          "fail_signal": "They cross.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "nursing-home-station-distance",
+          "ask": "Is the farthest room close to and visible from the nursing station?",
+          "fail_signal": "Distance and blind corners slow care.",
+          "pattern_ref": "service-spine"
+        },
+        {
+          "id": "nursing-home-soiled-lobby",
+          "ask": "Do soiled goods or the deceased pass dining or the lobby?",
+          "fail_signal": "They pass through public space.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "nursing-home-memory-loop",
+          "ask": "Does memory care loop with no dead ends and controlled exits?",
+          "fail_signal": "Dead ends or open exits exist.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "nursing-home-room-bath-daylight",
+          "ask": "Does every resident room have a private bathroom and daylight?",
+          "fail_signal": "Rooms share bathrooms or lack windows.",
+          "pattern_ref": "public-private-gradient"
+        }
+      ],
+      "profile_file": "references/profiles/nursing-home.md"
+    },
+    {
+      "id": "kindergarten",
+      "set": "core",
+      "name_en": "Kindergarten",
+      "name_zh": "幼儿园",
+      "aliases": [
+        "preschool",
+        "nursery school",
+        "early childhood center"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "E"
+        ],
+        "notes": "Children above about 2.5 years are typically E. Younger infants and toddlers sit in the childcare appendix profile (I-4 tendency)."
+      },
+      "threshold_questions": [
+        "Youngest age group against the 2.5-year line?",
+        "How many classes and children?",
+        "Outdoor play area on site, and shaded?"
+      ],
+      "separation_intensity": "high",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "classrooms by age group",
+        "entry reception and pickup buffer",
+        "child toilets near classrooms",
+        "multipurpose and dining space",
+        "kitchen or food service",
+        "teacher office and rest space",
+        "health and isolation room",
+        "storage for teaching materials and strollers",
+        "outdoor play by age group"
+      ],
+      "circulation": {
+        "streams": [
+          "children between classroom, dining, and outdoors",
+          "parents at drop-off and pickup",
+          "teachers supervising",
+          "service: food, linen, refuse"
+        ],
+        "entrance_hierarchy": [
+          "single controlled parent entrance with sign-in",
+          "staff entrance",
+          "service entrance"
+        ],
+        "notes": "One controlled door works both ways: strangers stay out, children stay in. Classroom, toilets, and outdoor play sit close and visible. Pickup is a daily pulse; the reception buffer holds it so classrooms stay calm."
+      },
+      "separation": [
+        {
+          "type": "security-boundary",
+          "rule": "The boundary is a staffed buffer space, not one door."
+        },
+        {
+          "type": "loud-quiet",
+          "rule": "Active play and music split from nap and quiet rooms."
+        },
+        {
+          "type": "age-groups",
+          "rule": "Classes and outdoor areas split by age and size."
+        },
+        {
+          "type": "hazards",
+          "rule": "Kitchen, cleaning chemicals, and hot water stay out of child reach."
+        }
+      ],
+      "scale_variants": {
+        "small": "One or two classes: rooms time-share dining and play. One adult can see the whole group.",
+        "medium": "Several classes share a hall, kitchen, and outdoor play. Age groups zone apart.",
+        "large": "Many classes form neighbourhoods of classrooms. Pickup traffic, car queues, and age-split outdoor area drive the plan."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          3.2,
+          4.0
+        ],
+        "grid_m": [
+          6.0,
+          9.0
+        ],
+        "notes": "Classroom clear height is typically 2.8 to 3.4 m. Ground floor is preferred for egress and direct outdoor access. Low window sills, child-height fixtures, and impact-safe, slip-resistant floors apply.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "E tendency above about age 2.5 years",
+        "licensing rules for class area, toilets, and outdoor area",
+        "egress for young children",
+        "safeguarding and controlled entry",
+        "playground safety and shade"
+      ],
+      "checks": [
+        {
+          "id": "kindergarten-pickup-boundary",
+          "ask": "Is pickup single-point controlled with a buffer space?",
+          "fail_signal": "Several uncontrolled entrances exist.",
+          "pattern_ref": "controlled-boundary-buffer"
+        },
+        {
+          "id": "kindergarten-classroom-outdoor",
+          "ask": "Does each classroom reach daylight and outdoor play directly or near-directly?",
+          "fail_signal": "Classrooms are internal and dark.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "kindergarten-sightlines",
+          "ask": "Are there teacher sight-line blind spots at toilets or storage?",
+          "fail_signal": "Blind spots exist; security signal.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "kindergarten-loud-quiet",
+          "ask": "Do nap and quiet rooms touch play or kitchen noise?",
+          "fail_signal": "Noise reaches resting children.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "kindergarten-play-car-lane",
+          "ask": "Does outdoor play open straight onto a street or car lane?",
+          "fail_signal": "Play meets traffic with no buffer.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "kindergarten-chemical-reach",
+          "ask": "Are kitchen and chemicals out of child reach?",
+          "fail_signal": "Children can reach them.",
+          "pattern_ref": "clean-dirty"
+        }
+      ],
+      "profile_file": "references/profiles/kindergarten.md"
+    },
+    {
+      "id": "gym",
+      "set": "core",
+      "name_en": "Gym",
+      "name_zh": "健身房",
+      "aliases": [
+        "fitness center",
+        "fitness centre",
+        "health club",
+        "workout gym"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-3"
+        ],
+        "notes": "Exercise rooms are typically A-3. Pool, childcare, and cafe parts carry their own groups."
+      },
+      "threshold_questions": [
+        "Wet areas: pool, sauna, steam?",
+        "Staffed hours only, or 24-hour unstaffed access?",
+        "Class studios, childcare, or cafe inside?"
+      ],
+      "separation_intensity": "medium-high",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "controlled entry and reception",
+        "cardio zone",
+        "weights zone",
+        "class studio",
+        "locker rooms with showers",
+        "toilets",
+        "staff and trainer room",
+        "equipment storage",
+        "first aid point",
+        "mechanical room for ventilation and humidity",
+        "pool and wet zone by program"
+      ],
+      "circulation": {
+        "streams": [
+          "members in dry shoes",
+          "members barefoot in wet zones",
+          "class groups at changeover",
+          "staff cleaning and maintenance"
+        ],
+        "entrance_hierarchy": [
+          "member entrance with access control",
+          "staff entrance",
+          "after-hours locked zone boundary"
+        ],
+        "notes": "Members flow entry, locker, exercise zone, locker, exit. The locker room is the hinge between street clothes and exercise, and between dry and wet. Class changeover is a pulse: one class leaves as the next arrives."
+      },
+      "separation": [
+        {
+          "type": "wet-dry",
+          "rule": "Wet barefoot routes and dry shoe routes do not cross. Pool air stays out of dry zones."
+        },
+        {
+          "type": "noise-vibration",
+          "rule": "Dropped weights and class music split from neighbours below and beside."
+        },
+        {
+          "type": "privacy-security",
+          "rule": "Locker privacy, controlled entry, and after-hours lock-off work as one system."
+        }
+      ],
+      "scale_variants": {
+        "small": "Boutique studio: one room, time-shared classes. Entry, lockers, and toilets compress to the minimum.",
+        "medium": "Full gym: cardio, weights, and studio zones replicate by equipment type. Locker capacity at peak drives the plan.",
+        "large": "Large club: pool, courts, childcare, and cafe join. Each part needs its own zone, hours, and lock-off line."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          3.6,
+          6.0
+        ],
+        "grid_m": [
+          7.5,
+          12.0
+        ],
+        "notes": "Exercise clear height is typically 3 to 5 m, more for courts and climbing. Weights zones need floor load and vibration control beyond office floors. Humidity control sizes the mechanical plant in wet zones.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-3 tendency for exercise rooms",
+        "pool and wet-area health rules",
+        "occupant load and egress by equipment layout",
+        "accessible equipment, lockers, and showers",
+        "ventilation rates for exercise and pool air"
+      ],
+      "checks": [
+        {
+          "id": "gym-wet-dry-crossing",
+          "ask": "Do wet barefoot routes cross dry shoe routes?",
+          "fail_signal": "They cross.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "gym-weights-vibration",
+          "ask": "Do dropped weights sit over or beside noise-sensitive rooms with no isolation?",
+          "fail_signal": "Impact noise reaches neighbours.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "gym-locker-peak",
+          "ask": "Does locker capacity fail at the evening peak?",
+          "fail_signal": "Members queue for lockers and showers.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "gym-class-pulse",
+          "ask": "Does class changeover block the entry or the locker doors?",
+          "fail_signal": "The pulse blocks circulation.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "gym-after-hours-lockoff",
+          "ask": "Can the open zone lock off with its own egress and toilets at unstaffed hours?",
+          "fail_signal": "The whole building must stay open.",
+          "pattern_ref": "after-hours-zoning"
+        },
+        {
+          "id": "gym-pool-air",
+          "ask": "Does pool air reach dry zones or the structure?",
+          "fail_signal": "Humid air spreads past the wet zone.",
+          "pattern_ref": "invisible-plans"
+        }
+      ],
+      "profile_file": "references/profiles/gym.md"
+    },
+    {
+      "id": "theater-performing-arts",
+      "set": "core",
+      "name_en": "Theater / Performing Arts",
+      "name_zh": "剧场 / 演艺",
+      "aliases": [
+        "theatre",
+        "theater",
+        "concert hall",
+        "opera house",
+        "performing arts center"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-1"
+        ],
+        "notes": "A-1 for fixed-seat assembly with a stage."
+      },
+      "threshold_questions": [
+        "Black box, drama, concert, or opera?",
+        "Fly tower and orchestra pit needed?",
+        "Scenery built on site or toured in?"
+      ],
+      "separation_intensity": "high",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "auditorium with raked seating and boxes",
+        "stage with wings and fly tower",
+        "orchestra pit",
+        "foyer and box office",
+        "rehearsal rooms",
+        "dressing rooms",
+        "costume, props, and scenery workshops and storage",
+        "scene dock",
+        "control booth",
+        "administration"
+      ],
+      "circulation": {
+        "streams": [
+          "audience (front of house)",
+          "performers and crew (backstage)",
+          "scenery and goods"
+        ],
+        "entrance_hierarchy": [
+          "audience entrance and foyer",
+          "stage door",
+          "scene dock doors"
+        ],
+        "notes": "Front of house (foyer to auditorium through vomitory entries) and backstage (stage door to dressing rooms to stage) are two systems. They meet only at the stage face. Scenery runs dock, scene dock, stage through same-level large doors."
+      },
+      "separation": [
+        {
+          "type": "audience-performer",
+          "rule": "Audience and performers never share corridors or toilets."
+        },
+        {
+          "type": "fire",
+          "rule": "Stage splits from auditorium by fire separation at the proscenium, with a safety curtain in the classic pattern."
+        },
+        {
+          "type": "acoustic",
+          "rule": "Auditorium sound isolation. Rehearsal and workshop noise split from performance."
+        }
+      ],
+      "scale_variants": {
+        "small": "Black box: flat floor, flexible seating, no fly tower, stacked functions.",
+        "medium": "Drama theatre with wings, dressing rooms, and a scene dock.",
+        "large": "Opera or concert hall: full fly tower, typically at least about 1.5 times the proscenium height, several rehearsal and workshop systems, lift orchestra pit. Backstage area often exceeds audience area."
+      },
+      "structure": {
+        "floor_to_floor_m": null,
+        "grid_m": null,
+        "notes": "Auditorium and stage are column-free long spans. The fly tower is the tallest volume. Raked seating structure, sight lines, and acoustic section set the plan. Dressing and backstage levels stack at ordinary height.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-1 fixed-seat occupant load, aisle and row spacing, vomitory egress spread",
+        "accessible seats spread through the hall; accessible stage and backstage",
+        "stage fire rules and scenery flame treatment"
+      ],
+      "checks": [
+        {
+          "id": "theater-performing-arts-audience-backstage-crossing",
+          "ask": "Do audience and performer routes cross, including shared toilets?",
+          "fail_signal": "They cross.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "theater-performing-arts-scenery-route",
+          "ask": "Does scenery reach the stage same-level through large doors?",
+          "fail_signal": "It needs tight turns or a small lift.",
+          "pattern_ref": "large-object-route"
+        },
+        {
+          "id": "theater-performing-arts-dressing-to-stage",
+          "ask": "Does the dressing-room-to-stage route avoid public areas?",
+          "fail_signal": "It passes public areas.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "theater-performing-arts-egress-spread",
+          "ask": "Do auditorium exits spread around the hall, not only at the back?",
+          "fail_signal": "Single-end egress.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "theater-performing-arts-rehearsal-noise",
+          "ask": "Does rehearsal noise reach the auditorium with no acoustic isolation?",
+          "fail_signal": "Rooms touch with no isolation.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "theater-performing-arts-accessible-seat-spread",
+          "ask": "Are accessible seats spread, not only in the last row?",
+          "fail_signal": "Last row only.",
+          "pattern_ref": "public-private-gradient"
+        }
+      ],
+      "profile_file": "references/profiles/theater-performing-arts.md"
+    },
+    {
+      "id": "cinema",
+      "set": "core",
+      "name_en": "Cinema",
+      "name_zh": "电影院",
+      "aliases": [
+        "movie theater",
+        "movie theatre",
+        "multiplex",
+        "picture house"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-1"
+        ],
+        "notes": "Fixed-seat assembly with a screen is A-1. Lobby food and retail are support uses."
+      },
+      "threshold_questions": [
+        "How many screens and seats?",
+        "Standard seats, recliners, or dine-in service?",
+        "Standalone building, or inside a mall with shared egress?"
+      ],
+      "separation_intensity": "high",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "lobby with box office",
+        "concessions counter and queue",
+        "auditoria with raked floors",
+        "sound and light locks at auditorium doors",
+        "projection or server room",
+        "toilets sized for intermission peaks",
+        "manager and staff rooms",
+        "storage and janitor rooms",
+        "party or event room by concept"
+      ],
+      "circulation": {
+        "streams": [
+          "audience arriving",
+          "audience leaving at credits",
+          "concessions queue",
+          "staff and service"
+        ],
+        "entrance_hierarchy": [
+          "main lobby entrance",
+          "auditorium exit routes",
+          "service and projection access"
+        ],
+        "notes": "The audience moves in pulses: arrive, queue, sit in the dark, leave at once. Show times stagger the pulses. The lobby holds the queue; the sound lock holds the boundary between lobby noise and the film."
+      },
+      "separation": [
+        {
+          "type": "sound-light-lock",
+          "rule": "Every auditorium door is a sound and light lock. Screens do not hear each other."
+        },
+        {
+          "type": "pulse-egress",
+          "rule": "Exit routes take the full house at once and stay clear of the concessions queue."
+        },
+        {
+          "type": "projection",
+          "rule": "Projection heat, noise, and access split from the audience."
+        }
+      ],
+      "scale_variants": {
+        "small": "Single-screen or art-house cinema: the lobby is a social room. One pulse at a time.",
+        "medium": "Multiplex: screens share one lobby and concessions. Staggering show times is a spatial decision.",
+        "large": "Large megaplex: premium formats, dine-in kitchens, and lounges join. Each format needs its own service route."
+      },
+      "structure": {
+        "floor_to_floor_m": null,
+        "grid_m": null,
+        "notes": "Auditorium clear height is typically 6 to 12 m by screen size and rake. The span is column-free. Raked floors, acoustic wall build-up, and seat-row modules fix the section before the plan.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-1 for fixed-seat assembly",
+        "egress width by seat count",
+        "accessible seating positions and sight lines",
+        "hearing assistance and caption systems",
+        "projection room fire and ventilation rules"
+      ],
+      "checks": [
+        {
+          "id": "cinema-sound-lock",
+          "ask": "Does any auditorium open to the lobby with no sound and light lock?",
+          "fail_signal": "Lobby noise and light enter the film.",
+          "pattern_ref": "controlled-boundary-buffer"
+        },
+        {
+          "id": "cinema-exit-pulse",
+          "ask": "Does the exit pulse cross the concessions queue?",
+          "fail_signal": "Leaving and queuing crowds collide.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "cinema-accessible-sightline",
+          "ask": "Are accessible seats only in the front row with a poor sight line?",
+          "fail_signal": "Accessible seats are the worst seats.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "cinema-screen-to-screen",
+          "ask": "Can one screen hear the next through a shared wall or door?",
+          "fail_signal": "Sound crosses between screens.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "cinema-projection-access",
+          "ask": "Does projection access pass through the auditorium during a film?",
+          "fail_signal": "Staff cross the audience in the dark.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "cinema-lobby-peak",
+          "ask": "Do lobby and toilets fail when several films start together?",
+          "fail_signal": "Queues block doors at peak.",
+          "pattern_ref": "peak-not-average"
+        }
+      ],
+      "profile_file": "references/profiles/cinema.md"
+    },
+    {
+      "id": "church-worship",
+      "set": "core",
+      "name_en": "Church / Worship",
+      "name_zh": "教堂 / 宗教建筑",
+      "aliases": [
+        "church",
+        "worship",
+        "chapel",
+        "mosque",
+        "synagogue",
+        "temple"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-3"
+        ],
+        "notes": "A-3. Classroom and childcare parts can be E or I-4."
+      },
+      "threshold_questions": [
+        "Which tradition or denomination? Ask first; do not assume.",
+        "Peak attendance against weekday use?",
+        "Classrooms, childcare, or a school attached?"
+      ],
+      "separation_intensity": "medium",
+      "scale_sensitivity": "medium-high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "main worship hall (sanctuary or nave)",
+        "altar, platform, or focal zone by tradition",
+        "choir or music area",
+        "foyer and gathering space",
+        "classrooms",
+        "offices",
+        "kitchen and fellowship or multi-use hall",
+        "nursery or childcare",
+        "storage and parking"
+      ],
+      "circulation": {
+        "streams": [
+          "congregation",
+          "children with controlled pickup",
+          "kitchen and service"
+        ],
+        "entrance_hierarchy": [
+          "main gathering entrance",
+          "children wing entrance with controlled pickup",
+          "service entrance"
+        ],
+        "notes": "Gathering flow runs entrance, foyer, worship hall. The education wing keeps controlled child pickup. Ritual flow (weddings, funerals, communion, baptism, and equivalents by tradition) needs waiting and procession paths. Tradition-specific needs come first: orientation, washing, shoe areas, and gender or purity rules differ widely and must never default."
+      },
+      "separation": [
+        {
+          "type": "children-security",
+          "rule": "Children zone: single pickup point, clear sight lines."
+        },
+        {
+          "type": "acoustic-smell",
+          "rule": "Worship hall acoustics split from hall and classroom noise. Kitchen smell splits from the hall."
+        }
+      ],
+      "scale_variants": {
+        "small": "Community congregation: worship hall and multi-use space stacked, classrooms double as offices.",
+        "medium": "Worship hall with education wing and fellowship hall.",
+        "large": "Megachurch or cathedral: several halls, education, sports, and cafe complex, parking at scale. Sunday peak parking and exit flow against low weekday use drive function stacking."
+      },
+      "structure": {
+        "floor_to_floor_m": null,
+        "grid_m": null,
+        "notes": "Worship hall clear height is typically 6 m and above, by size, on a long span. Classroom wings use ordinary floor height. Keep columns out of hall sight lines. Acoustic volume and reverberation set the section.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-3 fixed-seat occupant load and egress",
+        "E or I-4 separation for classrooms and childcare",
+        "accessible platform and seating",
+        "parking ratios often bind through zoning"
+      ],
+      "checks": [
+        {
+          "id": "church-worship-child-pickup-point",
+          "ask": "Is child pickup single-point controlled, clear of hall exit flow?",
+          "fail_signal": "It is not.",
+          "pattern_ref": "controlled-boundary-buffer"
+        },
+        {
+          "id": "church-worship-peak-parking-exit",
+          "ask": "Do peak parking and exit pedestrian flow conflict?",
+          "fail_signal": "They conflict.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "church-worship-hall-noise-smell",
+          "ask": "Do multi-use hall or kitchen noise and smell enter the worship hall?",
+          "fail_signal": "Rooms touch with no isolation.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "church-worship-tradition-spaces",
+          "ask": "Were tradition-specific spaces confirmed with the congregation?",
+          "fail_signal": "The wrong tradition was assumed; the whole scheme fails.",
+          "pattern_ref": "threshold-flips-occupancy"
+        },
+        {
+          "id": "church-worship-weekday-zoning",
+          "ask": "Can weekday areas open with the worship hall locked off?",
+          "fail_signal": "No zone split is possible.",
+          "pattern_ref": "after-hours-zoning"
+        }
+      ],
+      "profile_file": "references/profiles/church-worship.md"
+    },
+    {
+      "id": "parking-garage",
+      "set": "core",
+      "name_en": "Parking Garage",
+      "name_zh": "停车楼",
+      "aliases": [
+        "parking structure",
+        "car park",
+        "garage"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "S-2"
+        ],
+        "notes": "S-2. Open against enclosed is the fundamental fork."
+      },
+      "threshold_questions": [
+        "Open (natural ventilation) or enclosed?",
+        "How many spaces and levels?",
+        "EV charging share and van-accessible route?"
+      ],
+      "separation_intensity": "medium",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "parking levels: stalls, aisles, ramps",
+        "entries, exits, and payment or access control",
+        "stair and lift cores",
+        "payment and management room",
+        "accessible spaces group",
+        "bicycle and EV charging in a modern garage",
+        "drainage and ventilation if enclosed"
+      ],
+      "circulation": {
+        "streams": [
+          "cars",
+          "pedestrians to cores",
+          "bicycles"
+        ],
+        "entrance_hierarchy": [
+          "vehicle entries and exits",
+          "pedestrian core entrances",
+          "bicycle entrance"
+        ],
+        "notes": "Car flow (enter, search, exit) and pedestrian flow (space to core to exit) design apart: pedestrian routes short, visible, and clear of ramps. Forms: flat plate with external ramps, split-level, single or double helix. One-way circulation cuts conflict points."
+      },
+      "separation": [
+        {
+          "type": "car-pedestrian",
+          "rule": "Pedestrian routes do not cross ramps or main car aisles unprotected."
+        },
+        {
+          "type": "fire",
+          "rule": "Open garages meet natural-ventilation openings; enclosed garages need mechanical ventilation and sprinklers. The garage splits by fire from the building it serves, with independent egress."
+        },
+        {
+          "type": "ev",
+          "rule": "EV charging fire risk is a new zoning topic."
+        }
+      ],
+      "scale_variants": {
+        "small": "One level or ground plus one. Ramps eat a high share of area.",
+        "medium": "Several flat levels with external or internal ramps.",
+        "large": "Multi-level helix. Efficiency in area per space drives the plan; about 300 to 350 sq ft per space is the efficient band, as a typical range. Ramp system must fit the site proportions; a narrow site collapses efficiency."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          3.0,
+          3.4
+        ],
+        "grid_m": null,
+        "notes": "Double-loaded bay width is typically 16 to 18 m. Clear height floor is about 2.1 m; the van-accessible route needs about 2.5 m. Ramp slope up to about 6.7 percent (1:15) is the code-limit order; express ramps run steeper with transition zones. Columns divide the stall width (about 2.7 m) and land on stall lines.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "S-2 open-garage ventilation openings and egress distance",
+        "accessible space count, size, and van height",
+        "vehicle barriers, drainage with oil separation",
+        "CO ventilation in enclosed garages"
+      ],
+      "checks": [
+        {
+          "id": "parking-garage-pedestrian-vs-ramp",
+          "ask": "Do pedestrian routes to cores cross ramps or main aisles unprotected?",
+          "fail_signal": "They cross.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "parking-garage-column-in-door-swing",
+          "ask": "Do columns land in car-door swing zones?",
+          "fail_signal": "They do; efficiency and complaint signal.",
+          "pattern_ref": "large-object-route"
+        },
+        {
+          "id": "parking-garage-ramp-slope",
+          "ask": "Do ramp slope and top and bottom transitions stay in limit?",
+          "fail_signal": "Slope over limit or cars ground out.",
+          "pattern_ref": "threshold-flips-occupancy"
+        },
+        {
+          "id": "parking-garage-accessible-route",
+          "ask": "Do accessible spaces reach the lift within slope and clear-height limits?",
+          "fail_signal": "Slope or height over limit.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "parking-garage-area-per-space",
+          "ask": "Is area per space far above the efficient band?",
+          "fail_signal": "It is; plan efficiency fails.",
+          "pattern_ref": "scale-is-logic"
+        },
+        {
+          "id": "parking-garage-entry-queue",
+          "ask": "Does the entry queue spill into the street?",
+          "fail_signal": "It spills.",
+          "pattern_ref": "peak-not-average"
+        }
+      ],
+      "profile_file": "references/profiles/parking-garage.md"
+    },
+    {
+      "id": "transit-station",
+      "set": "core",
+      "name_en": "Transit Station",
+      "name_zh": "交通枢纽站",
+      "aliases": [
+        "station",
+        "metro station",
+        "subway station",
+        "rail station",
+        "bus station"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-3"
+        ],
+        "notes": "A-3 waiting with B and M support. Track areas carry their own rule set."
+      },
+      "threshold_questions": [
+        "Surface, elevated, or underground?",
+        "Transfer between lines or modes?",
+        "Retail inside the paid area?"
+      ],
+      "separation_intensity": "high",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "concourse: tickets, screening, waiting",
+        "platforms",
+        "transfer passages",
+        "retail support",
+        "operations and equipment rooms",
+        "staff back areas",
+        "surface interchange: bus, taxi, parking, bicycles",
+        "accessible vertical core with lifts"
+      ],
+      "circulation": {
+        "streams": [
+          "passengers in and out",
+          "transfer passengers",
+          "staff and equipment"
+        ],
+        "entrance_hierarchy": [
+          "street entrances",
+          "interchange entrances",
+          "staff and equipment entrances"
+        ],
+        "notes": "Passenger flow: street entrance, concourse across the fare gate (paid against unpaid), platform. Transfers stay inside and do not return to street. In and out flows collide at stair and escalator mouths; size those nodes for the peak. Staff and equipment routes stay in back areas."
+      },
+      "separation": [
+        {
+          "type": "paid-unpaid",
+          "rule": "The fare gate is the boundary."
+        },
+        {
+          "type": "track-public",
+          "rule": "Track zone splits from public zone by platform doors or edge marking."
+        },
+        {
+          "type": "plant-fire",
+          "rule": "Equipment, substation, and ventilation rooms split by fire. Noise and vibration split from buildings above in a transit-oriented development."
+        }
+      ],
+      "scale_variants": {
+        "small": "Bus or light-rail stop: platform, shelter, tickets. Circulation is the street.",
+        "medium": "Single-line station with concourse and retail.",
+        "large": "Metro transfer or rail hub: several lines and levels, retail at scale, links to city underground space. Transfer distance, peak flow, and underground egress and smoke exhaust drive the plan."
+      },
+      "structure": {
+        "floor_to_floor_m": null,
+        "grid_m": null,
+        "notes": "Concourse and platform clear height is typically 4 to 6 m, more underground with service layers. Keep columns clear of platform waiting and the train envelope. Underground structure, waterproofing, and construction method set the section.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-3 waiting with mixed support",
+        "underground egress, smoke exhaust, and emergency lighting under specialist rules (NFPA 130 concept level)",
+        "accessible route end to end with lift redundancy; one failed lift must not cut the route",
+        "screening and blast rules by jurisdiction"
+      ],
+      "checks": [
+        {
+          "id": "transit-station-transfer-inside",
+          "ask": "Can passengers transfer without exiting and re-entering?",
+          "fail_signal": "They must exit and re-enter.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "transit-station-stair-mouth-collision",
+          "ask": "Do stair and escalator mouths collide with platform waiting areas?",
+          "fail_signal": "They overlap.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "transit-station-lift-redundancy",
+          "ask": "Does the accessible route depend on a single lift?",
+          "fail_signal": "It does; single point of failure.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "transit-station-paid-area-egress",
+          "ask": "Do paid-area exits spread in more than one direction?",
+          "fail_signal": "Egress depends on one direction.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "transit-station-interchange-crossing",
+          "ask": "Do bus, taxi, and pedestrian routes cross with no control at the surface?",
+          "fail_signal": "They cross.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "transit-station-retail-blocking",
+          "ask": "Does retail block main passenger paths?",
+          "fail_signal": "It blocks.",
+          "pattern_ref": "front-back-of-house"
+        }
+      ],
+      "profile_file": "references/profiles/transit-station.md"
+    },
+    {
       "id": "data-center",
+      "set": "core",
       "name_en": "Data Center",
       "name_zh": "数据中心",
       "aliases": [
@@ -2661,29 +3384,146 @@
       "profile_file": "references/profiles/data-center.md"
     },
     {
-      "id": "theater-performing-arts",
-      "name_en": "Theater / Performing Arts",
-      "name_zh": "剧场 / 演艺",
+      "id": "fire-station",
+      "set": "core",
+      "name_en": "Fire Station",
+      "name_zh": "消防站",
       "aliases": [
-        "theatre",
-        "theater",
-        "concert hall",
-        "opera house",
-        "performing arts center"
+        "firehouse",
+        "fire hall"
       ],
       "occupancy_tendency": {
         "system": "IBC",
         "groups": [
-          "A-1"
+          "B",
+          "S-2"
         ],
-        "notes": "A-1 for fixed-seat assembly with a stage."
+        "notes": "B with S-2 garage character; dormitory parts carry residential character. Mixed rulings vary by place."
       },
       "threshold_questions": [
-        "Black box, drama, concert, or opera?",
-        "Fly tower and orchestra pit needed?",
-        "Scenery built on site or toured in?"
+        "Career crew sleeping on site, or volunteer?",
+        "How many apparatus bays?",
+        "Public education or headquarters functions included?"
       ],
       "separation_intensity": "high",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "apparatus bay, long span and high clear height",
+        "turnout gear storage",
+        "decontamination: showers and laundry",
+        "dormitory",
+        "kitchen, dining, and dayroom",
+        "fitness room",
+        "office and public reception",
+        "training and meeting room",
+        "storage, outdoor training, and parking"
+      ],
+      "circulation": {
+        "streams": [
+          "crew turnout route",
+          "return and decontamination route",
+          "public visitors"
+        ],
+        "entrance_hierarchy": [
+          "public entrance apart from the apparatus apron",
+          "apparatus doors",
+          "crew entrance"
+        ],
+        "notes": "Turnout route: dormitory and living areas to the bay to the street, shortest distance, no obstacles or threshold delays. Return route: bay to decontamination to showers to living areas, one way. The public does not enter living or bay areas."
+      },
+      "separation": [
+        {
+          "type": "hot-warm-cold",
+          "rule": "Hot zone is the bay and contaminated areas. Warm zone is decontamination, showers, and gear cleaning. Cold zone is living and office. This cancer-prevention zoning is the modern pattern."
+        },
+        {
+          "type": "air",
+          "rule": "Bay at negative pressure, living areas positive, separate air systems. No bay door straight into kitchen or dormitory."
+        },
+        {
+          "type": "noise",
+          "rule": "Alarm and turnout noise against dormitory and neighbours."
+        }
+      ],
+      "scale_variants": {
+        "small": "Volunteer or single-bay station. Living areas compress; zones simplify to doors and airlocks.",
+        "medium": "Career station with dormitory, decontamination, and public reception.",
+        "large": "Multi-company or headquarters: several bays, training tower, administration and public education as their own zone. Apron width and site entry drive the plan; drive-through bays beat reversing in."
+      },
+      "structure": {
+        "floor_to_floor_m": null,
+        "grid_m": null,
+        "notes": "Bay clear height is typically 4.5 to 6 m for vehicles and exhaust extraction, column-free. Living areas use ordinary floor height. Size doors, floor load, and drainage with oil separation for the largest vehicle.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "mixed B and S-2 ruling varies; confirm locally",
+        "source-capture exhaust, emergency power",
+        "essential-facility resilience after earthquake or storm",
+        "accessible public areas"
+      ],
+      "checks": [
+        {
+          "id": "fire-station-turnout-route",
+          "ask": "Is the dormitory-to-bay route short and obstacle-free?",
+          "fail_signal": "It detours or passes public areas.",
+          "pattern_ref": "peak-not-average"
+        },
+        {
+          "id": "fire-station-decon-one-way",
+          "ask": "Does the return route run one way through decontamination before living areas?",
+          "fail_signal": "It passes living areas first.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "fire-station-bay-door-to-living",
+          "ask": "Does a bay door open straight into kitchen or dormitory?",
+          "fail_signal": "It does.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "fire-station-apron-vs-pedestrians",
+          "ask": "Does the apparatus apron cross public or pedestrian routes with no signal control?",
+          "fail_signal": "It crosses.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "fire-station-gear-in-exhaust",
+          "ask": "Is turnout gear stored in the bay exhaust zone?",
+          "fail_signal": "It is; health failure.",
+          "pattern_ref": "clean-dirty"
+        }
+      ],
+      "profile_file": "references/profiles/fire-station.md"
+    },
+    {
+      "id": "courthouse",
+      "set": "core",
+      "name_en": "Courthouse",
+      "name_zh": "法院",
+      "aliases": [
+        "court building",
+        "court"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "A-3",
+          "B"
+        ],
+        "notes": "Courtrooms A-3, offices B. Holding areas carry I-3 character."
+      },
+      "threshold_questions": [
+        "Criminal cases with custody, or civil and appeals only?",
+        "How many courtrooms repeat?",
+        "Jury trials or judge-only?"
+      ],
+      "separation_intensity": "extreme",
       "scale_sensitivity": "high",
       "scale_bands": [
         "small",
@@ -2691,102 +3531,588 @@
         "large"
       ],
       "must_have_spaces": [
-        "auditorium with raked seating and boxes",
-        "stage with wings and fly tower",
-        "orchestra pit",
-        "foyer and box office",
-        "rehearsal rooms",
-        "dressing rooms",
-        "costume, props, and scenery workshops and storage",
-        "scene dock",
-        "control booth",
+        "courtroom groups: courtroom, judge chambers, jury deliberation, witness waiting, holding",
+        "public lobby with security screening",
+        "clerk public counter",
+        "lawyer and public waiting",
+        "prosecution and public defender offices",
+        "records",
+        "security and custody transfer (sallyport)"
+      ],
+      "circulation": {
+        "streams": [
+          "public, lawyers, and media",
+          "restricted: judges, jury, court staff",
+          "secure: people in custody"
+        ],
+        "entrance_hierarchy": [
+          "public entrance with screening",
+          "restricted entrance and parking",
+          "sallyport for custody vehicles"
+        ],
+        "notes": "Three streams never meet: public, restricted, secure. Each has its own corridors, lifts, and entrance, and its own door into the courtroom near its seats. Any uncontrolled intersection is a security breach. This is the defining rule of the type."
+      },
+      "separation": [
+        {
+          "type": "three-stream",
+          "rule": "Public, restricted, and secure split in plan and section."
+        },
+        {
+          "type": "jury-witness",
+          "rule": "Jury splits from parties and media. Witness waiting splits from the public."
+        },
+        {
+          "type": "acoustic",
+          "rule": "Courtroom sound isolation and deliberation secrecy. Judge parking splits from public parking."
+        }
+      ],
+      "scale_variants": {
+        "small": "Local or magistrate court: public and restricted streams, small custody volume handled by time and escort.",
+        "medium": "Several courtrooms on a repeating group, holding on one level.",
+        "large": "Federal or combined court: full three streams, custody level of its own. Appeals and bankruptcy courts usually have no custody and need two streams. Section stacking of the three streams drives efficiency."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          4.5,
+          6.0
+        ],
+        "grid_m": null,
+        "notes": "Courtroom levels run 4.5 to 6 m for clear height and acoustics; office levels run lower. Keep columns out of courtrooms. Custody areas need impact-resistant, self-harm-resistant construction.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "A-3 courtrooms, B offices, I-3 character in holding",
+        "screening queue space at the public entrance",
+        "accessible jury box, witness stand, and public seating",
+        "egress must not break the three-stream split in daily use"
+      ],
+      "checks": [
+        {
+          "id": "courthouse-three-stream-crossing",
+          "ask": "Do the three streams cross in plan or section in daily use?",
+          "fail_signal": "Any daily crossing exists.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "courthouse-judge-route",
+          "ask": "Does the judge reach the bench from chambers without public areas?",
+          "fail_signal": "The route passes public areas.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "courthouse-custody-route",
+          "ask": "Does the sallyport to holding to courtroom route avoid public and restricted areas?",
+          "fail_signal": "It passes one of them.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "courthouse-jury-route",
+          "ask": "Does the jury enter deliberation without public waiting?",
+          "fail_signal": "The route passes public waiting.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "courthouse-screening-queue",
+          "ask": "Does the screening queue block main-entrance egress?",
+          "fail_signal": "It blocks.",
+          "pattern_ref": "controlled-boundary-buffer"
+        }
+      ],
+      "profile_file": "references/profiles/courthouse.md"
+    },
+    {
+      "id": "single-family-house",
+      "set": "core",
+      "name_en": "Single-Family House",
+      "name_zh": "独栋住宅",
+      "aliases": [
+        "house",
+        "detached house",
+        "villa",
+        "residence"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "R-3"
+        ],
+        "notes": "R-3, or the residential code (IRC) where it applies."
+      },
+      "threshold_questions": [
+        "Who lives there, and for how long (aging in place)?",
+        "Is a home office or guest suite part of the program?",
+        "Attached garage or detached?"
+      ],
+      "separation_intensity": "low",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "living space",
+        "kitchen and dining",
+        "bedroom group with a primary suite",
+        "bathrooms",
+        "laundry",
+        "storage",
+        "garage or parking",
+        "entry transition (hall or mudroom)",
+        "outdoor space"
+      ],
+      "circulation": {
+        "streams": [
+          "household daily route",
+          "guest route",
+          "service route from garage to kitchen"
+        ],
+        "entrance_hierarchy": [
+          "main entrance",
+          "garage and mudroom entrance",
+          "garden doors"
+        ],
+        "notes": "Public living and dining, semi-private family space, private bedrooms. The guest toilet stays out of the bedroom zone. The garage-to-mudroom-to-kitchen service line splits from the guest line. Stair position decides the floor split."
+      },
+      "separation": [
+        {
+          "type": "noise",
+          "rule": "Bedrooms split from living space and the garage."
+        },
+        {
+          "type": "smell and fire",
+          "rule": "Kitchen and bathroom exhaust out. Garage splits from living space by fire and carbon monoxide."
+        },
+        {
+          "type": "privacy",
+          "rule": "Primary bedroom splits from children and guest rooms in sound and sight."
+        }
+      ],
+      "scale_variants": {
+        "small": "Open plan, one bathroom, stacked functions. Storage is the scarce resource.",
+        "medium": "Clear public and private zones, a guest toilet, a mudroom.",
+        "large": "Function rooms multiply: study, gym, guest suite, second living room. Risk shifts to long routes, idle rooms, and energy use."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          2.7,
+          3.2
+        ],
+        "grid_m": null,
+        "notes": "Clear height is typically 2.4 to 3.0 m. Timber or masonry bearing walls use a small module; open spans need beams. Roof form decides attic and basement use.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "R-3 or IRC: bedroom escape windows, smoke and CO alarms, stair geometry",
+        "garage separation",
+        "accessibility is often not mandatory; a ground-floor bedroom with a full bathroom and wide doors is the aging-in-place reserve"
+      ],
+      "checks": [
+        {
+          "id": "single-family-house-guest-through-bedrooms",
+          "ask": "Must guests cross the bedroom zone to reach a toilet?",
+          "fail_signal": "They must.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "single-family-house-bedroom-door-sightline",
+          "ask": "Does a bedroom door open to a direct view from living or dining?",
+          "fail_signal": "It does; privacy signal.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "single-family-house-service-crosses-living",
+          "ask": "Does the grocery route from car to kitchen cross the living room?",
+          "fail_signal": "It does.",
+          "pattern_ref": "front-back-of-house"
+        },
+        {
+          "id": "single-family-house-bedroom-escape",
+          "ask": "Does every bedroom have escape and daylight?",
+          "fail_signal": "A bedroom has no window.",
+          "pattern_ref": "threshold-flips-occupancy"
+        },
+        {
+          "id": "single-family-house-storage-places",
+          "ask": "Is storage present at the entry, bedrooms, and cleaning points?",
+          "fail_signal": "It is missing; daily friction follows.",
+          "pattern_ref": "scale-is-logic"
+        }
+      ],
+      "profile_file": "references/profiles/single-family-house.md"
+    },
+    {
+      "id": "townhouse",
+      "set": "core",
+      "name_en": "Townhouse",
+      "name_zh": "联排住宅",
+      "aliases": [
+        "rowhouse",
+        "row house",
+        "terraced house",
+        "townhome"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "R-3"
+        ],
+        "notes": "Townhouses are typically R-3 or under the residential code. Stacked flats over parking can move toward R-2."
+      },
+      "threshold_questions": [
+        "How many units share party walls?",
+        "Garage in the unit, or shared parking?",
+        "How many stories, and which rooms need egress windows?"
+      ],
+      "separation_intensity": "medium",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "entry with coat and storage space",
+        "living room and kitchen",
+        "bedrooms",
+        "bathrooms stacked on one wet wall",
+        "stair",
+        "laundry",
+        "storage",
+        "garage or parking space",
+        "private outdoor space",
+        "mechanical space"
+      ],
+      "circulation": {
+        "streams": [
+          "household members moving between floors",
+          "guests at the entry level",
+          "cars and service at the garage"
+        ],
+        "entrance_hierarchy": [
+          "front door from street or court",
+          "garage door",
+          "rear door to private outdoor space"
+        ],
+        "notes": "The plan is narrow, so the section does the work: public rooms low, private rooms high, stair and wet rooms stacked. Solve the stair, the wet stack, and daylight to the middle of the plan before room sizes."
+      },
+      "separation": [
+        {
+          "type": "party-wall",
+          "rule": "Party walls separate fire and sound between units. Penetrations break both."
+        },
+        {
+          "type": "privacy-gradient",
+          "rule": "Guest rooms sit low; bedrooms sit high and away from the entry."
+        },
+        {
+          "type": "garage",
+          "rule": "Garage air and fire split from living space."
+        }
+      ],
+      "scale_variants": {
+        "small": "Small two-story unit: one wet wall, stair along the party wall, rooms front and back.",
+        "medium": "Three-story unit: garage and entry low, living in the middle, bedrooms high. The stair run sets the width.",
+        "large": "Terraced block: end units gain side light; middle units depend on front and back. Shared courts and parking need their own rules."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          2.7,
+          3.2
+        ],
+        "grid_m": null,
+        "notes": "Unit width is typically 4.8 to 7.9 m. Floor to floor is typically 2.7 to 3.2 m. The stair, the wet stack, and the party-wall structure repeat unit to unit; variety comes from the section, not the grid.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "R-3 or residential-code tendency",
+        "party-wall fire separation",
+        "egress windows in bedrooms",
+        "garage-to-house separation",
+        "sprinklers and alarms by jurisdiction"
+      ],
+      "checks": [
+        {
+          "id": "townhouse-stair-width",
+          "ask": "Does the stair eat the width and block daylight to the middle rooms?",
+          "fail_signal": "Middle rooms are dark and borrowed-light only.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "townhouse-wet-stack",
+          "ask": "Do bathrooms and kitchen stack on one wet wall?",
+          "fail_signal": "Wet rooms scatter; plumbing crosses the unit.",
+          "pattern_ref": "service-spine"
+        },
+        {
+          "id": "townhouse-party-wall-penetrations",
+          "ask": "Do pipes, ducts, or sockets penetrate the party wall?",
+          "fail_signal": "Fire and sound separation is broken.",
+          "pattern_ref": "invisible-plans"
+        },
+        {
+          "id": "townhouse-garage-air",
+          "ask": "Can garage air reach living space through the connecting door or floor?",
+          "fail_signal": "Fumes enter the house.",
+          "pattern_ref": "clean-dirty"
+        },
+        {
+          "id": "townhouse-bedroom-egress",
+          "ask": "Does every bedroom have an egress window or door?",
+          "fail_signal": "A bedroom has no second way out.",
+          "pattern_ref": "threshold-flips-occupancy"
+        },
+        {
+          "id": "townhouse-privacy-gradient",
+          "ask": "Must guests pass bedrooms to reach living space or a toilet?",
+          "fail_signal": "The privacy gradient is inverted.",
+          "pattern_ref": "public-private-gradient"
+        }
+      ],
+      "profile_file": "references/profiles/townhouse.md"
+    },
+    {
+      "id": "police-station",
+      "set": "appendix",
+      "name_en": "Police Station",
+      "name_zh": "警察局",
+      "aliases": [
+        "police headquarters",
+        "substation",
+        "precinct"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "B"
+        ],
+        "notes": "B, with I-3 character in custody and interview areas."
+      },
+      "threshold_questions": [
+        "Holding cells on site, or transfer out?",
+        "Evidence storage on site?",
+        "Public reporting counter hours and risk level?"
+      ],
+      "separation_intensity": "extreme",
+      "scale_sensitivity": "high",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "public reception and reporting",
+        "patrol briefing and changing",
+        "detective offices",
+        "interview room group",
+        "holding and booking",
+        "evidence store, controlled",
+        "armory",
+        "vehicles and equipment",
+        "command and dispatch (often separate)",
         "administration"
       ],
       "circulation": {
         "streams": [
-          "audience (front of house)",
-          "performers and crew (backstage)",
-          "scenery and goods"
+          "public reporting",
+          "officers and staff",
+          "people in custody",
+          "evidence"
         ],
         "entrance_hierarchy": [
-          "audience entrance and foyer",
-          "stage door",
-          "scene dock doors"
+          "public entrance",
+          "staff entrance",
+          "sallyport for custody vehicles"
         ],
-        "notes": "Front of house (foyer to auditorium through vomitory entries) and backstage (stage door to dressing rooms to stage) are two systems. They meet only at the stage face. Scenery runs dock, scene dock, stage through same-level large doors."
+        "notes": "Public, staff, and detainee streams separate, on courthouse logic at smaller scale and higher crossing risk. The sallyport has its own entrance. Evidence runs receiving, logging, store, and does not pass public areas."
       },
       "separation": [
         {
-          "type": "audience-performer",
-          "rule": "Audience and performers never share corridors or toilets."
+          "type": "public-secure",
+          "rule": "A hardened reception face by risk level."
         },
         {
-          "type": "fire",
-          "rule": "Stage splits from auditorium by fire separation at the proscenium, with a safety curtain in the classic pattern."
+          "type": "interview",
+          "rule": "Interview rooms split in sound and observation from waiting."
         },
         {
-          "type": "acoustic",
-          "rule": "Auditorium sound isolation. Rehearsal and workshop noise split from performance."
+          "type": "evidence-chain",
+          "rule": "Chain of custody has rooms: receiving, temporary store, long-term store, destruction. Weapons and ammunition store apart."
         }
       ],
       "scale_variants": {
-        "small": "Black box: flat floor, flexible seating, no fly tower, stacked functions.",
-        "medium": "Drama theatre with wings, dressing rooms, and a scene dock.",
-        "large": "Opera or concert hall: full fly tower, typically at least about 1.5 times the proscenium height, several rehearsal and workshop systems, lift orchestra pit. Backstage area often exceeds audience area."
+        "small": "Substation: public counter, offices, one holding room. Streams separate by access control and time.",
+        "medium": "District station with booking, evidence, and briefing.",
+        "large": "Headquarters with full booking and custody group, forensics and evidence centre, training and command. Custody construction rules and the public face (open against fortress) drive the plan."
       },
       "structure": {
         "floor_to_floor_m": null,
         "grid_m": null,
-        "notes": "Auditorium and stage are column-free long spans. The fly tower is the tallest volume. Raked seating structure, sight lines, and acoustic section set the plan. Dressing and backstage levels stack at ordinary height.",
+        "notes": "Offices use ordinary floor height. Custody and interview areas need impact-resistant, self-harm-resistant construction and observation windows. Evidence store load, fire, and water protection follow museum-storage logic.",
         "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
       },
       "code_watch": [
-        "A-1 fixed-seat occupant load, aisle and row spacing, vomitory egress spread",
-        "accessible seats spread through the hall; accessible stage and backstage",
-        "stage fire rules and scenery flame treatment"
+        "B with I-3 character in custody areas",
+        "accessible public areas and sound-private reporting rooms",
+        "emergency power and communications",
+        "vehicle area exhaust and fire separation"
       ],
       "checks": [
         {
-          "id": "theater-performing-arts-audience-backstage-crossing",
-          "ask": "Do audience and performer routes cross, including shared toilets?",
+          "id": "police-station-detainee-route",
+          "ask": "Does the detainee route pass public or office areas?",
+          "fail_signal": "It does.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "police-station-public-into-detectives",
+          "ask": "Can the reporting public see or reach detective offices directly?",
+          "fail_signal": "They can.",
+          "pattern_ref": "public-private-gradient"
+        },
+        {
+          "id": "police-station-evidence-counter",
+          "ask": "Does evidence receiving share the public counter?",
+          "fail_signal": "It shares.",
+          "pattern_ref": "controlled-boundary-buffer"
+        },
+        {
+          "id": "police-station-interview-crossing",
+          "ask": "Do interview-room entries cross waiting public?",
           "fail_signal": "They cross.",
+          "pattern_ref": "three-stream-separation"
+        },
+        {
+          "id": "police-station-sallyport-sharing",
+          "ask": "Does the sallyport share public parking or entrance?",
+          "fail_signal": "It shares.",
+          "pattern_ref": "three-stream-separation"
+        }
+      ],
+      "profile_file": "references/profiles/police-station.md"
+    },
+    {
+      "id": "retail-store",
+      "set": "appendix",
+      "name_en": "Retail / Store",
+      "name_zh": "零售店",
+      "aliases": [
+        "shop",
+        "store",
+        "retail"
+      ],
+      "occupancy_tendency": {
+        "system": "IBC",
+        "groups": [
+          "M"
+        ],
+        "notes": "Retail is M. Food parts can be A-2."
+      },
+      "threshold_questions": [
+        "Single level or several levels?",
+        "Food retail with cold chain?",
+        "Anchor size or small shop?"
+      ],
+      "separation_intensity": "medium",
+      "scale_sensitivity": "medium",
+      "scale_bands": [
+        "small",
+        "medium",
+        "large"
+      ],
+      "must_have_spaces": [
+        "sales floor",
+        "fitting rooms or service counter",
+        "checkout",
+        "stockroom",
+        "staff area",
+        "delivery rear door",
+        "shopfront and sign face"
+      ],
+      "circulation": {
+        "streams": [
+          "customers",
+          "staff and restocking"
+        ],
+        "entrance_hierarchy": [
+          "customer entrance at the shopfront",
+          "delivery rear entrance"
+        ],
+        "notes": "Customers browse in a loop or one-way path: entrance, main goods, checkout, exit. Staff and restocking use the short stockroom-to-sales line and do not block the main customer aisle; use set hours or a back corridor."
+      },
+      "separation": [
+        {
+          "type": "public-staff",
+          "rule": "Checkout and the stockroom door form the boundary."
+        },
+        {
+          "type": "security",
+          "rule": "High-value goods sit in a controlled zone. Fitting rooms balance privacy against theft sight lines."
+        },
+        {
+          "type": "food",
+          "rule": "Food retail splits raw from cooked and keeps the cold chain apart."
+        }
+      ],
+      "scale_variants": {
+        "small": "One space, stockroom in a corner. The shopfront is the advertisement.",
+        "medium": "Sales floor with a real stockroom and staff area.",
+        "large": "Anchor store: several levels and entrances, stock system, escalators organize vertical flow. Department zoning and restock efficiency drive the plan."
+      },
+      "structure": {
+        "floor_to_floor_m": [
+          4.5,
+          6.0
+        ],
+        "grid_m": [
+          8,
+          12
+        ],
+        "notes": "Ground retail floors run 4.5 to 6 m with 3.6 to 5 m clear. Wide, sparse grid. Floor load above office load. Shopfront width is commercial value.",
+        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
+      },
+      "code_watch": [
+        "M occupant load, exit count and width",
+        "accessible aisles and checkout",
+        "stockroom fire separation and sprinklers; high racking adds rules"
+      ],
+      "checks": [
+        {
+          "id": "retail-store-restock-through-aisle",
+          "ask": "Does restocking cross the main customer aisle?",
+          "fail_signal": "It crosses.",
           "pattern_ref": "front-back-of-house"
         },
         {
-          "id": "theater-performing-arts-scenery-route",
-          "ask": "Does scenery reach the stage same-level through large doors?",
-          "fail_signal": "It needs tight turns or a small lift.",
-          "pattern_ref": "large-object-route"
-        },
-        {
-          "id": "theater-performing-arts-dressing-to-stage",
-          "ask": "Does the dressing-room-to-stage route avoid public areas?",
-          "fail_signal": "It passes public areas.",
-          "pattern_ref": "front-back-of-house"
-        },
-        {
-          "id": "theater-performing-arts-egress-spread",
-          "ask": "Do auditorium exits spread around the hall, not only at the back?",
-          "fail_signal": "Single-end egress.",
+          "id": "retail-store-checkout-queue",
+          "ask": "Does the checkout queue block the entrance or egress?",
+          "fail_signal": "It blocks.",
           "pattern_ref": "peak-not-average"
         },
         {
-          "id": "theater-performing-arts-rehearsal-noise",
-          "ask": "Does rehearsal noise reach the auditorium with no acoustic isolation?",
-          "fail_signal": "Rooms touch with no isolation.",
-          "pattern_ref": "invisible-plans"
+          "id": "retail-store-fitting-blind-zone",
+          "ask": "Are fitting rooms a full blind zone for staff sight lines?",
+          "fail_signal": "They are.",
+          "pattern_ref": "public-private-gradient"
         },
         {
-          "id": "theater-performing-arts-accessible-seat-spread",
-          "ask": "Are accessible seats spread, not only in the last row?",
-          "fail_signal": "Last row only.",
-          "pattern_ref": "public-private-gradient"
+          "id": "retail-store-delivery-vs-customer",
+          "ask": "Does delivery share the customer entrance in a large store?",
+          "fail_signal": "It shares.",
+          "pattern_ref": "service-spine"
+        },
+        {
+          "id": "retail-store-deep-store-egress",
+          "ask": "Does a deep sales floor rely on one visible exit?",
+          "fail_signal": "Single-exit deep store; egress signal.",
+          "pattern_ref": "peak-not-average"
         }
       ],
-      "profile_file": "references/profiles/theater-performing-arts.md"
+      "profile_file": "references/profiles/retail-store.md"
     },
     {
       "id": "stadium-arena",
+      "set": "appendix",
       "name_en": "Stadium / Arena",
       "name_zh": "体育场 / 体育馆",
       "aliases": [
@@ -2911,254 +4237,12 @@
       "profile_file": "references/profiles/stadium-arena.md"
     },
     {
-      "id": "church-worship",
-      "name_en": "Church / Worship",
-      "name_zh": "教堂 / 宗教建筑",
-      "aliases": [
-        "church",
-        "worship",
-        "chapel",
-        "mosque",
-        "synagogue",
-        "temple"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "A-3"
-        ],
-        "notes": "A-3. Classroom and childcare parts can be E or I-4."
-      },
-      "threshold_questions": [
-        "Which tradition or denomination? Ask first; do not assume.",
-        "Peak attendance against weekday use?",
-        "Classrooms, childcare, or a school attached?"
-      ],
-      "separation_intensity": "medium",
-      "scale_sensitivity": "medium-high",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "main worship hall (sanctuary or nave)",
-        "altar, platform, or focal zone by tradition",
-        "choir or music area",
-        "foyer and gathering space",
-        "classrooms",
-        "offices",
-        "kitchen and fellowship or multi-use hall",
-        "nursery or childcare",
-        "storage and parking"
-      ],
-      "circulation": {
-        "streams": [
-          "congregation",
-          "children with controlled pickup",
-          "kitchen and service"
-        ],
-        "entrance_hierarchy": [
-          "main gathering entrance",
-          "children wing entrance with controlled pickup",
-          "service entrance"
-        ],
-        "notes": "Gathering flow runs entrance, foyer, worship hall. The education wing keeps controlled child pickup. Ritual flow (weddings, funerals, communion, baptism, and equivalents by tradition) needs waiting and procession paths. Tradition-specific needs come first: orientation, washing, shoe areas, and gender or purity rules differ widely and must never default."
-      },
-      "separation": [
-        {
-          "type": "children-security",
-          "rule": "Children zone: single pickup point, clear sight lines."
-        },
-        {
-          "type": "acoustic-smell",
-          "rule": "Worship hall acoustics split from hall and classroom noise. Kitchen smell splits from the hall."
-        }
-      ],
-      "scale_variants": {
-        "small": "Community congregation: worship hall and multi-use space stacked, classrooms double as offices.",
-        "medium": "Worship hall with education wing and fellowship hall.",
-        "large": "Megachurch or cathedral: several halls, education, sports, and cafe complex, parking at scale. Sunday peak parking and exit flow against low weekday use drive function stacking."
-      },
-      "structure": {
-        "floor_to_floor_m": null,
-        "grid_m": null,
-        "notes": "Worship hall clear height is typically 6 m and above, by size, on a long span. Classroom wings use ordinary floor height. Keep columns out of hall sight lines. Acoustic volume and reverberation set the section.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "A-3 fixed-seat occupant load and egress",
-        "E or I-4 separation for classrooms and childcare",
-        "accessible platform and seating",
-        "parking ratios often bind through zoning"
-      ],
-      "checks": [
-        {
-          "id": "church-worship-child-pickup-point",
-          "ask": "Is child pickup single-point controlled, clear of hall exit flow?",
-          "fail_signal": "It is not.",
-          "pattern_ref": "controlled-boundary-buffer"
-        },
-        {
-          "id": "church-worship-peak-parking-exit",
-          "ask": "Do peak parking and exit pedestrian flow conflict?",
-          "fail_signal": "They conflict.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "church-worship-hall-noise-smell",
-          "ask": "Do multi-use hall or kitchen noise and smell enter the worship hall?",
-          "fail_signal": "Rooms touch with no isolation.",
-          "pattern_ref": "invisible-plans"
-        },
-        {
-          "id": "church-worship-tradition-spaces",
-          "ask": "Were tradition-specific spaces confirmed with the congregation?",
-          "fail_signal": "The wrong tradition was assumed; the whole scheme fails.",
-          "pattern_ref": "threshold-flips-occupancy"
-        },
-        {
-          "id": "church-worship-weekday-zoning",
-          "ask": "Can weekday areas open with the worship hall locked off?",
-          "fail_signal": "No zone split is possible.",
-          "pattern_ref": "after-hours-zoning"
-        }
-      ],
-      "profile_file": "references/profiles/church-worship.md"
-    },
-    {
-      "id": "restaurant",
-      "name_en": "Restaurant",
-      "name_zh": "餐厅",
-      "aliases": [
-        "cafe",
-        "dining",
-        "food service",
-        "bar"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "A-2"
-        ],
-        "notes": "A-2 at 50 or more occupants. A small shop can be B."
-      },
-      "threshold_questions": [
-        "Seat count against the 50-occupant line?",
-        "Cooking type and exhaust route to the roof?",
-        "Takeout and delivery share?"
-      ],
-      "separation_intensity": "medium-high",
-      "scale_sensitivity": "medium",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "dining area",
-        "kitchen in one-way order: storage, preparation, cooking, pass, dish return and washing",
-        "bar by concept",
-        "cold and dry storage",
-        "staff changing",
-        "refuse and grease room",
-        "delivery access",
-        "toilets",
-        "takeout pickup point"
-      ],
-      "circulation": {
-        "streams": [
-          "diners",
-          "servers and food",
-          "delivery riders",
-          "refuse"
-        ],
-        "entrance_hierarchy": [
-          "diner entrance with waiting",
-          "staff and delivery entrance",
-          "takeout pickup point"
-        ],
-        "notes": "Diners and staff-food run as two lines. Service from the pass to tables is short and step-free. Delivery riders split from dine-in waiting. The kitchen flows one way; dirty dish return does not cross the pass."
-      },
-      "separation": [
-        {
-          "type": "clean-dirty",
-          "rule": "Raw against cooked, clean dishes against dirty returns, inside the kitchen."
-        },
-        {
-          "type": "exhaust",
-          "rule": "Cooking exhaust splits from dining and neighbours. Refuse smell splits from the entrance."
-        },
-        {
-          "type": "acoustic",
-          "rule": "Kitchen and bar noise grade against dining."
-        }
-      ],
-      "scale_variants": {
-        "small": "Fast food or small restaurant: kitchen share high, seats few, back-of-house compressed. Exhaust and refuse decide success.",
-        "medium": "Full kitchen with bar, storage, and staff areas.",
-        "large": "Banquet or food hall: zoned kitchens, banquet service corridors, central-kitchen delivery. Pass distance and service-station spread drive the plan."
-      },
-      "structure": {
-        "floor_to_floor_m": null,
-        "grid_m": null,
-        "notes": "Dining clear height is typically 3 to 4.5 m. The kitchen needs an exhaust shaft to the roof. Keep columns clear of table modules and the equipment line. Floor drainage, slip resistance, and cold-room load apply.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "A-2 at 50 or more occupants; small shops can be B",
-        "kitchen hood suppression and grease separation",
-        "health code often runs finer than building code",
-        "accessible seats and toilets",
-        "occupant load by seats or area"
-      ],
-      "checks": [
-        {
-          "id": "restaurant-kitchen-one-way",
-          "ask": "Does the kitchen flow one way, with dirty returns clear of the pass?",
-          "fail_signal": "Flow reverses across the pass.",
-          "pattern_ref": "clean-dirty"
-        },
-        {
-          "id": "restaurant-exhaust-path",
-          "ask": "Is there an exhaust path to the roof, above all in a mixed building?",
-          "fail_signal": "No path; the scheme fails.",
-          "pattern_ref": "invisible-plans"
-        },
-        {
-          "id": "restaurant-refuse-route",
-          "ask": "Does the refuse route avoid dining and the main entrance?",
-          "fail_signal": "It passes through one of them.",
-          "pattern_ref": "clean-dirty"
-        },
-        {
-          "id": "restaurant-takeout-blocking",
-          "ask": "Does takeout pickup block waiting or the entrance?",
-          "fail_signal": "It blocks.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "restaurant-server-vs-toilet-queue",
-          "ask": "Do server routes cross the toilet queue?",
-          "fail_signal": "They cross.",
-          "pattern_ref": "front-back-of-house"
-        },
-        {
-          "id": "restaurant-storage-delivery-distance",
-          "ask": "Do cold and dry storage sit near delivery, clear of dining?",
-          "fail_signal": "Goods cross dining to reach storage.",
-          "pattern_ref": "service-spine"
-        }
-      ],
-      "profile_file": "references/profiles/restaurant.md"
-    },
-    {
       "id": "senior-living",
+      "set": "appendix",
       "name_en": "Senior Living",
       "name_zh": "老年居住 / 护理",
       "aliases": [
         "assisted living",
-        "nursing home",
         "CCRC",
         "memory care",
         "retirement community"
@@ -3283,13 +4367,11 @@
     },
     {
       "id": "childcare",
+      "set": "appendix",
       "name_en": "Childcare",
-      "name_zh": "托育 / 幼儿园",
+      "name_zh": "托育",
       "aliases": [
-        "daycare",
-        "preschool",
-        "kindergarten",
-        "nursery school"
+        "daycare"
       ],
       "occupancy_tendency": {
         "system": "IBC",
@@ -3408,131 +4490,8 @@
       "profile_file": "references/profiles/childcare.md"
     },
     {
-      "id": "transit-station",
-      "name_en": "Transit Station",
-      "name_zh": "交通枢纽站",
-      "aliases": [
-        "station",
-        "metro station",
-        "subway station",
-        "rail station",
-        "bus station"
-      ],
-      "occupancy_tendency": {
-        "system": "IBC",
-        "groups": [
-          "A-3"
-        ],
-        "notes": "A-3 waiting with B and M support. Track areas carry their own rule set."
-      },
-      "threshold_questions": [
-        "Surface, elevated, or underground?",
-        "Transfer between lines or modes?",
-        "Retail inside the paid area?"
-      ],
-      "separation_intensity": "high",
-      "scale_sensitivity": "high",
-      "scale_bands": [
-        "small",
-        "medium",
-        "large"
-      ],
-      "must_have_spaces": [
-        "concourse: tickets, screening, waiting",
-        "platforms",
-        "transfer passages",
-        "retail support",
-        "operations and equipment rooms",
-        "staff back areas",
-        "surface interchange: bus, taxi, parking, bicycles",
-        "accessible vertical core with lifts"
-      ],
-      "circulation": {
-        "streams": [
-          "passengers in and out",
-          "transfer passengers",
-          "staff and equipment"
-        ],
-        "entrance_hierarchy": [
-          "street entrances",
-          "interchange entrances",
-          "staff and equipment entrances"
-        ],
-        "notes": "Passenger flow: street entrance, concourse across the fare gate (paid against unpaid), platform. Transfers stay inside and do not return to street. In and out flows collide at stair and escalator mouths; size those nodes for the peak. Staff and equipment routes stay in back areas."
-      },
-      "separation": [
-        {
-          "type": "paid-unpaid",
-          "rule": "The fare gate is the boundary."
-        },
-        {
-          "type": "track-public",
-          "rule": "Track zone splits from public zone by platform doors or edge marking."
-        },
-        {
-          "type": "plant-fire",
-          "rule": "Equipment, substation, and ventilation rooms split by fire. Noise and vibration split from buildings above in a transit-oriented development."
-        }
-      ],
-      "scale_variants": {
-        "small": "Bus or light-rail stop: platform, shelter, tickets. Circulation is the street.",
-        "medium": "Single-line station with concourse and retail.",
-        "large": "Metro transfer or rail hub: several lines and levels, retail at scale, links to city underground space. Transfer distance, peak flow, and underground egress and smoke exhaust drive the plan."
-      },
-      "structure": {
-        "floor_to_floor_m": null,
-        "grid_m": null,
-        "notes": "Concourse and platform clear height is typically 4 to 6 m, more underground with service layers. Keep columns clear of platform waiting and the train envelope. Underground structure, waterproofing, and construction method set the section.",
-        "range_note": "Typical range for order-of-magnitude judgement. Not a code value and not a design value."
-      },
-      "code_watch": [
-        "A-3 waiting with mixed support",
-        "underground egress, smoke exhaust, and emergency lighting under specialist rules (NFPA 130 concept level)",
-        "accessible route end to end with lift redundancy; one failed lift must not cut the route",
-        "screening and blast rules by jurisdiction"
-      ],
-      "checks": [
-        {
-          "id": "transit-station-transfer-inside",
-          "ask": "Can passengers transfer without exiting and re-entering?",
-          "fail_signal": "They must exit and re-enter.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "transit-station-stair-mouth-collision",
-          "ask": "Do stair and escalator mouths collide with platform waiting areas?",
-          "fail_signal": "They overlap.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "transit-station-lift-redundancy",
-          "ask": "Does the accessible route depend on a single lift?",
-          "fail_signal": "It does; single point of failure.",
-          "pattern_ref": "public-private-gradient"
-        },
-        {
-          "id": "transit-station-paid-area-egress",
-          "ask": "Do paid-area exits spread in more than one direction?",
-          "fail_signal": "Egress depends on one direction.",
-          "pattern_ref": "peak-not-average"
-        },
-        {
-          "id": "transit-station-interchange-crossing",
-          "ask": "Do bus, taxi, and pedestrian routes cross with no control at the surface?",
-          "fail_signal": "They cross.",
-          "pattern_ref": "three-stream-separation"
-        },
-        {
-          "id": "transit-station-retail-blocking",
-          "ask": "Does retail block main passenger paths?",
-          "fail_signal": "It blocks.",
-          "pattern_ref": "front-back-of-house"
-        }
-      ],
-      "profile_file": "references/profiles/transit-station.md"
-    },
-    {
       "id": "convention-center",
+      "set": "appendix",
       "name_en": "Convention Center",
       "name_zh": "会展中心",
       "aliases": [
@@ -3660,6 +4619,7 @@
     },
     {
       "id": "mixed-use",
+      "set": "appendix",
       "name_en": "Mixed-Use",
       "name_zh": "混合用途",
       "aliases": [

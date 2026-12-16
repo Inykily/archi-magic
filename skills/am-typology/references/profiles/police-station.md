@@ -1,6 +1,7 @@
 # Police Station (警察局)
 
 - Id: `police-station`
+- Set: appendix (outside the core 30; lookup and check work the same)
 - Aliases: police headquarters, substation, precinct
 - Occupancy tendency (IBC): B. B, with I-3 character in custody and interview areas.
 - Separation intensity: extreme

@@ -1,6 +1,7 @@
 # Parking Garage (停车楼)
 
 - Id: `parking-garage`
+- Set: core (one of the core 30)
 - Aliases: parking structure, car park, garage
 - Occupancy tendency (IBC): S-2. S-2. Open against enclosed is the fundamental fork.
 - Separation intensity: medium

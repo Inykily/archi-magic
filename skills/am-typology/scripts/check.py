@@ -137,6 +137,7 @@ def evaluate(data, profile, payload):
         counts[result["status"]] += 1
     report = {
         "typology": profile["id"],
+        "set": profile.get("set", "core"),
         "scale": payload.get("scale"),
         "counts": counts,
         "pattern_results": pattern_results,
@@ -153,6 +154,7 @@ def report_markdown(profile, report):
     lines.append("# Typology check: {} ({})".format(
         profile["name_en"], profile["id"]))
     lines.append("")
+    lines.append("- Set: {}".format(report.get("set", "core")))
     if report["scale"]:
         lines.append("- Scale band: {}".format(report["scale"]))
     counts = report["counts"]

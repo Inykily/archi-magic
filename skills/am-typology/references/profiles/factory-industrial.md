@@ -1,6 +1,7 @@
 # Factory / Industrial (工厂 / 工业)
 
 - Id: `factory-industrial`
+- Set: core (one of the core 30)
 - Aliases: factory, industrial building, plant, manufacturing
 - Occupancy tendency (IBC): F-1, F-2. F-1 or F-2. High hazard quantities move to H.
 - Separation intensity: high

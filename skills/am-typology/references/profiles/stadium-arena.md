@@ -1,6 +1,7 @@
 # Stadium / Arena (体育场 / 体育馆)
 
 - Id: `stadium-arena`
+- Set: appendix (outside the core 30; lookup and check work the same)
 - Aliases: stadium, arena, ballpark, sports venue
 - Occupancy tendency (IBC): A-5, A-4. A-5 outdoors, A-4 indoors.
 - Separation intensity: high

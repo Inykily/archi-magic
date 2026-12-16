@@ -1,6 +1,7 @@
 # Church / Worship (教堂 / 宗教建筑)
 
 - Id: `church-worship`
+- Set: core (one of the core 30)
 - Aliases: church, worship, chapel, mosque, synagogue, temple
 - Occupancy tendency (IBC): A-3. A-3. Classroom and childcare parts can be E or I-4.
 - Separation intensity: medium

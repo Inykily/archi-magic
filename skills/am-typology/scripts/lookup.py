@@ -40,6 +40,7 @@ def profile_markdown(profile, scale=None, field=None):
         lines.append("# {} ({})".format(profile["name_en"], profile["name_zh"]))
         lines.append("")
         lines.append("- Id: `{}`".format(profile["id"]))
+        lines.append("- Set: {}".format(profile.get("set", "core")))
         lines.append("- Aliases: {}".format(", ".join(profile["aliases"])))
         lines.append("- Occupancy tendency ({}): {}. {}".format(
             occ["system"], ", ".join(occ["groups"]), occ["notes"]))
@@ -129,11 +130,11 @@ def list_markdown(data, separation=None, scale_sensitivity=None):
         if scale_sensitivity and profile["scale_sensitivity"] != scale_sensitivity:
             continue
         rows.append(profile)
-    lines = ["| Id | Type | Occupancy tendency | Separation | Scale sensitivity |",
-             "|---|---|---|---|---|"]
+    lines = ["| Id | Type | Set | Occupancy tendency | Separation | Scale sensitivity |",
+             "|---|---|---|---|---|---|"]
     for profile in rows:
-        lines.append("| `{}` | {} | {} | {} | {} |".format(
-            profile["id"], profile["name_en"],
+        lines.append("| `{}` | {} | {} | {} | {} | {} |".format(
+            profile["id"], profile["name_en"], profile.get("set", "core"),
             ", ".join(profile["occupancy_tendency"]["groups"]),
             profile["separation_intensity"], profile["scale_sensitivity"]))
     lines.append("")
@@ -193,7 +194,7 @@ def resolve_or_report(data, query):
                 item["id"], item["name_en"], ", ".join(item["aliases"])),
                 file=sys.stderr)
     else:
-        print("Run with --list to see all 30 types.", file=sys.stderr)
+        print("Run with --list to see all 37 types (core 30 + appendix 7).", file=sys.stderr)
     return None
 
 
@@ -220,7 +221,8 @@ def main(argv=None):
         text, rows = list_markdown(data, args.separation, args.scale_sensitivity)
         if args.format == "json":
             print(json.dumps([{
-                "id": p["id"], "name_en": p["name_en"],
+                "id": p["id"], "set": p.get("set", "core"),
+                "name_en": p["name_en"],
                 "occupancy_groups": p["occupancy_tendency"]["groups"],
                 "separation_intensity": p["separation_intensity"],
                 "scale_sensitivity": p["scale_sensitivity"],

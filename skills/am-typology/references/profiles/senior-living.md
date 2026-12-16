@@ -1,7 +1,8 @@
 # Senior Living (老年居住 / 护理)
 
 - Id: `senior-living`
-- Aliases: assisted living, nursing home, CCRC, memory care, retirement community
+- Set: appendix (outside the core 30; lookup and check work the same)
+- Aliases: assisted living, CCRC, memory care, retirement community
 - Occupancy tendency (IBC): R-4, I-1, I-2. R-4, I-1, or I-2 by care level, headcount, and self-evacuation ability.
 - Separation intensity: medium-high
 - Scale sensitivity: high

@@ -1,6 +1,7 @@
 # Museum (博物馆 / 美术馆)
 
 - Id: `museum`
+- Set: core (one of the core 30)
 - Aliases: art museum, gallery, exhibition hall building
 - Occupancy tendency (IBC): A-3. Galleries are A-3. Storage and offices are S and B support.
 - Separation intensity: high

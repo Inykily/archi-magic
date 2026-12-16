@@ -1,6 +1,6 @@
 ---
 name: am-typology
-description: Building typology knowledge for early design. Look up one of 30 building types (hospital, clinic, airport terminal, museum, office, housing, school, hotel, retail, mall, library, courthouse, fire station, police station, parking garage, warehouse, factory, laboratory, data center, theater, stadium, church, restaurant, senior living, childcare, transit station, convention center, mixed-use, and more): must-have spaces, circulation streams, separation rules, scale variants, typical floor-height and grid ranges, occupancy tendency, and design checks with failure signals. Compare two types, or check a design self-description and report pass, warn, fail, or unknown per check. Use when the user asks "what spaces does a hospital need", "typology profile", "check my clinic layout", "front of house back of house", "clean dirty flow", or "which occupancy group is this". NOT for a code review or a permit ruling (confirm with the local code and the authority), NOT for reading a Revit model (use am-model-health), and NOT for an area program from a model (use am-area-report).
+description: Building typology knowledge for early design. Look up one of 30 core building types (hospital, clinic, airport terminal, museum, office, apartment, townhouse, single-family house, school, kindergarten, university, hotel, shopping mall, supermarket, restaurant, cafe, gym, cinema, theater, church, library, courthouse, fire station, parking garage, warehouse, factory, laboratory, data center, transit station, nursing home) plus 7 appendix profiles (police station, retail store, stadium, senior living, childcare, convention center, mixed-use): must-have spaces, circulation streams, separation rules, scale variants, typical floor-height and grid ranges, occupancy tendency, and design checks with failure signals. Compare two types, or check a design self-description and report pass, warn, fail, or unknown per check. Use when the user asks "what spaces does a hospital need", "typology profile", "check my clinic layout", "front of house back of house", "clean dirty flow", or "which occupancy group is this". NOT for a code review or a permit ruling (confirm with the local code and the authority), NOT for reading a Revit model (use am-model-health), and NOT for an area program from a model (use am-area-report).
 metadata:
   layer: "L2"
   app: "none"
@@ -13,7 +13,8 @@ metadata:
 # am-typology
 
 Use this skill at the start of a project, or when you review a concept
-plan. It holds one profile for each of 30 building types. Each profile
+plan. It holds one profile for each of 30 core building types, plus
+7 appendix profiles (37 in total). Each profile
 names the must-have spaces, the circulation streams, the separation
 rules, the scale variants, and the design checks. Each check carries a
 failure signal: the observation that means the design fails that check.
@@ -43,7 +44,9 @@ Ask in this order. Use the house-rules question format.
 
 1. Which type is it? Match the user words to `references/index.md`.
    Aliases count: MOB and ASC mean clinic, CCRC means senior living.
-   When two types fit, ask. Do not guess.
+   Near pairs need care: cafe against restaurant, nursing home
+   (core) against senior living (appendix), kindergarten (core)
+   against childcare (appendix). When two types fit, ask. Do not guess.
 2. Which scale band: small, medium, or large? The profile gives the
    logic for each band. Scale changes the logic, not only the area.
 3. Ask the threshold questions in the profile. A threshold can flip
@@ -59,7 +62,7 @@ For a combined project (mixed-use, hospital plus clinic, school plus
 auditorium), load each profile. Then read `references/patterns.md`.
 Check the separation between the uses first. That seam fails most.
 
-## Step 2: load one profile, not all thirty
+## Step 2: load one profile, not all thirty-seven
 
 - Read `references/profiles/<id>.md` for the chosen type only.
 - Or run the lookup script. It reads the same data and can print one
@@ -147,8 +150,8 @@ Rules for the report:
 
 ## Files in this skill
 
-- `references/index.md`: the 30 types, occupancy tendency, separation
-  intensity, scale sensitivity, and aliases.
+- `references/index.md`: the core 30 and appendix 7 types, occupancy
+  tendency, separation intensity, scale sensitivity, and aliases.
 - `references/profiles/<id>.md`: one profile per type, same fields.
 - `references/patterns.md`: the 12 cross-type patterns.
 - `references/occupancy-thresholds.md`: thresholds that flip the

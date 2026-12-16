@@ -1,6 +1,7 @@
 # Hotel (酒店)
 
 - Id: `hotel`
+- Set: core (one of the core 30)
 - Aliases: resort, motel, lodging
 - Occupancy tendency (IBC): R-1. Guest rooms are R-1. Banquet and restaurant parts are A-2, retail is M.
 - Separation intensity: high

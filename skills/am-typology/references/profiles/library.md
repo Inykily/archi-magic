@@ -1,6 +1,7 @@
 # Library (图书馆)
 
 - Id: `library`
+- Set: core (one of the core 30)
 - Aliases: public library, branch library, central library
 - Occupancy tendency (IBC): A-3. A-3. Stack areas carry high floor load.
 - Separation intensity: medium

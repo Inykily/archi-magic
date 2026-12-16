@@ -1,6 +1,7 @@
 # Apartment / Multifamily (公寓 / 多户住宅)
 
 - Id: `apartment-multifamily`
+- Set: core (one of the core 30)
 - Aliases: multifamily, apartment building, residential tower, condominium
 - Occupancy tendency (IBC): R-2. Multifamily housing is R-2.
 - Separation intensity: medium

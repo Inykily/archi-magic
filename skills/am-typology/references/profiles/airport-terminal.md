@@ -1,6 +1,7 @@
 # Airport Terminal (机场航站楼)
 
 - Id: `airport-terminal`
+- Set: core (one of the core 30)
 - Aliases: terminal, airport, concourse
 - Occupancy tendency (IBC): A-3, B, M. Waiting areas are A-3 with B and M mixed in. Aviation security zoning sits on top of occupancy.
 - Separation intensity: extreme

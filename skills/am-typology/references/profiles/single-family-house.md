@@ -1,6 +1,7 @@
 # Single-Family House (独栋住宅)
 
 - Id: `single-family-house`
+- Set: core (one of the core 30)
 - Aliases: house, detached house, villa, residence
 - Occupancy tendency (IBC): R-3. R-3, or the residential code (IRC) where it applies.
 - Separation intensity: low

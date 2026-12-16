@@ -1,7 +1,8 @@
 # Restaurant (餐厅)
 
 - Id: `restaurant`
-- Aliases: cafe, dining, food service, bar
+- Set: core (one of the core 30)
+- Aliases: dining, food service, bar
 - Occupancy tendency (IBC): A-2. A-2 at 50 or more occupants. A small shop can be B.
 - Separation intensity: medium-high
 - Scale sensitivity: medium

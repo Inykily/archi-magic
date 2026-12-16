@@ -1,6 +1,7 @@
 # Data Center (数据中心)
 
 - Id: `data-center`
+- Set: core (one of the core 30)
 - Aliases: datacenter, server farm, colo, colocation
 - Occupancy tendency (IBC): B, S. Occupancy rulings vary by place: B or S tendency, with battery and generator areas as special zones.
 - Separation intensity: high

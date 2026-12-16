@@ -1,6 +1,7 @@
 # Courthouse (法院)
 
 - Id: `courthouse`
+- Set: core (one of the core 30)
 - Aliases: court building, court
 - Occupancy tendency (IBC): A-3, B. Courtrooms A-3, offices B. Holding areas carry I-3 character.
 - Separation intensity: extreme

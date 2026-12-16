@@ -7,21 +7,21 @@ the authority having jurisdiction.
 
 ## Assembly near 50 occupants
 
-- Applies to: restaurant, church, retail, office meeting space
+- Applies to: restaurant, cafe, church, retail, office meeting space
 
 Assembly space at 50 or more occupants is typically an A group (A-2 food, A-3 gathering). Below that line it often falls to B. Ask the occupant count before you name the group.
 
 ## Daycare age near 2.5 years
 
-- Applies to: childcare, church nursery, school
+- Applies to: kindergarten, childcare, church nursery, school
 
-Children above about 2.5 years typically sit in E. At or below 2.5 years, day care typically sits in I-4. Ask the youngest age group first.
+Children above about 2.5 years typically sit in E (the core kindergarten profile). At or below 2.5 years, day care typically sits in I-4 (the appendix childcare profile). Ask the youngest age group first.
 
 ## Assisted living grading
 
-- Applies to: senior living
+- Applies to: senior living (appendix), nursing home (core)
 
-Senior living grades R-4, I-1, or I-2 by headcount and by whether residents can self-evacuate. Wrong grading changes egress, sprinklers, and smoke compartments. Ask care level and self-evacuation together.
+Senior living grades R-4, I-1, or I-2 by headcount and by whether residents can self-evacuate. Skilled nursing sits at I-2 (the core nursing-home profile). Wrong grading changes egress, sprinklers, and smoke compartments. Ask care level and self-evacuation together.
 
 ## Surgery and anesthesia
 
@@ -31,7 +31,7 @@ A clinic with surgery or anesthesia can move from B toward the I-2 boundary and 
 
 ## Inpatient beds
 
-- Applies to: hospital, clinic, senior living
+- Applies to: hospital, clinic, nursing home, senior living
 
 Beds that hold patients overnight move a medical project to I-2 and defend-in-place egress. Outpatient-only projects stay near B.
 
@@ -49,9 +49,9 @@ An open garage meets natural-ventilation openings. An enclosed garage needs mech
 
 ## High-piled storage commodity
 
-- Applies to: warehouse, retail stockroom
+- Applies to: warehouse, supermarket back room, retail stockroom
 
-Warehouse sprinkler design follows the stored commodity class and pile height, not the building shell. Ask what is stored.
+Warehouse and supermarket back-room sprinkler design follows the stored commodity class and pile height, not the building shell. Ask what is stored.
 
 ## Separated against nonseparated mixed use
 

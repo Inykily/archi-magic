@@ -1,6 +1,7 @@
 # Laboratory (实验室)
 
 - Id: `laboratory`
+- Set: core (one of the core 30)
 - Aliases: lab, research laboratory, wet lab
 - Occupancy tendency (IBC): B. B as the base. Chemical quantities past thresholds move to H. Biosafety levels grade separately.
 - Separation intensity: high
