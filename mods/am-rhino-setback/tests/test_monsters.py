@@ -207,3 +207,17 @@ def test_step_is_cheap_for_twelve_monsters(parts):
     for _ in range(100):
         mon.step_monsters(ms, w, cx, 1.0 / 30.0)
     assert (time.time() - t) / 100 < 0.1  # loose: CI runners are slow; catches only a per-frame BFS blowup
+
+
+def test_fleeing_monster_moves_when_far_streets_are_unreachable(parts):
+    # Street rows are not all joined. A flee goal on another row is unreachable, so the
+    # monster must take the best reachable street instead of standing still.
+    city, world, mon = parts["city"], parts["world"], parts["monsters"]
+    c = city.City(seed=1)
+    c.seed_town(24)
+    w = world.World(c)
+    m = mon.Monster(1, "Cantilevix", 345.0, 15.0)
+    assert m.set_state(mon.FLEEING)
+    x0, y0 = m.x, m.y
+    run(mon, [m], w, ctx(car=(345.0, 45.0)), 5.0)
+    assert (m.x, m.y) != (x0, y0)

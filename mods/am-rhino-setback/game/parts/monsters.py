@@ -196,6 +196,8 @@ def _near_building(m, world):
 
 
 def _make_path(m, env, goal):
+    """Path over street plots to goal. True when a path exists. Street rows are not all
+    joined, so a goal on another row can be unreachable: callers try the next goal."""
     cy = env.world.city
     cells = geom.bfs_path(env.blocked(), cy.w, cy.h, cell_of(m.x, m.y), goal)
     m.path = [_centre(c) for c in cells]
@@ -203,6 +205,7 @@ def _make_path(m, env, goal):
         a, b = m.path[0], m.path[1]
         if math.hypot(b[0] - m.x, b[1] - m.y) < math.hypot(b[0] - a[0], b[1] - a[1]):
             m.path.pop(0)
+    return bool(cells)
 
 
 def _follow(m, world, dt, speed):
@@ -243,21 +246,21 @@ def _roam(m, world, env, rng, dt):
             m.path_t = 0.0
     if m.path_t <= 0 or (not m.path and m.dest is None):
         m.path_t = PATH_EVERY + rng.random()
-        goal = None
+        goals = []
         if m.target is not None:
             tc, tr = m.target
             adj = [q for q in ((tc + 1, tr), (tc - 1, tr), (tc, tr + 1), (tc, tr - 1))
                    if q in env.cells()]
-            if adj:
-                goal = min(adj, key=lambda q: abs(q[0] * city.CELL - m.x)
+            goals = sorted(adj, key=lambda q: abs(q[0] * city.CELL - m.x)
                            + abs(q[1] * city.CELL - m.y))
-        if goal is None:
+        if not goals:
             pts = env.points()
-            if pts:
-                goal = cell_of(*rng.choice(pts))
-        m.dest = goal
-        if goal is not None:
-            _make_path(m, env, goal)
+            goals = [cell_of(*rng.choice(pts)) for _ in range(8)] if pts else []
+        m.dest = None
+        for goal in goals:
+            if _make_path(m, env, goal):
+                m.dest = goal
+                break
     if not _follow(m, world, dt, m.speed):
         m.dest = None
 
@@ -272,11 +275,14 @@ def _flee(m, world, env, car, rng, dt, follower):
             pts = [pts[int(i * stride)] for i in range(FLEE_SAMPLE)]
         if pts:
             if car is not None:
-                best = max(pts, key=lambda q: math.hypot(q[0] - car[0], q[1] - car[1])
-                           - 0.5 * math.hypot(q[0] - m.x, q[1] - m.y))
+                ranked = sorted(pts, key=lambda q: math.hypot(q[0] - car[0], q[1] - car[1])
+                                - 0.5 * math.hypot(q[0] - m.x, q[1] - m.y), reverse=True)
             else:
-                best = rng.choice(pts)
-            _make_path(m, env, cell_of(*best))
+                ranked = list(pts)
+                rng.shuffle(ranked)
+            for best in ranked[:16]:
+                if _make_path(m, env, cell_of(*best)):
+                    break
     sp = m.speed * (FOLLOWER_SLOW if follower else 1.0)
     _follow(m, world, dt, sp)
 
