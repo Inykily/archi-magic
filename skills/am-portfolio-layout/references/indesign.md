@@ -11,6 +11,7 @@ Connect and read. Write nothing.
 1. Connect through Windows COM. Use the year of the installed version:
    `New-Object -ComObject InDesign.Application.<year>`
    For example `InDesign.Application.2026`. If the connection fails, ask the user to open InDesign and a document. Do not start a second copy.
+   Do not use `GetActiveObject` to attach to a running copy. It can fail with "Operation unavailable (Exception from HRESULT: 0x800401E3 (MK_E_UNAVAILABLE))" while InDesign runs. Use `New-Object -ComObject` as above.
 2. Run JavaScript (ExtendScript) with `DoScript(<js>, 1246973031)`. The number is the constant for JavaScript.
 3. List these and show them to the user as a table:
    - the document name, its `saved` state and its page count;
