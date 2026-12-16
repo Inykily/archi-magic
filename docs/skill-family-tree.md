@@ -32,6 +32,7 @@ flowchart TB
   end
   subgraph L2["L2 Readers"]
     am_accessibility_plan["am-accessibility-plan"]
+    am_are["am-are"]
     am_area_report["am-area-report"]
     am_family_tools["am-family-tools"]
     am_fill_standards["am-fill-standards"]
@@ -70,6 +71,8 @@ flowchart TB
   am_accessibility_plan -->|findings| am_safe_change
   am_accessibility_plan --> am_pdf_set_compile
   am_adobe_scripting -->|image-set| am_portfolio_layout
+  am_are -->|findings| am_issue_board
+  am_are --> am_study_plan
   am_autocad_scripting --> am_model_health
   am_family_tools --> am_safe_change
   am_fill_standards -->|findings| am_safe_change
@@ -100,6 +103,7 @@ flowchart TB
 |---|---|---|---|---|---|---|
 | `am-accessibility-plan` | L2 | revit | read | - | findings | am-safe-change am-pdf-set-compile |
 | `am-adobe-scripting` | L1 | adobe | write | - | image-set | am-portfolio-layout |
+| `am-are` | L2 | none | read | - | findings | am-issue-board am-study-plan |
 | `am-area-report` | L2 | revit | read | - | findings | - |
 | `am-autocad-draw` | L1 | files | write | - | geometry | - |
 | `am-autocad-scripting` | L1 | autocad | write | - | geometry | am-model-health |
