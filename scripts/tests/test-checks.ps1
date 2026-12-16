@@ -159,16 +159,16 @@ try {
 
     # 5d. Break: a game mod gets a hooks/ folder (a game must run only when the user starts it).
     $t = New-Tree 'm5d'
-    Set-Text (Join-Path $t 'mods\am-rhino-city\hooks\hooks.json') '{ "hooks": {} }'
-    Expect 'break: game mod hooks/ folder -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'mods/am-rhino-city : game mod has a hooks/ folder'
+    Set-Text (Join-Path $t 'mods\am-rhino-setback\hooks\hooks.json') '{ "hooks": {} }'
+    Expect 'break: game mod hooks/ folder -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'mods/am-rhino-setback : game mod has a hooks/ folder'
 
     # 5e. Break: a game mod manifest declares hooks.
     $t = New-Tree 'm5e'
-    $pj = Join-Path $t 'mods\am-rhino-fps\.claude-plugin\plugin.json'
+    $pj = Join-Path $t 'mods\am-rhino-setback\.claude-plugin\plugin.json'
     $man = [IO.File]::ReadAllText($pj) | ConvertFrom-Json
     $man | Add-Member -NotePropertyName hooks -NotePropertyValue './hooks/hooks.json'
     Set-Text $pj ($man | ConvertTo-Json -Depth 10)
-    Expect 'break: game mod manifest declares hooks -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "mods/am-rhino-fps : game mod plugin\.json declares 'hooks'"
+    Expect 'break: game mod manifest declares hooks -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "mods/am-rhino-setback : game mod plugin\.json declares 'hooks'"
 
     # 6. Break: a skill exists in two places (root skills/ and plugins/*/skills/).
     $t = New-Tree 'm6'
