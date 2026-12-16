@@ -1,0 +1,803 @@
+{
+  "ca_tasks": [
+    {
+      "architect_does": "Hold the preconstruction meeting. Set communication and submittal steps. Help review the schedule of values. Start the submittal log.",
+      "duty": "Preconstruction and start of work",
+      "forms": [
+        "G712"
+      ],
+      "id": "CA01",
+      "issued_by": "Architect leads and records the meeting."
+    },
+    {
+      "architect_does": "Review shop drawings, product data, and samples for design intent. Mark an action on each one. Do not review construction means and methods. Record each date.",
+      "duty": "Submittals",
+      "forms": [
+        "G712"
+      ],
+      "id": "CA02",
+      "issued_by": "Contractor submits. Architect reviews and marks the action."
+    },
+    {
+      "architect_does": "Explain the contract documents in writing. Record each date. Note if price or time may change. If it may, use the change path.",
+      "duty": "Requests for information (RFIs)",
+      "forms": [],
+      "id": "CA03",
+      "issued_by": "Contractor asks. Architect answers. There is no core G form for an RFI."
+    },
+    {
+      "architect_does": "Visit the site at times that fit the stage of work. See progress and quality. Check if the work is in general accord with the contract documents. Write a field report with photos and open items.",
+      "duty": "Site observation",
+      "forms": [
+        "G711"
+      ],
+      "id": "CA04",
+      "issued_by": "Architect issues the field report."
+    },
+    {
+      "architect_does": "Issue a minor change or an added explanation. Use this only when price and time do not change.",
+      "duty": "Minor changes and added instructions",
+      "forms": [
+        "G710"
+      ],
+      "id": "CA05",
+      "issued_by": "Architect issues it."
+    },
+    {
+      "architect_does": "Ask the contractor for the price and time effect of a possible change. This is not an instruction to build.",
+      "duty": "Price a possible change",
+      "forms": [
+        "G709"
+      ],
+      "id": "CA06",
+      "issued_by": "Architect issues it. Contractor prices it."
+    },
+    {
+      "architect_does": "Check the scope and the design intent. Confirm the price and time change. Get all signatures before the change is in force.",
+      "duty": "Agreed change orders",
+      "forms": [
+        "G701"
+      ],
+      "id": "CA07",
+      "issued_by": "Owner, Contractor, and Architect sign."
+    },
+    {
+      "architect_does": "Issue a directive when work must go on but price or time is not agreed. Set the price later by the contract process.",
+      "duty": "Change work before price is agreed",
+      "forms": [
+        "G714"
+      ],
+      "id": "CA08",
+      "issued_by": "Owner and Architect sign. Contractor does the work."
+    },
+    {
+      "architect_does": "Check the contractor application against work you have seen and the line items. Certify the amount due, with retainage held back. Or write why you reduce the amount.",
+      "duty": "Certify payment",
+      "forms": [
+        "G702",
+        "G703"
+      ],
+      "id": "CA09",
+      "issued_by": "Contractor applies. Architect certifies. Owner pays."
+    },
+    {
+      "architect_does": "Check the work near substantial completion. List work that is not done or not correct. Track each item to close. The contractor checks its own work first.",
+      "duty": "Punch list",
+      "forms": [
+        "G704"
+      ],
+      "id": "CA10",
+      "issued_by": "Contractor gives a first list. Architect checks and adds items."
+    },
+    {
+      "architect_does": "Check the work. Set the date. Set the time to finish the remaining work. Confirm use of the building and insurance steps.",
+      "duty": "Substantial completion",
+      "forms": [
+        "G704"
+      ],
+      "id": "CA11",
+      "issued_by": "Architect prepares it. Owner, Contractor, and Architect confirm it."
+    },
+    {
+      "architect_does": "Collect warranties, operation and maintenance manuals, record documents, affidavits, lien releases, and surety consent. Confirm the punch list is closed.",
+      "duty": "Closeout documents",
+      "forms": [
+        "G706",
+        "G706A",
+        "G707",
+        "G707A"
+      ],
+      "id": "CA12",
+      "issued_by": "Contractor gives affidavits. Surety gives consent. Architect reviews."
+    },
+    {
+      "architect_does": "Confirm the contract is fully done and closeout is complete. Issue the final certificate for payment.",
+      "duty": "Final completion and final payment",
+      "forms": [
+        "G702",
+        "G703"
+      ],
+      "id": "CA13",
+      "issued_by": "Contractor applies. Architect certifies. Owner pays the balance."
+    }
+  ],
+  "copyright": "This skill holds knowledge, structure, selection logic, and check points only. It does not copy AIA contract text. AIA Contract Documents are copyrighted standard forms. Buy a license to use a form, and read the licensed text itself.",
+  "disclaimer": "This is not legal advice. It is general knowledge for internal learning and checklist use. Ask a licensed attorney and an insurance broker to review the actual contract text and all supplementary conditions before you sign.",
+  "edition_note": "Check the current AIA list to confirm the edition year before you use a form. This is most important for the design-build family. Sources disagree on its current edition. Do not rely on a year written here for that family.",
+  "forms": [
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "B101",
+      "pricing": "n/a",
+      "purpose": "Flagship owner-architect agreement. Basic services from schematic design to construction administration. It works with A201.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "B102",
+      "pricing": "n/a",
+      "purpose": "Owner-architect terms with no predefined scope. Add a separate scope-of-services document. Use it for special or narrow services.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "B103",
+      "pricing": "n/a",
+      "purpose": "Owner-architect agreement for a large or complex project. It assumes the owner hires cost and schedule help. It can fit fast-track or phased work.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "B104",
+      "pricing": "n/a",
+      "purpose": "Abbreviated owner-architect agreement for a project of medium size and limited scope. It works with A104.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "small-projects",
+      "id": "B105",
+      "pricing": "n/a",
+      "purpose": "Short owner-architect form for a small house or a small commercial project. Basic services and terms are short.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "cm-adviser"
+      ],
+      "edition": "2019",
+      "family": "cm-adviser",
+      "id": "B132",
+      "pricing": "n/a",
+      "purpose": "Owner-architect agreement when a construction manager is an adviser only. It works with A132, A232, and C132.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "cm-constructor"
+      ],
+      "edition": "2019",
+      "family": "cm-constructor",
+      "id": "B133",
+      "pricing": "n/a",
+      "purpose": "Owner-architect agreement when a construction manager is also the constructor. It works with A133 or A134 and with A201.",
+      "series": "B",
+      "signatories": "Owner + Architect"
+    },
+    {
+      "delivery": [
+        "design-build"
+      ],
+      "edition": "verify-current",
+      "family": "design-build",
+      "id": "B141",
+      "pricing": "n/a",
+      "purpose": "Design-builder and architect agreement for a traditional design-build project. The architect works for the design-builder, not for the owner. Check the current AIA list to confirm the edition and the form number.",
+      "series": "B",
+      "signatories": "Design-Builder + Architect"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "A101",
+      "pricing": "stipulated-sum",
+      "purpose": "Owner-contractor agreement for a stipulated sum (a fixed price). It refers to A201. It has an exhibit for insurance and bonds.",
+      "series": "A",
+      "signatories": "Owner + Contractor"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "A102",
+      "pricing": "cost-plus-gmp",
+      "purpose": "Owner-contractor agreement for cost of the work plus a fee, with a guaranteed maximum price (GMP). It refers to A201.",
+      "series": "A",
+      "signatories": "Owner + Contractor"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "A103",
+      "pricing": "cost-plus-no-gmp",
+      "purpose": "Owner-contractor agreement for cost of the work plus a fee, with no GMP. Use it when the cost is not fixed at the start. It refers to A201.",
+      "series": "A",
+      "signatories": "Owner + Contractor"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "A104",
+      "pricing": "stipulated-sum or cost-plus",
+      "purpose": "Abbreviated owner-contractor agreement for limited scope. It has short general conditions in the form. It does not need A201.",
+      "series": "A",
+      "signatories": "Owner + Contractor"
+    },
+    {
+      "delivery": [
+        "design-bid-build"
+      ],
+      "edition": "2017",
+      "family": "small-projects",
+      "id": "A105",
+      "pricing": "stipulated-sum",
+      "purpose": "Short owner-contractor form for a small, simple commercial or house project. The price is a stipulated sum.",
+      "series": "A",
+      "signatories": "Owner + Contractor"
+    },
+    {
+      "delivery": [
+        "cm-adviser"
+      ],
+      "edition": "2019",
+      "family": "cm-adviser",
+      "id": "A132",
+      "pricing": "stipulated-sum or cost-plus",
+      "purpose": "Owner-contractor agreement for the CM as adviser family. It works with A232.",
+      "series": "A",
+      "signatories": "Owner + Contractor"
+    },
+    {
+      "delivery": [
+        "cm-constructor"
+      ],
+      "edition": "2019",
+      "family": "cm-constructor",
+      "id": "A133",
+      "pricing": "cost-plus-gmp",
+      "purpose": "Owner and CM as constructor agreement. Cost plus a fee, with a GMP. It covers preconstruction advice and construction. It works with A201 and B133.",
+      "series": "A",
+      "signatories": "Owner + CM as Constructor"
+    },
+    {
+      "delivery": [
+        "cm-constructor"
+      ],
+      "edition": "2019",
+      "family": "cm-constructor",
+      "id": "A134",
+      "pricing": "cost-plus-no-gmp",
+      "purpose": "Owner and CM as constructor agreement. Cost plus a fee, with no GMP. It works with A201 and B133.",
+      "series": "A",
+      "signatories": "Owner + CM as Constructor"
+    },
+    {
+      "delivery": [
+        "design-build"
+      ],
+      "edition": "verify-current",
+      "family": "design-build",
+      "id": "A141",
+      "pricing": "as agreed in the form",
+      "purpose": "Owner and design-builder agreement for a traditional design-build project. One party does design and construction. The owner signs one main contract. Check the current AIA list to confirm the edition.",
+      "series": "A",
+      "signatories": "Owner + Design-Builder"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "A201",
+      "pricing": "n/a",
+      "purpose": "General Conditions of the Contract for Construction. It sets roles, payment, changes, claims, and completion rules. A101, A102, A103, and A401 refer to it. B101 and B103 work with it.",
+      "series": "A",
+      "signatories": "No separate signature. Other agreements refer to it."
+    },
+    {
+      "delivery": [
+        "cm-adviser"
+      ],
+      "edition": "2019",
+      "family": "cm-adviser",
+      "id": "A232",
+      "pricing": "n/a",
+      "purpose": "General Conditions for the CM as adviser family. It works with A132, B132, and C132.",
+      "series": "A",
+      "signatories": "No separate signature. Other agreements refer to it."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "A401",
+      "pricing": "as agreed in the form",
+      "purpose": "Contractor and subcontractor agreement. It works with the conventional family.",
+      "series": "A",
+      "signatories": "Contractor + Subcontractor"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2020",
+      "family": "procurement",
+      "id": "A305",
+      "pricing": "n/a",
+      "purpose": "Contractor qualification statement for bidding or prequalification. Use the main page with at least one exhibit. Use it before you sign a construction contract. It is not a construction contract.",
+      "series": "A",
+      "signatories": "Contractor issues it under oath. The contractor gives it to the owner."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "conventional",
+      "id": "C401",
+      "pricing": "n/a",
+      "purpose": "Architect and consultant agreement. It aligns the consultant duties with the architect duties to the owner.",
+      "series": "C",
+      "signatories": "Architect + Consultant"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2018",
+      "family": "conventional",
+      "id": "C402",
+      "pricing": "n/a",
+      "purpose": "Architect and consultant agreement for special services.",
+      "series": "C",
+      "signatories": "Architect + Consultant"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2015",
+      "family": "general",
+      "id": "C103",
+      "pricing": "n/a",
+      "purpose": "Owner and consultant agreement with no predefined scope. The owner hires the consultant direct.",
+      "series": "C",
+      "signatories": "Owner + Consultant"
+    },
+    {
+      "delivery": [
+        "cm-adviser"
+      ],
+      "edition": "2019",
+      "family": "cm-adviser",
+      "id": "C132",
+      "pricing": "n/a",
+      "purpose": "Owner and CM as adviser agreement. The CM gives advice and coordination. The CM does not do the construction.",
+      "series": "C",
+      "signatories": "Owner + CM as Adviser"
+    },
+    {
+      "delivery": [
+        "design-build"
+      ],
+      "edition": "verify-current",
+      "family": "design-build",
+      "id": "C141",
+      "pricing": "n/a",
+      "purpose": "Owner and consultant agreement for a design-build project. Check the current AIA list to confirm the edition.",
+      "series": "C",
+      "signatories": "Owner + Consultant"
+    },
+    {
+      "delivery": [
+        "design-build"
+      ],
+      "edition": "verify-current",
+      "family": "design-build",
+      "id": "C441",
+      "pricing": "n/a",
+      "purpose": "Architect and consultant agreement for a design-build project. Check the current AIA list to confirm the edition.",
+      "series": "C",
+      "signatories": "Architect + Consultant"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "contract-administration",
+      "id": "G701",
+      "pricing": "n/a",
+      "purpose": "Change Order. It records an agreed change to the work, the price, or the time.",
+      "series": "G",
+      "signatories": "Owner + Contractor + Architect"
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1992",
+      "family": "contract-administration",
+      "id": "G702",
+      "pricing": "n/a",
+      "purpose": "Application and Certificate for Payment. It is the payment summary and the architect certificate.",
+      "series": "G",
+      "signatories": "Contractor applies. Architect certifies. Owner pays."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1992",
+      "family": "contract-administration",
+      "id": "G703",
+      "pricing": "n/a",
+      "purpose": "Continuation Sheet. It lists each part of the work, the amount done, stored materials, and the balance.",
+      "series": "G",
+      "signatories": "Contractor fills it in with G702."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "contract-administration",
+      "id": "G704",
+      "pricing": "n/a",
+      "purpose": "Certificate of Substantial Completion. It sets the date and the time to finish the remaining work.",
+      "series": "G",
+      "signatories": "Architect prepares it. Owner, Contractor, and Architect confirm it."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1994",
+      "family": "contract-administration",
+      "id": "G706",
+      "pricing": "n/a",
+      "purpose": "Contractor affidavit about debts and claims at closeout.",
+      "series": "G",
+      "signatories": "Contractor issues it under oath."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1994",
+      "family": "contract-administration",
+      "id": "G706A",
+      "pricing": "n/a",
+      "purpose": "Contractor affidavit about release of liens at closeout.",
+      "series": "G",
+      "signatories": "Contractor issues it under oath."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1994",
+      "family": "contract-administration",
+      "id": "G707",
+      "pricing": "n/a",
+      "purpose": "Surety consent to final payment.",
+      "series": "G",
+      "signatories": "Surety gives consent."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1994",
+      "family": "contract-administration",
+      "id": "G707A",
+      "pricing": "n/a",
+      "purpose": "Surety consent to a reduction in, or a partial release of, retainage.",
+      "series": "G",
+      "signatories": "Surety gives consent."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2018",
+      "family": "contract-administration",
+      "id": "G709",
+      "pricing": "n/a",
+      "purpose": "Proposal Request. It asks for the price and time effect of a possible change. It is not an instruction to build.",
+      "series": "G",
+      "signatories": "Architect issues it. Contractor prices it."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "contract-administration",
+      "id": "G710",
+      "pricing": "n/a",
+      "purpose": "Architect Supplemental Instructions. Use it for a minor change with no price or time change.",
+      "series": "G",
+      "signatories": "Architect issues it."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2018",
+      "family": "contract-administration",
+      "id": "G711",
+      "pricing": "n/a",
+      "purpose": "Architect Field Report. It records what the architect saw on site.",
+      "series": "G",
+      "signatories": "Architect issues it."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "1972",
+      "family": "contract-administration",
+      "id": "G712",
+      "pricing": "n/a",
+      "purpose": "Shop Drawing and Sample Record. It is a log of submittals and actions.",
+      "series": "G",
+      "signatories": "Architect keeps the record."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor"
+      ],
+      "edition": "2017",
+      "family": "contract-administration",
+      "id": "G714",
+      "pricing": "n/a",
+      "purpose": "Construction Change Directive. It tells the contractor to do changed work before the price or time is agreed.",
+      "series": "G",
+      "signatories": "Owner + Architect sign it. Contractor does the work."
+    }
+  ],
+  "red_flags": [
+    {
+      "check": "Is there a limitation of liability? Does the limit fit the fee and the insurance limit? Do exceptions remove the limit in practice?",
+      "group": "Liability and insurance",
+      "id": "RF01",
+      "title": "No limit on liability"
+    },
+    {
+      "check": "Does the text keep the usual skill and care of similar architects? Or does it ask for the highest standard, no errors, no change orders, or a guaranteed budget or date? A guarantee is often not insurable.",
+      "group": "Liability and insurance",
+      "id": "RF02",
+      "title": "Standard of care is raised to a guarantee"
+    },
+    {
+      "check": "Must the architect defend the owner against third-party claims? Must the architect pay legal costs before fault is decided? Professional liability insurance often does not cover a defend duty that a contract adds.",
+      "group": "Liability and insurance",
+      "id": "RF03",
+      "title": "Duty to defend the owner"
+    },
+    {
+      "check": "Is indemnity limited to third-party harm from the architect fault? Does it cover the owner fault, or first-party loss, or all loss in whole or in part?",
+      "group": "Liability and insurance",
+      "id": "RF04",
+      "title": "Indemnity goes past the architect fault"
+    },
+    {
+      "check": "Do both sides waive consequential damages, such as lost rent or lost profit? Is the waiver one-sided, or gone?",
+      "group": "Liability and insurance",
+      "id": "RF05",
+      "title": "Consequential damages waiver is removed"
+    },
+    {
+      "check": "Can you buy each type, limit, and period that the text asks for? Does it ask to add the owner to professional liability insurance? That is often not possible.",
+      "group": "Liability and insurance",
+      "id": "RF06",
+      "title": "Insurance you cannot buy"
+    },
+    {
+      "check": "Are basic services and additional services separate? Who hires each consultant? Are site visits counted?",
+      "group": "Scope and fee",
+      "id": "RF07",
+      "title": "Scope boundary is not clear"
+    },
+    {
+      "check": "How is the fee set? When is each invoice due? Is there interest on late payment? Can the architect stop work if the owner does not pay? How are reimbursable costs handled?",
+      "group": "Scope and fee",
+      "id": "RF08",
+      "title": "Payment terms are weak"
+    },
+    {
+      "check": "Must the design stay in budget? Must the architect redesign for free if bids are high? Who carries market price rises?",
+      "group": "Scope and fee",
+      "id": "RF09",
+      "title": "Budget guarantee"
+    },
+    {
+      "check": "Are design dates and reply times for RFIs and submittals possible? Does a delay penalty fit the fee?",
+      "group": "Scope and fee",
+      "id": "RF10",
+      "title": "Schedule duty you cannot meet"
+    },
+    {
+      "check": "Who owns the copyright in the drawings, model, and specifications? What use does the owner get? Can the owner reuse the design or give it to others? Does the license start before full payment? Can the architect show the work in a portfolio?",
+      "group": "Intellectual property",
+      "id": "RF11",
+      "title": "Copyright and license"
+    },
+    {
+      "check": "What model format must you give? Who can rely on the model, and for what? Who is responsible after others change the model?",
+      "group": "Intellectual property",
+      "id": "RF12",
+      "title": "Electronic files and BIM"
+    },
+    {
+      "check": "Can the owner end the contract for convenience? What fee is due then? Can the architect end or suspend the work if the owner does not pay or breaks the contract?",
+      "group": "Termination and disputes",
+      "id": "RF13",
+      "title": "Termination terms"
+    },
+    {
+      "check": "How long can work stop? Is there a fee to restart? Can the architect end the contract after a long stop?",
+      "group": "Termination and disputes",
+      "id": "RF14",
+      "title": "Suspension terms"
+    },
+    {
+      "check": "Is mediation first? Then arbitration or court? Where, and under which law? Is there a jury trial waiver? How do claim time limits fit the law?",
+      "group": "Termination and disputes",
+      "id": "RF15",
+      "title": "Dispute path"
+    },
+    {
+      "check": "Is the architect the Initial Decision Maker for claims? Is the pay clear? Is the neutral process clear?",
+      "group": "Termination and disputes",
+      "id": "RF16",
+      "title": "Initial Decision Maker role"
+    },
+    {
+      "check": "Do the B form, the A form, the general conditions, and C401 come from one family? Do the edition years work together? Do supplementary conditions conflict with the main form? Which text wins in a conflict?",
+      "group": "Family and process",
+      "id": "RF17",
+      "title": "Forms do not match as a family"
+    },
+    {
+      "check": "Have you read each document that the contract refers to? Does a prime agreement pass duties to you that go past the B form?",
+      "group": "Family and process",
+      "id": "RF18",
+      "title": "Text you have not read is part of the contract"
+    },
+    {
+      "check": "Does C401 pass the same standard, insurance, indemnity, and copyright duties to each consultant? Have you checked each consultant insurance limit?",
+      "group": "Family and process",
+      "id": "RF19",
+      "title": "Consultant flow-down is not equal"
+    },
+    {
+      "check": "Is the owner legal entity correct? Can the signer bind that entity? Is the architect licensed entity correct?",
+      "group": "Family and process",
+      "id": "RF20",
+      "title": "Wrong party or wrong signer"
+    }
+  ],
+  "sources": [
+    {
+      "title": "AIA: all current contract documents by series",
+      "url": "https://learn.aiacontracts.com/contract-doc-pages/82156-list-of-all-current-aia-contract-documents/"
+    },
+    {
+      "title": "AIA: conventional (A201) family, design bid build",
+      "url": "https://learn.aiacontracts.com/contract-doc-pages/27141-conventional-a201-family-design-bid-build/"
+    },
+    {
+      "title": "AIA: A-series owner and contractor agreements",
+      "url": "https://learn.aiacontracts.com/contract-doc-pages/71126-a-series-ownercontractor-agreements/"
+    },
+    {
+      "title": "AIA: B-series owner and architect agreements",
+      "url": "https://learn.aiacontracts.com/contract-doc-pages/71171-b-series-ownerarchitect-agreements/"
+    },
+    {
+      "title": "AIA: G-series contract administration forms",
+      "url": "https://learn.aiacontracts.com/contract-doc-pages/71176-g-series-contract-administration-and-project-management-forms/"
+    },
+    {
+      "title": "AIA: contract relationship diagrams",
+      "url": "https://help.aiacontracts.com/hc/en-us/articles/1500009275822-Contract-Relationship-Diagrams"
+    },
+    {
+      "title": "AIA: guide to architect contracts",
+      "url": "https://learn.aiacontracts.com/guides/architects-contracts-guide/"
+    }
+  ],
+  "sources_checked": "2026-12-16"
+}
