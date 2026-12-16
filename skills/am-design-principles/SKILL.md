@@ -219,6 +219,10 @@ Override a threshold in the input, never by editing the script.
 - Keep client, office, and project information out of example inputs.
   This repository is public. Use neutral names such as hall and gallery.
 
+## Hand-off
+
+After the report, write one `findings` hand-off. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
+
 ## House rules (all am-* skills)
 
 - Write to the user in the language set in am-welcome (`language` in `%LOCALAPPDATA%\archi-magic\settings.json`); with no setting, write English. English follows ASD-STE100 Simplified Technical English, and other languages use the same style: short sentences (max 20 words for instructions, 25 for descriptions), active voice, one instruction in each sentence that starts with the verb, one word for one meaning, and each technical term explained the first time, because many users are architects, not programmers. Code, file names, tool names, commands, error text and everything you post to GitHub stay in English (the repository is public).

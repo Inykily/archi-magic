@@ -28,6 +28,7 @@ REFERENCE_FILES = {
     "ordering-principles.md", "space-organization.md", "circulation.md",
     "proportion-scale.md", "form.md", "construction-systems.md",
     "drawing-review.md", "terminology-taxonomy.md", "sources.md",
+    "handoff.md",
 }
 
 
