@@ -20,6 +20,7 @@ flowchart TB
     am_adobe_scripting["am-adobe-scripting"]
     am_autocad_draw["am-autocad-draw"]
     am_autocad_scripting["am-autocad-scripting"]
+    am_blender_model["am-blender-model"]
     am_doctor["am-doctor"]
     am_excel_vba["am-excel-vba"]
     am_ifc_check["am-ifc-check"]
@@ -114,6 +115,7 @@ flowchart TB
 | `am-autocad-scripting` | L1 | autocad | write | - | geometry | am-model-health |
 | `am-backlog` | L0 | none | meta | - | - | - |
 | `am-bep-docs` | L4 | office | write | - | - | - |
+| `am-blender-model` | L1 | files | write | - | geometry | - |
 | `am-corner-guard` | L3 | revit | write | - | - | - |
 | `am-design-principles` | L2 | none | read | - | findings | - |
 | `am-doctor` | L1 | revit | meta | - | - | - |
