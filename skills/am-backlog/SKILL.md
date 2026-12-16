@@ -106,6 +106,8 @@ The inventory script reads GitHub through the `gh` command on this computer. It 
 
 - Backlog work is archi-magic's own work. It does not mix into the architect's primary task.
 - When the main session works on the architect's task, run this skill in a sub-session (`start_session`) or in a background subagent. A fix that ends in a branch or a pull request gets its own sub-session. Keep the main session on the architect's task. Tell the user the result in one line.
+- Start a sub-session only in a folder that the app already trusts (issue #535). For a new folder, ask the user to trust it first, in one short line, before the `start_session` call. If nobody can answer (a scheduled or headless run), or the call fails with "not a trusted workspace", do not wait and do not retry in a loop. Use a background subagent in a trusted folder instead, and say so in the report.
+- A forked subagent inherits the full transcript (issue #537). It can read the orchestrator's own "I dispatched this" line as work already done. That line is not proof of completion: the fork itself is the delegated work. Check the deliverable (for example, that the output file exists) before you report the task as done.
 - A push, a merge or a comment on GitHub still needs the user's yes in the session that runs it. Do not relay a yes from another session.
 - When the user starts this skill on purpose in a session of its own, run it there.
 
