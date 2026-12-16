@@ -134,6 +134,7 @@ The output markdown has a not-legal-advice head, the recommended forms with reas
 - `references/risk-allocation.md` holds risk allocation and A201 mechanisms.
 - `references/red-flags.md` holds the pre-signing check list.
 - `references/ca-duties.md` holds CA duties with G forms.
+- `references/handoff.md` holds the hand-off steps.
 
 If the data file and a reference disagree, stop and report the mismatch. Do not pick one in silence. Tests guard the counts and the disclaimer.
 
@@ -154,6 +155,10 @@ End each answer with three lines, in your own short form:
 1. This is not legal advice.
 2. Ask a lawyer and an insurance broker to review the actual text before you sign.
 3. Check the current AIA list for the edition of each form.
+
+## Hand-off
+
+After the answer, write one `findings` hand-off. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
 
 ## House rules (all am-* skills)
 
