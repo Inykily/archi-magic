@@ -41,6 +41,16 @@ function Get-TreeCounts([string]$root) {
     # check-version-bump counts the root manifest, every mod and every plugin.
     return @{ Mods = $mods.Count; Plugins = $plugins.Count; Game = $game.Count; All = 1 + $mods.Count + $plugins.Count }
 }
+# The game mod that break cases 5d and 5e change: the first mod (by folder name) in the copied tree
+# with a game/ folder and a manifest, the same rule as check-skills. No fixed folder name, so a
+# renamed or replaced game mod keeps the cases working (issue #360).
+function Get-GameMod([string]$root) {
+    $g = @(Get-ChildItem (Join-Path $root 'mods') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'game')) -and (Test-Path -LiteralPath (Join-Path $_.FullName '.claude-plugin\plugin.json')) } |
+        Sort-Object Name)
+    if ($g.Count -eq 0) { throw "No game mod in $root\mods (a mods/* folder with game/ and .claude-plugin/plugin.json). Break cases 5d and 5e need one." }
+    return $g[0].Name
+}
 function Expect([string]$name, $r, [bool]$wantRed, [string]$pattern) {
     $script:Cases++
     $red = $r.Code -ne 0
@@ -159,16 +169,18 @@ try {
 
     # 5d. Break: a game mod gets a hooks/ folder (a game must run only when the user starts it).
     $t = New-Tree 'm5d'
-    Set-Text (Join-Path $t 'mods\am-rhino-setback\hooks\hooks.json') '{ "hooks": {} }'
-    Expect 'break: game mod hooks/ folder -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'mods/am-rhino-setback : game mod has a hooks/ folder'
+    $gm = Get-GameMod $t
+    Set-Text (Join-Path $t "mods\$gm\hooks\hooks.json") '{ "hooks": {} }'
+    Expect "break: game mod hooks/ folder ($gm) -> red" (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true ('mods/{0} : game mod has a hooks/ folder' -f [regex]::Escape($gm))
 
     # 5e. Break: a game mod manifest declares hooks.
     $t = New-Tree 'm5e'
-    $pj = Join-Path $t 'mods\am-rhino-setback\.claude-plugin\plugin.json'
+    $gm = Get-GameMod $t
+    $pj = Join-Path $t "mods\$gm\.claude-plugin\plugin.json"
     $man = [IO.File]::ReadAllText($pj) | ConvertFrom-Json
-    $man | Add-Member -NotePropertyName hooks -NotePropertyValue './hooks/hooks.json'
+    $man | Add-Member -NotePropertyName hooks -NotePropertyValue './hooks/hooks.json' -Force
     Set-Text $pj ($man | ConvertTo-Json -Depth 10)
-    Expect 'break: game mod manifest declares hooks -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "mods/am-rhino-setback : game mod plugin\.json declares 'hooks'"
+    Expect "break: game mod manifest declares hooks ($gm) -> red" (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true ("mods/{0} : game mod plugin\.json declares 'hooks'" -f [regex]::Escape($gm))
 
     # 6. Break: a skill exists in two places (root skills/ and plugins/*/skills/).
     $t = New-Tree 'm6'
