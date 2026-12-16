@@ -207,6 +207,7 @@ Optional add-ons, installed only when the user needs them:
 | Revit API question, "does Revit 20xx have ..." | `am-revit-api-docs` | If connected to that Revit year, `lookup_revit_api`; else search the installed `RevitAPI.xml` for the user's year |
 | pyRevit question, bundles, output window, CLI | `am-pyrevit-docs` | If connected, `lookup_pyrevit_api`; else search the docs index, then confirm in the installed source |
 | "grill me", stress-test a plan | `am-grilling` (user command: `/am-grill-me`) | Start the interview rounds |
+| "which division", "what division is this in", "MasterFormat division for this", "which spec section", "classify this keynote" | `am-masterformat` | Classify by work result with the keyword script; give alternates and the deciding question on a boundary, abstain when nothing decides, never output a reserved division |
 | "rename types", "clean up type names", "naming standards", "standardize type names" | `am-naming-standards` | Inventory first, settle the global rules for all categories and get sign-off, then build the approved rename table; the apply itself goes through `am-safe-change` |
 | "fix my Excel macro", a VBA compile error, "show the VBA code in this workbook" | `am-excel-vba` | Ask for the workbook path; dump and scan the code without Excel (read only); show the edit as a diff; apply only to a new copy after the user says yes |
 | plan, debug, test, review code (general) | `superpowers` skills | Follow those skills |
@@ -301,6 +302,7 @@ Logs: archi-magic writes one JSON line per event to `%LOCALAPPDATA%\archi-magic\
 | `am-grill-me` | Type `/am-grill-me` to have Claude interview you hard about a plan until nothing is left assumed. Adapted from Matt Pocock's MIT-licensed [skills](https://github.com/mattpocock/skills). |
 | `am-grilling` | The interview method behind `am-grill-me`. It also starts when you say "grill me". Adapted from Matt Pocock (MIT). |
 | `am-naming-standards` | Settles one naming rule set for all categories first, then renames: inventory, global rules with user sign-off, an approved rename table, a view and schedule filter scan, guarded deletes, and reference-view label updates. The approved table goes through `am-safe-change`. Ask "rename types" or "clean up type names". |
+| `am-masterformat` | Classifies a work item, product, keynote, or schedule line into a CSI MasterFormat division. It holds the 50-division map (35 assigned, 15 reserved), common section examples, drawing-to-spec links, sixteen boundary cases with their deciding questions, and a keyword classifier script that abstains instead of a guess. Ask "which division is a curtain wall in?". |
 | `am-excel-vba` | Reads the VBA macros in an Excel macro workbook (for example a keynote master or a sheet list) without Excel and without extra packages. It finds likely undeclared variables, shows each code edit as a diff, and applies an approved edit to a new copy, never to your file. It never changes Excel security settings. Ask "fix my Excel macro". |
 
 ### Mods
