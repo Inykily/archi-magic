@@ -104,6 +104,9 @@ def profile_markdown(profile, scale=None, field=None):
         lines.append("- Floor to floor: " + range_text(structure.get("floor_to_floor_m")))
         lines.append("- Grid: " + range_text(structure.get("grid_m")))
         lines.append("- Notes: " + structure["notes"])
+        if structure.get("range_strength"):
+            lines.append("- Range strength: {}. {}".format(
+                structure["range_strength"], structure.get("range_basis", "")))
         lines.append("")
     if want("code"):
         lines.append("## Code watch points")

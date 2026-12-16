@@ -133,3 +133,17 @@ class SkillDocTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEditionCheck20261216(unittest.TestCase):
+    def test_div40_2026_title(self):
+        data = json.loads((SKILL_DIR / "data" / "keyword-map.json").read_text(encoding="utf-8"))
+        div40 = [d for d in data["divisions"] if d["division"] == "40"][0]
+        self.assertEqual(div40["name_en"], "Process Integration")
+        self.assertIn("Dynamic Standards", data["edition_basis"])
+    def test_corrected_section_examples(self):
+        text = (SKILL_DIR / "references" / "section-examples.md").read_text(encoding="utf-8")
+        for good in ("34 41 13", "42 20 00", "44 10 00", "46 43 00", "48 14 00"):
+            self.assertIn(good, text)
+        for bad in ("42 41 00", "44 46 00", "48 17 00"):
+            self.assertNotIn(bad, text)

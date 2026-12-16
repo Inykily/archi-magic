@@ -56,6 +56,7 @@ Use at least four streams. Separate public lifts, bed lifts, and soiled or servi
 - Floor to floor: 4.3 to 4.9 m (typical range)
 - Grid: 7 to 9 m (typical range)
 - Notes: Operating and imaging floors run higher. Align the grid with the ward module and the OR clear space. Imaging and microscope floors need load and vibration control. Services in the ceiling drive the floor height.
+- Range strength: spot-checked. Hospital floor-to-floor 14-16 ft in public floor-height guides; grid 7.2-8.4 m in a structural-grid table. Interstitial hospitals run higher.
 
 ## Code watch points
 

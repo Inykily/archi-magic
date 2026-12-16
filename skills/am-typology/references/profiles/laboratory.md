@@ -54,6 +54,7 @@ People: write-up, gowning or PPE, lab. Materials: receiving, storage, lab, waste
 - Floor to floor: 4.5 to 5.5 m (typical range)
 - Grid: varies; see notes
 - Notes: Lab module width is typically 3.2 to 3.4 m: two bench rows plus aisle. Ducts and exhaust fill the ceiling zone. Control floor vibration for microscopes and precision instruments. Make the grid divide the module.
+- Range strength: spot-checked. University laboratory guidelines: floor-to-floor 14 ft 8 in minimum, 16 ft preferred, planning module 10 ft 8 in (3.25 m); WBDG module about 10 ft 6 in.
 
 ## Code watch points
 

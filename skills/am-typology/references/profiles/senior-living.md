@@ -50,9 +50,10 @@ Resident daily loop: unit, dining, activity; short, step-free, with rest seats o
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 3.0 to 3.4 m (typical range)
+- Floor to floor: 3 to 3.4 m (typical range)
 - Grid: varies; see notes
 - Notes: Residential floors run 3.0 to 3.4 m. Corridors run wider than apartments for two wheelchairs plus handrails, typically 1.8 to 2.4 m. Units repeat; bathrooms are fully accessible.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

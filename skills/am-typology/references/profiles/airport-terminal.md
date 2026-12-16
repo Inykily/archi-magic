@@ -52,6 +52,7 @@ Landside (public) to airside or sterile zone is one controlled, one-way boundary
 - Floor to floor: 5 to 7 m (typical range)
 - Grid: varies; see notes
 - Notes: Long-span roof, tens of metres. Baggage conveyors and service layers drive floor height. Keep columns clear of check-in islands, screening lanes, and claim carousels.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

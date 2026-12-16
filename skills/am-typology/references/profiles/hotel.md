@@ -49,9 +49,10 @@ Guest and service systems run apart: guest lifts and corridors against service l
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 3.0 to 3.4 m (typical range)
+- Floor to floor: 3 to 3.4 m (typical range)
 - Grid: varies; see notes
 - Notes: Guest floors run 3.0 to 3.4 m; lobby and banquet levels run far higher. Make the grid divide the room bay, typically 3.6 to 4.2 m. Stack bathroom risers. A transfer level sits between podium and tower.
+- Range strength: spot-checked. Hotel guest floors 10-11 ft floor to floor in public floor-height guides.
 
 ## Code watch points
 

@@ -30,8 +30,8 @@ Route meanings are in `../SKILL.md`. A support skill helps with part of a checkl
 
 | ID | Objective (own words) | Daily scene | Check | Route |
 |---|---|---|---|---|
-| PDD 3.1 | Organize the project manual. | Bid documents, contract conditions and general requirements. | Check manual contents and version consistency. (document) | checklist (support: `am-pdf-set-compile`) |
-| PDD 3.2 | Organize the specifications. | Section choice, performance needs and product needs. | Match specification sections to the drawing material list. (document) | checklist (support: `am-material-audit`) |
+| PDD 3.1 | Pick and rank the parts needed to write and refine the project manual. | Bid documents, contract conditions and general requirements. | Check manual contents and version consistency. (document) | checklist (support: `am-pdf-set-compile`) |
+| PDD 3.2 | Pick and rank the parts needed to write and refine the specifications. | Section choice, performance needs and product needs. | Match specification sections to the drawing material list. (document) | checklist (support: `am-material-audit`) |
 | PDD 3.3 | Coordinate specifications with construction drawings. | Drawing notes and specification text must not conflict or repeat. | Make a two-way material table, drawing to specification. (document) | checklist (support: `am-material-audit`, `am-markup-intake`) |
 
 ## Section 4 - Codes and Regulations (8-14%)

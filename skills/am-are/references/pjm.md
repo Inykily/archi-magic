@@ -42,7 +42,7 @@ Route meanings are in `../SKILL.md`. A support skill helps with part of a checkl
 
 | ID | Objective (own words) | Daily scene | Check | Route |
 |---|---|---|---|---|
-| PjM 5.1 | Run code compliance steps for the project. | Code edition lock, local changes and seal process. | Keep a code list with edition and local change notes. (process) | checklist (support: `am-bep-docs`) |
+| PjM 5.1 | Apply the procedures that laws and regulations require for the project. | Code edition lock, local changes and seal process. | Keep a code list with edition and local change notes. (process) | checklist (support: `am-bep-docs`) |
 | PjM 5.2 | Find quality control and risk reduction tools. | Quality plan, review levels and risk register. | Check the quality plan exists. Sample its review records. (process) | checklist (support: `am-model-health`, `am-param-qa`) |
 | PjM 5.3 | Run quality control for coordination and buildability. | Clash review, discipline overlay and construction feasibility. | Record clash and clearance issues until closed. No clash skill exists yet. (model) | checklist (support: `am-model-health`, `am-issue-board`) |
 | PjM 5.4 | Run quality control to protect design goals. | Value changes and later changes can harm intent and performance. | Check current design against the design goal list. (document) | checklist (support: `am-issue-board`) |

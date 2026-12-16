@@ -145,3 +145,13 @@ class SkillDocTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestEditionCheck20261216(unittest.TestCase):
+    def test_checked_editions_named(self):
+        text = (SKILL_DIR / "references" / "sources.md").read_text(encoding="utf-8")
+        self.assertIn("5th edition", text)
+        self.assertIn("9781119853374", text)
+        self.assertIn("7th edition", text)
+        self.assertIn("9781394279272", text)
+        self.assertIn("not", text.split("other")[1][:200])

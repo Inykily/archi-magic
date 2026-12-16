@@ -49,6 +49,7 @@ Each use keeps its own gradient and street entrance. Loading and refuse may shar
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Podium wide grid and high floors against tower small grid and low floors: the transfer level or transfer beams are the cost and risk point. Stacked floor heights fight the zoning height limit. Coordinate parking levels with retail and housing modules.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

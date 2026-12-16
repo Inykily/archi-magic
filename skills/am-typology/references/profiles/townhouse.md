@@ -54,6 +54,7 @@ The plan is narrow, so the section does the work: public rooms low, private room
 - Floor to floor: 2.7 to 3.2 m (typical range)
 - Grid: varies; see notes
 - Notes: Unit width is typically 4.8 to 7.9 m. Floor to floor is typically 2.7 to 3.2 m. The stair, the wet stack, and the party-wall structure repeat unit to unit; variety comes from the section, not the grid.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

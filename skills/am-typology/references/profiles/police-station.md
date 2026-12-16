@@ -54,6 +54,7 @@ Public, staff, and detainee streams separate, on courthouse logic at smaller sca
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Offices use ordinary floor height. Custody and interview areas need impact-resistant, self-harm-resistant construction and observation windows. Evidence store load, fire, and water protection follow museum-storage logic.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

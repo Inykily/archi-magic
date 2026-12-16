@@ -6,10 +6,15 @@ official titles. The same topic can sit at a nearby number in another
 edition or office master. The project manual table of contents governs.
 
 Confidence: building divisions (00-14, 21-28, 31-33) are `high`.
-Divisions 34, 35, and 40-48 are `low`: public sources are thin there.
-Classify those at division level only, and verify the edition before
-you name a section. Division 45 has no generic examples; it is split
-by industry.
+Divisions 34, 35, and 40-48 stay `low`. Their examples below were
+checked 2026-12-16 against public 2020-era section indexes (ARCAT
+and DesignGuide division pages) and corrected where they disagreed.
+That check does not cover the licensed MasterFormat 2026 list,
+which was not read here; 2026 summaries report large section
+changes in Division 34 in particular. Classify those divisions at
+division level only, and verify the edition before you name a
+section. Division 45 has no generic examples; it is split by
+industry.
 
 | Division | Example sections (number - generic description) |
 |---|---|
@@ -38,16 +43,16 @@ by industry.
 | 31 | `31 10 00` site clearing; `31 23 00` excavation and fill; `31 25 00` erosion and sediment control; `31 63 00` drilled piles |
 | 32 | `32 11 00` base courses; `32 12 00` flexible paving; `32 13 00` rigid paving; `32 16 00` curbs and sidewalks; `32 31 00` fences and gates; `32 84 00` irrigation; `32 93 00` plants |
 | 33 | `33 10 00` water utilities; `33 30 00` sanitary sewerage utilities; `33 40 00` storm drainage utilities; `33 70 00` electrical utilities; `33 80 00` communications utilities |
-| 34 | `34 11 00` rail track; `34 41 00` traffic signals (verify edition) |
-| 35 | `35 31 00` shoreline protection; `35 71 00` dams (verify edition) |
-| 40 | `40 05 00` common process-interconnection work; `40 90 00` process instrumentation and controls |
-| 41 | `41 22 00` cranes; `41 30 00` material handling equipment (verify edition) |
-| 42 | `42 11 00` process heating equipment; `42 41 00` process cooling (verify edition) |
-| 43 | `43 21 00` process pumps; `43 41 00` storage tanks (verify edition) |
-| 44 | `44 41 00` air pollution control; `44 46 00` wastewater treatment equipment (verify edition) |
+| 34 | `34 11 00` rail tracks; `34 41 13` traffic signals (`34 41 00` is the roadway signaling group) |
+| 35 | `35 31 00` shoreline protection; `35 71 00` gravity dams |
+| 40 | `40 05 00` common process integration work; `40 90 00` process instrumentation and controls |
+| 41 | `41 22 00` cranes and hoists; `41 30 00` manufacturing equipment |
+| 42 | `42 10 00` process heating equipment (process boilers `42 11 00`); `42 20 00` process cooling equipment; `42 30 00` process drying equipment |
+| 43 | `43 21 00` liquid pumps; `43 41 00` storage tanks and vessels |
+| 44 | `44 10 00` air pollution control equipment; `44 40 00` water pollution control equipment; `44 50 00` solid waste control equipment |
 | 45 | Split by industry. Classify at division level only. |
-| 46 | `46 41 00` clarification; `46 66 00` disinfection (verify edition) |
-| 48 | `48 11 00` fossil-fuel generation; `48 17 00` solar generation (verify edition; building PV is often Division 26) |
+| 46 | `46 43 00` clarifier equipment; `46 66 00` ultraviolet disinfection equipment |
+| 48 | `48 11 00` fossil-fuel generation; `48 14 00` solar energy generation (building PV is often Division 26) |
 
 A `XX 05 00` section holds the common work of one trade. It is the
 entry point of its division when you search or classify.

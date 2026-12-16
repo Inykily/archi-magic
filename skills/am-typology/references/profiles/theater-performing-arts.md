@@ -54,6 +54,7 @@ Front of house (foyer to auditorium through vomitory entries) and backstage (sta
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Auditorium and stage are column-free long spans. The fly tower is the tallest volume. Raked seating structure, sight lines, and acoustic section set the plan. Dressing and backstage levels stack at ordinary height.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

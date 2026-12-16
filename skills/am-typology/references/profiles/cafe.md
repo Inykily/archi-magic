@@ -54,6 +54,7 @@ Two customer speeds share one room: the queue moves, dwell seats stay. Order and
 - Floor to floor: 3.2 to 4.5 m (typical range)
 - Grid: varies; see notes
 - Notes: Clear height is typically 2.8 to 4 m. The counter run, queue depth, and seat modules set the plan before the grid does. Water, drainage, and power cluster at the bar; moving the bar later is a rebuild.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 
