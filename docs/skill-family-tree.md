@@ -21,6 +21,7 @@ flowchart TB
     am_autocad_draw["am-autocad-draw"]
     am_autocad_scripting["am-autocad-scripting"]
     am_blender_model["am-blender-model"]
+    am_d5_lite["am-d5-lite"]
     am_doctor["am-doctor"]
     am_excel_vba["am-excel-vba"]
     am_ifc_check["am-ifc-check"]
@@ -117,6 +118,7 @@ flowchart TB
 | `am-bep-docs` | L4 | office | write | - | - | - |
 | `am-blender-model` | L1 | files | write | - | geometry | - |
 | `am-corner-guard` | L3 | revit | write | - | - | - |
+| `am-d5-lite` | L1 | none | write | - | image-set | - |
 | `am-design-principles` | L2 | none | read | - | findings | - |
 | `am-doctor` | L1 | revit | meta | - | - | - |
 | `am-excel-vba` | L1 | office | write | - | - | - |
