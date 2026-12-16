@@ -8,13 +8,13 @@
 
 ## How to read the family
 
-- The letter shows the relation or the function. A is owner and contractor work. B is owner and architect services. C is other agreements, such as consultants. G is contract administration forms for the construction phase.
+- The letter shows the relation or the function. A is owner and contractor work. B is owner and architect services. C is other agreements, such as consultants. D is miscellaneous documents: a reference method, a checklist, and a guide. E is exhibits that attach to an agreement and expand it for one topic, such as BIM or a sustainable objective. G is contract administration forms for the construction phase.
 - The number suffix shows the family in most cases. The 01 family is conventional design-bid-build. The 32 family is CM as adviser. The 33 family is CM as constructor. The 41 family is design-build.
 - Forms in one family refer to each other. A mix of families can break cross-references.
 - A201 is the keystone of the conventional family. Owner and contractor forms refer to it, so it becomes part of the contract. The architect does not sign A201. A201 still describes the architect role in construction, as the contract sets it.
 - Set the delivery method first. Then set pricing. Then set scale. In design-build, the architect client is the design-builder, not the owner.
 
-## The 40 forms in this skill
+## The 52 forms in this skill
 
 | Form | Family | Delivery | Pricing | Who signs | Use |
 |---|---|---|---|---|---|
@@ -45,6 +45,18 @@
 | C132 (2019) | cm-adviser | cm-adviser | n/a | Owner + CM as Adviser | Owner and CM as adviser agreement. The CM gives advice and coordination. The CM does not do the construction. |
 | C141 (check current AIA list) | design-build | design-build | n/a | Owner + Consultant | Owner and consultant agreement for a design-build project. Check the current AIA list to confirm the edition. |
 | C441 (check current AIA list) | design-build | design-build | n/a | Architect + Consultant | Architect and consultant agreement for a design-build project. Check the current AIA list to confirm the edition. |
+| D101 (1995) | miscellaneous | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | No signature. It is a reference method. | Methods of Calculating Areas and Volumes of Buildings. Use one named method when area or volume drives fee, rent, code, or program checks, so all sides count the same way. |
+| D200 (1995) | miscellaneous | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | No signature. It is a project checklist. | Project Checklist. A start-of-project check list for project facts, team, and scope items. It records facts. It does not set contract duties. |
+| D503 (2020) | miscellaneous | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | No signature. It is a guide. | Guide for Sustainable Projects. Guidance for work on a sustainable project. It supports the sustainable exhibits E204, E234, and E235. It is not an agreement. |
+| E201 (2022) | exhibits | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | BIM Exhibit for sharing models with project participants, where model versions may be enumerated as a contract document. Attach it to the agreement when listed model versions form part of the contract. |
+| E202 (2022) | exhibits | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | BIM Exhibit for sharing models with project participants, where model versions may not be enumerated as a contract document. Attach it when models are shared for coordination, but the contract documents stay the signed drawings and specifications. |
+| E204 (2017) | exhibits | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | Sustainable Projects Exhibit. Attach it when the project has a sustainable objective, such as a sustainability certification or performance-based sustainable elements. It works with the conventional family. |
+| E205 (2022) | exhibits | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | Architect Scope and Responsibility Matrix exhibit. Use it when a design architect and an architect of record work on the same project at the same time, to split scope and responsibility in a matrix. |
+| E234 (2019) | exhibits | cm-constructor | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | Sustainable Projects Exhibit, CM as Constructor edition. The E204 role for a project with a construction manager as constructor. It works with B133 and A133 or A134. |
+| E235 (2019) | exhibits | cm-adviser | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | Sustainable Projects Exhibit, CM as Adviser edition. The E204 role for a project with a construction manager as adviser. It works with B132, A132, and A232. |
+| E242 (2024) | exhibits | design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | BIM Exhibit for sharing models with project participants on a design-build project, where no model versions are enumerated in the contract documents. |
+| E401 (2022) | exhibits | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | BIM Exhibit for sharing models solely within the design team. Attach it to the architect and consultant agreements, such as C401, when models stay inside the design team. |
+| E402 (2022) | exhibits | design-bid-build, cm-adviser, cm-constructor, design-build | n/a | Exhibit to an agreement. The parties to that agreement sign it with the agreement. | BIM Exhibit for sharing models solely within the construction team. Attach it on the construction side, such as with A401, when models stay inside the construction team. |
 | G701 (2017) | contract-administration | design-bid-build, cm-adviser, cm-constructor | n/a | Owner + Contractor + Architect | Change Order. It records an agreed change to the work, the price, or the time. |
 | G702 (1992) | contract-administration | design-bid-build, cm-adviser, cm-constructor | n/a | Contractor applies. Architect certifies. Owner pays. | Application and Certificate for Payment. It is the payment summary and the architect certificate. |
 | G703 (1992) | contract-administration | design-bid-build, cm-adviser, cm-constructor | n/a | Contractor fills it in with G702. | Continuation Sheet. It lists each part of the work, the amount done, stored materials, and the balance. |
@@ -59,9 +71,15 @@
 | G712 (1972) | contract-administration | design-bid-build, cm-adviser, cm-constructor | n/a | Architect keeps the record. | Shop Drawing and Sample Record. It is a log of submittals and actions. |
 | G714 (2017) | contract-administration | design-bid-build, cm-adviser, cm-constructor | n/a | Owner + Architect sign it. Contractor does the work. | Construction Change Directive. It tells the contractor to do changed work before the price or time is agreed. |
 
-Count: 8 B forms, 13 A forms, 6 C forms, and 13 G forms. The total is 40 forms.
+Count: 8 B forms, 13 A forms, 6 C forms, 3 D forms, 9 E forms, and 13 G forms. The total is 52 forms.
 
 G forms record contract work in the construction phase. They do not make a new contract relation. See `ca-duties.md` for the duty for each G form.
+
+D forms do not make a contract relation. D101 is a counting method. D200 is a checklist. D503 is a guide. Name D101 in the agreement when an area or volume number has contract effect. Else the number has no agreed method behind it.
+
+E forms have no life alone. An exhibit attaches to a B, A, or C agreement and expands that agreement for one topic. Pick the exhibit that fits the delivery method and the sharing scope. E204, E235, and E234 hold the same sustainable role for the conventional, CM as adviser, and CM as constructor families. E201 and E202 split on one question: are model versions enumerated as contract documents, or not? E401 and E402 keep model sharing inside one team. E242 is the design-build BIM exhibit. E205 splits scope when a design architect and an architect of record work at the same time.
+
+An older AIA list page still shows E203 (2013), a BIM and digital data exhibit. The current AIA list does not show E203. It shows E201, E202, E401, and E402 in that role. Do not pick E203 for a new agreement. Check the current AIA list before you use an exhibit.
 
 ## Sources
 
@@ -69,6 +87,7 @@ G forms record contract work in the construction phase. They do not make a new c
 - AIA: conventional (A201) family, design bid build: https://learn.aiacontracts.com/contract-doc-pages/27141-conventional-a201-family-design-bid-build/
 - AIA: A-series owner and contractor agreements: https://learn.aiacontracts.com/contract-doc-pages/71126-a-series-ownercontractor-agreements/
 - AIA: B-series owner and architect agreements: https://learn.aiacontracts.com/contract-doc-pages/71171-b-series-ownerarchitect-agreements/
+- AIA: list of all current AIA contract documents (all series): https://learn.aiacontracts.com/articles/list-of-all-current-aia-contract-documents/
 - AIA: G-series contract administration forms: https://learn.aiacontracts.com/contract-doc-pages/71176-g-series-contract-administration-and-project-management-forms/
 - AIA: contract relationship diagrams: https://help.aiacontracts.com/hc/en-us/articles/1500009275822-Contract-Relationship-Diagrams
 - AIA: guide to architect contracts: https://learn.aiacontracts.com/guides/architects-contracts-guide/

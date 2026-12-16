@@ -41,7 +41,28 @@ This table is for design-bid-build. In CM as constructor, A133 and A134 take the
 | Specialist service, no full basic services | B102 plus a scope document | None in this row | Write the full scope in the scope document. B102 alone does not say what you must do. |
 | Bidder qualification check, any scale | None in this row | A305 from the contractor | Use it in procurement. It does not replace a construction contract. |
 
-## 4. Checks before you pick
+## 4. Add exhibits and miscellaneous documents
+
+Pick the family first. Then add an E exhibit for each topic the base forms do not cover. An exhibit attaches to an agreement. It does not stand alone.
+
+| Need | Form | Note |
+|---|---|---|
+| Models shared with project participants, and listed model versions are contract documents | E201 | Reliance is widest here. Name each enumerated version. Keep version control tight. |
+| Models shared with project participants for coordination only | E202 | Model versions are not contract documents. The signed drawings and specifications stay in control. |
+| Models shared on a design-build project | E242 | No model versions are enumerated in the contract documents. |
+| Models shared only inside the design team | E401 | Attach it to the B form and to C401 consultant agreements. |
+| Models shared only inside the construction team | E402 | Attach it on the construction side, such as with A401. |
+| Sustainable objective, conventional family | E204 | State the objective and each party duty. A goal is not a guarantee. See red flag RF22. |
+| Sustainable objective, CM as adviser | E235 | Works with B132, A132, and A232. |
+| Sustainable objective, CM as constructor | E234 | Works with B133 and A133 or A134. |
+| Design architect and architect of record at the same time | E205 | A scope and responsibility matrix exhibit. No duty should sit in neither column, or in both. |
+| Area or volume number with contract effect | D101 | Name the counting method in the agreement. D101 has no signature of its own. |
+| Project start facts and scope check | D200 | A checklist. It records facts. It does not set duties. |
+| Guidance for a sustainable project | D503 | A guide, not an agreement. Use it with E204, E235, or E234. |
+
+Do not pick E203 for a new agreement. An older AIA list page still shows it. The current AIA list shows E201, E202, E401, and E402 in that role.
+
+## 5. Checks before you pick
 
 - [ ] Delivery method is set. You know if the architect client is the owner or the design-builder.
 - [ ] Pricing is set. Drawings can support a stipulated sum, or GMP assumptions, allowances, and the savings split are written.
@@ -49,10 +70,14 @@ This table is for design-bid-build. In CM as constructor, A133 and A134 take the
 - [ ] The B form, the A form, the general conditions, and C401 come from one family. Edition years work together.
 - [ ] The lender, the owner legal team, and insurance do not require other forms or added text.
 - [ ] For design-build, you checked the current AIA list for the edition and the form numbers.
+- [ ] Each exhibit fits the delivery method and the sharing scope. The base agreement names each exhibit.
+- [ ] Model reliance matches the exhibit. Enumerated versions, if any, are listed and under version control.
+- [ ] A sustainable objective is a goal with named duties, not a guarantee, unless a lawyer and an insurance broker agree in writing.
 
 ## Sources
 
 - AIA, all current contract documents by series: https://learn.aiacontracts.com/contract-doc-pages/82156-list-of-all-current-aia-contract-documents/
+- AIA, list of all current AIA contract documents (all series): https://learn.aiacontracts.com/articles/list-of-all-current-aia-contract-documents/
 - AIA, conventional (A201) family: https://learn.aiacontracts.com/contract-doc-pages/27141-conventional-a201-family-design-bid-build/
 - AIA, contract relationship diagrams: https://help.aiacontracts.com/hc/en-us/articles/1500009275822-Contract-Relationship-Diagrams
 

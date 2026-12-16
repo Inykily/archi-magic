@@ -41,6 +41,11 @@ Check the type of term and its direction. Do not copy contract text into notes. 
 - [ ] **RF19 Consultant flow-down is not equal.** Does C401 pass the same standard, insurance, indemnity, and copyright duties to each consultant? Have you checked each consultant insurance limit?
 - [ ] **RF20 Wrong party or wrong signer.** Is the owner legal entity correct? Can the signer bind that entity? Is the architect licensed entity correct?
 
+## Digital and sustainable exhibits
+
+- [ ] **RF21 Model reliance is wider than the exhibit allows.** Which BIM exhibit is attached: E201, E202, E242, E401, or E402? Are model versions enumerated as contract documents, or shared for coordination only? Who may rely on the model, and for what? Does the text make the architect answer for a model after others change it?
+- [ ] **RF22 Sustainable objective is written as a guarantee.** Is a sustainable objective, a certification level, or an energy result guaranteed, or is it a goal with named duties? Who carries certification fees, delays, and a missed objective? Does the right exhibit fit the delivery method: E204, E235, or E234?
+
 ## How to use a hit
 
 - Mark the item. Note the document and page where you saw the term type. Do not paste the term text.
