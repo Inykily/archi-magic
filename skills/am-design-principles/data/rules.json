@@ -1,0 +1,1383 @@
+{
+  "version": 1,
+  "note": "Machine-readable index of the 96 checkable design rules. Thresholds are adjustable defaults set for checkability; they are not claims from the cited books. Override per review in the input JSON thresholds object.",
+  "scripted_checks": 18,
+  "scriptable_rule_ids": [
+    "CIR-04",
+    "CIR-05",
+    "CON-03",
+    "CON-06",
+    "CON-07",
+    "GRA-01",
+    "GRA-03",
+    "GRA-06",
+    "INT-02",
+    "INT-14",
+    "ORD-03",
+    "ORD-08",
+    "ORG-06",
+    "ORG-11",
+    "PRO-02",
+    "PRO-04",
+    "PRO-05",
+    "PRO-08",
+    "TAX-08"
+  ],
+  "rules": [
+    {
+      "id": "ORD-01",
+      "category": "ordering",
+      "name": "Axis legibility",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-02",
+      "category": "ordering",
+      "name": "Axis hierarchy",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-03",
+      "category": "ordering",
+      "name": "Symmetry type",
+      "scriptable": true,
+      "inputs": [
+        "symmetry"
+      ],
+      "default_thresholds": {
+        "match_tolerance_m": 0.05,
+        "pass_match_rate": 0.95,
+        "warn_match_rate": 0.8
+      },
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-04",
+      "category": "ordering",
+      "name": "Intentional asymmetry",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-05",
+      "category": "ordering",
+      "name": "Hierarchy by size, shape, or placement",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-06",
+      "category": "ordering",
+      "name": "Hierarchy and function match",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-07",
+      "category": "ordering",
+      "name": "Datum continuity",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-08",
+      "category": "ordering",
+      "name": "Rhythm countability",
+      "scriptable": true,
+      "inputs": [
+        "rhythm.positions_m"
+      ],
+      "default_thresholds": {
+        "pass_cv": 0.02,
+        "warn_cv": 0.08
+      },
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-09",
+      "category": "ordering",
+      "name": "Repetition with accent",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORD-10",
+      "category": "ordering",
+      "name": "Transformation traceability",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/ordering-principles.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Principles"
+      }
+    },
+    {
+      "id": "ORG-01",
+      "category": "organization",
+      "name": "Organization naming",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-02",
+      "category": "organization",
+      "name": "Centralized dominance",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-03",
+      "category": "organization",
+      "name": "Linear sequence",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-04",
+      "category": "organization",
+      "name": "Radial arms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-05",
+      "category": "organization",
+      "name": "Cluster rationale",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-06",
+      "category": "organization",
+      "name": "Grid module fit",
+      "scriptable": true,
+      "inputs": [
+        "grid"
+      ],
+      "default_thresholds": {
+        "pass_off_module_rate": 0.1,
+        "warn_off_module_rate": 0.3,
+        "remainder_tolerance_m": 0.02
+      },
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-07",
+      "category": "organization",
+      "name": "Space within a space",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-08",
+      "category": "organization",
+      "name": "Interlocking spaces",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-09",
+      "category": "organization",
+      "name": "Adjacent spaces interface",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-10",
+      "category": "organization",
+      "name": "Linked by common space",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-11",
+      "category": "organization",
+      "name": "Organization and circulation congruence",
+      "scriptable": true,
+      "inputs": [
+        "organization",
+        "circulation",
+        "spaces",
+        "adjacency"
+      ],
+      "default_thresholds": {
+        "max_dead_end_rate": 0.25
+      },
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "ORG-12",
+      "category": "organization",
+      "name": "Growth pattern",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/space-organization.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Organization"
+      }
+    },
+    {
+      "id": "CIR-01",
+      "category": "circulation",
+      "name": "Approach type",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-02",
+      "category": "circulation",
+      "name": "Entrance legibility",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-03",
+      "category": "circulation",
+      "name": "Entrance placement",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-04",
+      "category": "circulation",
+      "name": "Path configuration",
+      "scriptable": true,
+      "inputs": [
+        "path_configuration",
+        "circulation"
+      ],
+      "default_thresholds": {
+        "max_dead_end_rate": 0.25
+      },
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-05",
+      "category": "circulation",
+      "name": "Decision-point hierarchy",
+      "scriptable": true,
+      "inputs": [
+        "circulation"
+      ],
+      "default_thresholds": {
+        "min_width_levels": 2
+      },
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-06",
+      "category": "circulation",
+      "name": "Pass by, pass through, or terminate",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-07",
+      "category": "circulation",
+      "name": "Pass-through zoning",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-08",
+      "category": "circulation",
+      "name": "Circulation space form",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-09",
+      "category": "circulation",
+      "name": "Boundary definition",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-10",
+      "category": "circulation",
+      "name": "Vertical circulation placement",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "CIR-11",
+      "category": "circulation",
+      "name": "Level-change handling",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/circulation.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Circulation"
+      }
+    },
+    {
+      "id": "PRO-01",
+      "category": "proportion",
+      "name": "Proportioning system declared",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-02",
+      "category": "proportion",
+      "name": "Golden section check",
+      "scriptable": true,
+      "inputs": [
+        "proportion.golden_rectangles"
+      ],
+      "default_thresholds": {
+        "pass_deviation_pct": 3.0,
+        "warn_deviation_pct": 5.0
+      },
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-03",
+      "category": "proportion",
+      "name": "Regulating lines",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-04",
+      "category": "proportion",
+      "name": "Classical orders module",
+      "scriptable": true,
+      "inputs": [
+        "proportion.order"
+      ],
+      "default_thresholds": {
+        "pass_deviation_pct": 5.0,
+        "warn_deviation_pct": 10.0
+      },
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-05",
+      "category": "proportion",
+      "name": "Modulor series",
+      "scriptable": true,
+      "inputs": [
+        "proportion.modulor_dimensions_cm"
+      ],
+      "default_thresholds": {
+        "pass_deviation_pct": 2.0,
+        "warn_deviation_pct": 5.0
+      },
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-06",
+      "category": "proportion",
+      "name": "Ken module",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-07",
+      "category": "proportion",
+      "name": "Anthropometric floor",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-08",
+      "category": "proportion",
+      "name": "Material, structural, and manufactured proportions",
+      "scriptable": true,
+      "inputs": [
+        "materials.panels"
+      ],
+      "default_thresholds": {
+        "pass_cut_rate": 0.1,
+        "warn_cut_rate": 0.25,
+        "remainder_tolerance_m": 0.005
+      },
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-09",
+      "category": "proportion",
+      "name": "Visual scale and human scale",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "PRO-10",
+      "category": "proportion",
+      "name": "Scale references present",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/proportion-scale.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Proportion & Scale"
+      }
+    },
+    {
+      "id": "FRM-01",
+      "category": "form",
+      "name": "Primary solids legibility",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-02",
+      "category": "form",
+      "name": "Regular and irregular forms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-03",
+      "category": "form",
+      "name": "Dimensional transformation",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-04",
+      "category": "form",
+      "name": "Subtractive form",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-05",
+      "category": "form",
+      "name": "Additive form joints",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-06",
+      "category": "form",
+      "name": "Formal collisions",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-07",
+      "category": "form",
+      "name": "Edges and corners articulation",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-08",
+      "category": "form",
+      "name": "Surface articulation",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form"
+      }
+    },
+    {
+      "id": "FRM-09",
+      "category": "form",
+      "name": "Space-defining elements",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/form.md",
+      "source": {
+        "book": "Architecture: Form, Space, and Order",
+        "chapter": "Form & Space"
+      }
+    },
+    {
+      "id": "CON-01",
+      "category": "construction",
+      "name": "Systems checklist",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "The Building"
+      }
+    },
+    {
+      "id": "CON-02",
+      "category": "construction",
+      "name": "Structural system naming",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "The Building"
+      }
+    },
+    {
+      "id": "CON-03",
+      "category": "construction",
+      "name": "Structure and space grid",
+      "scriptable": true,
+      "inputs": [
+        "structure"
+      ],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "The Building"
+      }
+    },
+    {
+      "id": "CON-04",
+      "category": "construction",
+      "name": "Lateral system",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "The Building"
+      }
+    },
+    {
+      "id": "CON-05",
+      "category": "construction",
+      "name": "Enclosure duties",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Moisture & Thermal Protection"
+      }
+    },
+    {
+      "id": "CON-06",
+      "category": "construction",
+      "name": "Stair dimensions",
+      "scriptable": true,
+      "inputs": [
+        "stairs"
+      ],
+      "default_thresholds": {
+        "riser_min_mm": 150,
+        "riser_max_mm": 175,
+        "tread_min_mm": 250,
+        "tread_max_mm": 300,
+        "comfort_min_mm": 600,
+        "comfort_max_mm": 640,
+        "headroom_min_m": 2.0,
+        "width_min_m": 1.0,
+        "width_public_m": 1.2,
+        "max_risers_per_flight": 18
+      },
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Special Construction"
+      }
+    },
+    {
+      "id": "CON-07",
+      "category": "construction",
+      "name": "Ramp dimensions",
+      "scriptable": true,
+      "inputs": [
+        "ramps"
+      ],
+      "default_thresholds": {
+        "max_slope_ratio": 0.0833,
+        "warn_slope_ratio": 0.1,
+        "max_run_without_landing_m": 9.0
+      },
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Special Construction"
+      }
+    },
+    {
+      "id": "CON-08",
+      "category": "construction",
+      "name": "Material joints",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Notes on Materials"
+      }
+    },
+    {
+      "id": "CON-09",
+      "category": "construction",
+      "name": "Wet zones and shafts",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Mechanical & Electrical Systems"
+      }
+    },
+    {
+      "id": "CON-10",
+      "category": "construction",
+      "name": "MEP space allowance",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Mechanical & Electrical Systems"
+      }
+    },
+    {
+      "id": "CON-11",
+      "category": "construction",
+      "name": "Foundation and site",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "Foundation Systems"
+      }
+    },
+    {
+      "id": "CON-12",
+      "category": "construction",
+      "name": "Member size sanity",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/construction-systems.md",
+      "source": {
+        "book": "Building Construction Illustrated",
+        "chapter": "The Building"
+      }
+    },
+    {
+      "id": "GRA-01",
+      "category": "graphics",
+      "name": "Line-weight hierarchy",
+      "scriptable": true,
+      "inputs": [
+        "drawing.layers"
+      ],
+      "default_thresholds": {
+        "min_weight_levels": 4
+      },
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Architectural Drafting"
+      }
+    },
+    {
+      "id": "GRA-02",
+      "category": "graphics",
+      "name": "Cut logic",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Multiview Drawings"
+      }
+    },
+    {
+      "id": "GRA-03",
+      "category": "graphics",
+      "name": "Line-type semantics",
+      "scriptable": true,
+      "inputs": [
+        "drawing.layers"
+      ],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Architectural Drafting"
+      }
+    },
+    {
+      "id": "GRA-04",
+      "category": "graphics",
+      "name": "Projection choice",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Architectural Drawing Systems"
+      }
+    },
+    {
+      "id": "GRA-05",
+      "category": "graphics",
+      "name": "Plan, section, and elevation registration",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Multiview Drawings"
+      }
+    },
+    {
+      "id": "GRA-06",
+      "category": "graphics",
+      "name": "Annotation completeness",
+      "scriptable": true,
+      "inputs": [
+        "drawing.sheets"
+      ],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Architectural Presentations"
+      }
+    },
+    {
+      "id": "GRA-07",
+      "category": "graphics",
+      "name": "Graphic symbols",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Architectural Presentations"
+      }
+    },
+    {
+      "id": "GRA-08",
+      "category": "graphics",
+      "name": "Sheet hierarchy",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Architectural Presentations"
+      }
+    },
+    {
+      "id": "GRA-09",
+      "category": "graphics",
+      "name": "Rendering consistency",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Rendering Tonal Values"
+      }
+    },
+    {
+      "id": "GRA-10",
+      "category": "graphics",
+      "name": "Diagram and drawing consistency",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/drawing-review.md",
+      "source": {
+        "book": "Architectural Graphics",
+        "chapter": "Freehand Drawing"
+      }
+    },
+    {
+      "id": "TAX-01",
+      "category": "taxonomy",
+      "name": "Form and space concepts",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: Architecture, Design, Geometry, Room, Order, Ornament, Color, Light, Vision"
+      }
+    },
+    {
+      "id": "TAX-02",
+      "category": "taxonomy",
+      "name": "Structure and force terms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: Structure, Frame, Beam, Column, Arch, Dome, Vault, Shell, Truss, Force, Load"
+      }
+    },
+    {
+      "id": "TAX-03",
+      "category": "taxonomy",
+      "name": "Construction and material terms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: Construction, Material, Brick, Masonry, Concrete, Stone, Wood, Metal, Glass"
+      }
+    },
+    {
+      "id": "TAX-04",
+      "category": "taxonomy",
+      "name": "Building parts and systems terms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: Building, Wall, Floor, Ceiling, Roof, Door, Window, Stair, Elevator"
+      }
+    },
+    {
+      "id": "TAX-05",
+      "category": "taxonomy",
+      "name": "History and type terms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: History, Church, Temple, Theater, Fortification"
+      }
+    },
+    {
+      "id": "TAX-06",
+      "category": "taxonomy",
+      "name": "Site and measure terms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: Sitework, Survey, Measure, Sustainability"
+      }
+    },
+    {
+      "id": "TAX-07",
+      "category": "taxonomy",
+      "name": "Drawing and tool terms",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "concept chapters: Drawing, Computer Graphics"
+      }
+    },
+    {
+      "id": "TAX-08",
+      "category": "taxonomy",
+      "name": "Terminology governance",
+      "scriptable": true,
+      "inputs": [
+        "terminology"
+      ],
+      "default_thresholds": {
+        "warn_unregistered_rate": 0.0,
+        "fail_unregistered_rate": 0.3
+      },
+      "reference": "references/terminology-taxonomy.md",
+      "source": {
+        "book": "A Visual Dictionary of Architecture",
+        "chapter": "whole-book method: concept chapters with an alphabetical index"
+      }
+    },
+    {
+      "id": "INT-01",
+      "category": "interior",
+      "name": "Interior space definition",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Space"
+      }
+    },
+    {
+      "id": "INT-02",
+      "category": "interior",
+      "name": "Interior passage and turning clearances",
+      "scriptable": true,
+      "inputs": [
+        "interior.passages",
+        "interior.turning_circles"
+      ],
+      "default_thresholds": {
+        "main_min_width_m": 1.2,
+        "secondary_min_width_m": 0.9,
+        "accessible_min_width_m": 0.915,
+        "fail_below_m": 0.8,
+        "turning_circle_diameter_m": 1.5
+      },
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Space"
+      }
+    },
+    {
+      "id": "INT-03",
+      "category": "interior",
+      "name": "Program to plan traceability",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Design"
+      }
+    },
+    {
+      "id": "INT-04",
+      "category": "interior",
+      "name": "Interior zoning and adjacency gradient",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Design"
+      }
+    },
+    {
+      "id": "INT-05",
+      "category": "interior",
+      "name": "Design vocabulary coherence",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "A Design Vocabulary"
+      }
+    },
+    {
+      "id": "INT-06",
+      "category": "interior",
+      "name": "Color, texture, and perceived scale",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "A Design Vocabulary"
+      }
+    },
+    {
+      "id": "INT-07",
+      "category": "interior",
+      "name": "Floor, wall, and ceiling plane coordination",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Building Elements"
+      }
+    },
+    {
+      "id": "INT-08",
+      "category": "interior",
+      "name": "Partitions, openings, and built-in elements",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Building Elements"
+      }
+    },
+    {
+      "id": "INT-09",
+      "category": "interior",
+      "name": "Environmental systems integration",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Environmental Systems"
+      }
+    },
+    {
+      "id": "INT-10",
+      "category": "interior",
+      "name": "Thermal comfort and indoor air",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Environmental Systems"
+      }
+    },
+    {
+      "id": "INT-11",
+      "category": "interior",
+      "name": "Lighting layers and daylight",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Lighting and Acoustics"
+      }
+    },
+    {
+      "id": "INT-12",
+      "category": "interior",
+      "name": "Acoustics and sound control",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Lighting and Acoustics"
+      }
+    },
+    {
+      "id": "INT-13",
+      "category": "interior",
+      "name": "Finish material suitability",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Finish Materials"
+      }
+    },
+    {
+      "id": "INT-14",
+      "category": "interior",
+      "name": "Furnishing grouping and clearances",
+      "scriptable": true,
+      "inputs": [
+        "interior.furniture_clearances"
+      ],
+      "default_thresholds": {
+        "chair_pullout_m": 0.75,
+        "walk_behind_seated_m": 0.9,
+        "bed_side_m": 0.6,
+        "desk_chair_m": 0.9,
+        "storage_front_m": 0.9,
+        "seating_gap_m": 0.45,
+        "fail_ratio": 0.7
+      },
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Furnishings"
+      }
+    }
+  ]
+}

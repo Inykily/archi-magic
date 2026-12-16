@@ -35,6 +35,7 @@ flowchart TB
     am_aia_contracts["am-aia-contracts"]
     am_are["am-are"]
     am_area_report["am-area-report"]
+    am_design_principles["am-design-principles"]
     am_family_tools["am-family-tools"]
     am_fill_standards["am-fill-standards"]
     am_markup_intake["am-markup-intake"]
@@ -113,6 +114,7 @@ flowchart TB
 | `am-backlog` | L0 | none | meta | - | - | - |
 | `am-bep-docs` | L4 | office | write | - | - | - |
 | `am-corner-guard` | L3 | revit | write | - | - | - |
+| `am-design-principles` | L2 | none | read | - | findings | - |
 | `am-doctor` | L1 | revit | meta | - | - | - |
 | `am-excel-vba` | L1 | office | write | - | - | - |
 | `am-family-tools` | L2 | revit | read | - | - | am-safe-change |
