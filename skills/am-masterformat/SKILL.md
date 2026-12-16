@@ -111,6 +111,7 @@ Read only the file the question needs.
 | `references/drawing-spec-links.md` | Keynotes, schedules, details, and the spec book |
 | `references/boundaries.md` | The sixteen boundary cases and their questions |
 | `references/classification-systems.md` | MasterFormat vs UniFormat vs OmniClass |
+| `references/handoff.md` | The hand-off steps |
 | `data/keyword-map.json` | The machine-readable source: divisions, 163 keywords, ambiguous terms |
 
 The JSON is the single source for the script and the tests. When
@@ -161,6 +162,10 @@ The tests fail when they disagree.
   that holds the question.
 - For a long list, run the script once on the whole list. Report
   the abstain rows as questions for the user, in one batch.
+
+## Hand-off
+
+After the answer, write one `findings` hand-off. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
 
 ## House rules (all am-* skills)
 
