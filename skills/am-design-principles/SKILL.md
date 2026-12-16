@@ -1,6 +1,6 @@
 ---
 name: am-design-principles
-description: Review a building layout, scheme, or drawing set against 82 checkable design rules for ordering, space organization, circulation, proportion and scale, form, construction systems, drawing expression, and terminology. Use it for layout review, scheme self-check, and drawing-expression checks before a design review. Each rule gives a check method, a failure signal, and the situations it applies to. Sixteen checks run as a script on a layout description JSON file. Use when the user asks "review my layout", "check the design principles", "scheme self-check", "is this plan well organized", "review the drawing expression". NOT a code review, NOT a structural calculation, NOT for Revit model health (use am-model-health), and NOT for accessibility routes (use am-accessibility-plan).
+description: Review a building layout, scheme, or drawing set against 96 checkable design rules for ordering, space organization, circulation, proportion and scale, form, construction systems, drawing expression, interior design, and terminology. Use it for layout review, scheme self-check, and drawing-expression checks before a design review. Each rule gives a check method, a failure signal, and the situations it applies to. Eighteen checks run as a script on a layout description JSON file. Use when the user asks "review my layout", "check the design principles", "scheme self-check", "is this plan well organized", "review the drawing expression". NOT a code review, NOT a structural calculation, NOT for Revit model health (use am-model-health), and NOT for accessibility routes (use am-accessibility-plan).
 metadata:
   layer: "L2"
   app: "none"
@@ -19,7 +19,7 @@ Unknown means the input lacks data. Unknown is never a pass.
 
 This skill does not replace a code review.
 This skill does not replace a structural calculation.
-Stair, ramp, and member-size values are general-knowledge ranges.
+Stair, ramp, member-size, and interior clearance values are general-knowledge ranges.
 Verify each value against local code and the project engineers.
 
 ## When to use this skill
@@ -28,17 +28,19 @@ Verify each value against local code and the project engineers.
 - Scheme self-check: test a concept or scheme before a design review.
 - Drawing-expression check: test whether drawings state the design clearly.
 - Design-text review: check claims such as symmetry or a proportion system.
+- Interior review: judge interior space, environmental systems, finishes, and furnishings.
 
 Do not use this skill to change a model.
 Hand model changes to the skill that owns the change.
 
-## The four layers
+## The five layers
 
 | Layer | Rule groups | Concept source |
 |---|---|---|
 | Design judgment | ORD, ORG, CIR, PRO, FRM | *Architecture: Form, Space, and Order* |
 | Construction reasonableness | CON | *Building Construction Illustrated* |
 | Drawing review | GRA | *Architectural Graphics* |
+| Interior design | INT | *Interior Design Illustrated* |
 | Terminology routing | TAX | *A Visual Dictionary of Architecture* |
 
 Read `references/sources.md` for chapter names and citation rules.
@@ -51,8 +53,8 @@ Copy no book text, figure, caption, or dictionary entry.
 
 Each rule has one stable ID: group prefix, hyphen, two digits.
 Groups: ORD ordering, ORG organization, CIR circulation, PRO proportion,
-FRM form, CON construction, GRA graphics, TAX terminology.
-There are 82 rules. `data/rules.json` indexes all 82 rules.
+FRM form, CON construction, GRA graphics, INT interior, TAX terminology.
+There are 96 rules. `data/rules.json` indexes all 96 rules.
 Each reference file holds one group with full check text.
 Cite rules by ID in every finding, for example ORG-02.
 
@@ -65,6 +67,7 @@ Cite rules by ID in every finding, for example ORG-02.
 | `references/form.md` | FRM-01 to FRM-09 | massing, transformation, articulation |
 | `references/construction-systems.md` | CON-01 to CON-12 | system completeness and size sanity |
 | `references/drawing-review.md` | GRA-01 to GRA-10 | line weights, cut logic, annotation |
+| `references/interior-design.md` | INT-01 to INT-14 | interior space, systems, finishes, furnishings |
 | `references/terminology-taxonomy.md` | TAX-01 to TAX-08 | term classes and term governance |
 
 Load only the files the review needs.
@@ -103,6 +106,7 @@ Measure what the rules ask you to measure:
 - Ratios for proportion claims (PRO-02, PRO-04, PRO-05).
 - Areas for center dominance (ORG-02).
 - Stair and ramp dimensions (CON-06, CON-07).
+- Passage widths and furniture clearances (INT-02, INT-14).
 
 Run `scripts/review.py` when structured data exists (see below).
 Use its evidence in the report. Do not retype numbers from memory.
@@ -138,11 +142,11 @@ State which thresholds you changed from the defaults.
 
 ## Scripted checks
 
-`scripts/review.py` runs 16 scripted checks on a layout description.
-One check covers ORG-11 and CIR-04, so 17 rule IDs return results:
+`scripts/review.py` runs 18 scripted checks on a layout description.
+One check covers ORG-11 and CIR-04, so 19 rule IDs return results:
 ORD-03, ORD-08, ORG-06, ORG-11, CIR-04, CIR-05, PRO-02, PRO-04, PRO-05,
-PRO-08, CON-03, CON-06, CON-07, GRA-01, GRA-03, GRA-06, TAX-08.
-The other 65 rules need agent judgment with the reference files.
+PRO-08, CON-03, CON-06, CON-07, GRA-01, GRA-03, GRA-06, TAX-08, INT-02,
+INT-14. The other 77 rules need agent judgment with the reference files.
 
 Run it with Python 3. The script uses the standard library only:
 
@@ -176,6 +180,7 @@ Units are meters unless a field name says otherwise.
 | `ramps` | list of `{id, length_m, rise_m, landings, handrail}` | CON-07 |
 | `drawing` | `{layers: [{name, role, lineweight_mm, linetype, meaning}], sheets: [{id, kind, title, scale, north_point, grid, levels, dimensions}]}` | GRA-01, GRA-03, GRA-06 |
 | `terminology` | `{registered: [term], used: [term], ambiguous_used: [term]}` | TAX-08 |
+| `interior` | `{passages: [{id, kind, clear_width_m}], turning_circles: [{id, diameter_m, clear}], furniture_clearances: [{id, kind, clear_m}]}` | INT-02, INT-14 |
 | `thresholds` | `{rule_id: {threshold_name: value}}` overrides | all scripted checks |
 
 Clear zones in `structure` use `{id, x_m, y_m, radius_m}`.

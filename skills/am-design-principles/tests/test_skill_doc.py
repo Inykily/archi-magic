@@ -1,6 +1,6 @@
 """Doc guards for skills/am-design-principles.
 
-The 82 rules, the JSON index, the reference files, and SKILL.md must stay
+The 96 rules, the JSON index, the reference files, and SKILL.md must stay
 in step. These tests fail when a rule drops out of any one of them, when
 the house-rules tail drifts, or when SKILL.md outgrows the 300-line cap
 that applies when a skill moves to a plugin.
@@ -18,16 +18,17 @@ SKILL_DIR = Path(__file__).parents[1]
 REPO_ROOT = SKILL_DIR.parents[1]
 
 EXPECTED_COUNTS = {"ORD": 10, "ORG": 12, "CIR": 11, "PRO": 10,
-                   "FRM": 9, "CON": 12, "GRA": 10, "TAX": 8}
+                   "FRM": 9, "CON": 12, "GRA": 10, "INT": 14, "TAX": 8}
 EXPECTED_SCRIPTABLE = {
     "ORD-03", "ORD-08", "ORG-06", "ORG-11", "CIR-04", "CIR-05",
     "PRO-02", "PRO-04", "PRO-05", "PRO-08", "CON-03", "CON-06",
-    "CON-07", "GRA-01", "GRA-03", "GRA-06", "TAX-08",
+    "CON-07", "GRA-01", "GRA-03", "GRA-06", "INT-02", "INT-14", "TAX-08",
 }
 REFERENCE_FILES = {
     "ordering-principles.md", "space-organization.md", "circulation.md",
     "proportion-scale.md", "form.md", "construction-systems.md",
-    "drawing-review.md", "terminology-taxonomy.md", "sources.md",
+    "drawing-review.md", "interior-design.md", "terminology-taxonomy.md",
+    "sources.md",
     "handoff.md",
 }
 
@@ -43,23 +44,23 @@ class RulesIndexTest(unittest.TestCase):
         cls.data = json.loads(read(SKILL_DIR / "data" / "rules.json"))
         cls.rules = cls.data["rules"]
 
-    def test_eighty_two_rules_with_expected_group_counts(self):
-        self.assertEqual(len(self.rules), 82)
+    def test_ninety_six_rules_with_expected_group_counts(self):
+        self.assertEqual(len(self.rules), 96)
         counts = {}
         for rule in self.rules:
             counts[rule["id"][:3]] = counts.get(rule["id"][:3], 0) + 1
         self.assertEqual(counts, EXPECTED_COUNTS)
         ids = [r["id"] for r in self.rules]
-        self.assertEqual(len(set(ids)), 82)
+        self.assertEqual(len(set(ids)), 96)
         for prefix, count in EXPECTED_COUNTS.items():
             expected = {"%s-%02d" % (prefix, i) for i in range(1, count + 1)}
             self.assertEqual({i for i in ids if i.startswith(prefix)},
                              expected)
 
-    def test_scriptable_set_is_sixteen_checks_seventeen_ids(self):
+    def test_scriptable_set_is_eighteen_checks_nineteen_ids(self):
         scriptable = {r["id"] for r in self.rules if r["scriptable"]}
         self.assertEqual(scriptable, EXPECTED_SCRIPTABLE)
-        self.assertEqual(self.data["scripted_checks"], 16)
+        self.assertEqual(self.data["scripted_checks"], 18)
         self.assertEqual(set(self.data["scriptable_rule_ids"]),
                          EXPECTED_SCRIPTABLE)
         for rule in self.rules:

@@ -83,6 +83,19 @@ PASS_LAYOUT = {
     },
     "terminology": {"registered": ["axis", "datum", "bay"],
                     "used": ["axis", "datum"]},
+    "interior": {
+        "passages": [
+            {"id": "P1", "kind": "main", "clear_width_m": 1.5},
+            {"id": "P2", "kind": "accessible", "clear_width_m": 1.0},
+        ],
+        "turning_circles": [{"id": "T1", "diameter_m": 1.5,
+                             "clear": True}],
+        "furniture_clearances": [
+            {"id": "F1", "kind": "chair_pullout", "clear_m": 0.9},
+            {"id": "F2", "kind": "walk_behind_seated", "clear_m": 1.0},
+            {"id": "F3", "kind": "bed_side", "clear_m": 0.7},
+        ],
+    },
 }
 
 
@@ -93,19 +106,19 @@ def statuses(data):
 class ReviewPassTest(unittest.TestCase):
     def test_full_layout_passes_all_scripted_rules(self):
         report = review.review(copy.deepcopy(PASS_LAYOUT))
-        self.assertEqual(len(report["results"]), 17)
+        self.assertEqual(len(report["results"]), 19)
         self.assertEqual(report["summary"],
-                         {"pass": 17, "warn": 0, "fail": 0, "unknown": 0})
+                         {"pass": 19, "warn": 0, "fail": 0, "unknown": 0})
 
     def test_empty_input_is_unknown_never_pass(self):
         report = review.review({})
-        self.assertEqual(report["summary"]["unknown"], 17)
+        self.assertEqual(report["summary"]["unknown"], 19)
         self.assertEqual(report["summary"]["pass"], 0)
 
-    def test_sixteen_checks_cover_seventeen_rule_ids(self):
-        self.assertEqual(len(review.CHECKS), 16)
+    def test_eighteen_checks_cover_nineteen_rule_ids(self):
+        self.assertEqual(len(review.CHECKS), 18)
         ids = [r["rule_id"] for r in review.review({})["results"]]
-        self.assertEqual(len(set(ids)), 17)
+        self.assertEqual(len(set(ids)), 19)
 
 
 class ReviewFailTest(unittest.TestCase):
@@ -198,6 +211,28 @@ class ReviewFailTest(unittest.TestCase):
         got = self.mutate(lambda d: d["drawing"]["sheets"][0].pop("scale"))
         self.assertEqual(got["GRA-06"], "fail")
 
+    def test_narrow_passage_and_blocked_turning_circle_fail(self):
+        got = self.mutate(lambda d: d["interior"].update(
+            passages=[{"id": "P9", "kind": "main", "clear_width_m": 0.7}]))
+        self.assertEqual(got["INT-02"], "fail")
+        got = self.mutate(lambda d: d["interior"]["passages"][0].update(
+            clear_width_m=1.0))
+        self.assertEqual(got["INT-02"], "warn")
+        got = self.mutate(lambda d: d["interior"].update(
+            turning_circles=[{"id": "T9", "diameter_m": 1.5,
+                              "clear": False}]))
+        self.assertEqual(got["INT-02"], "fail")
+
+    def test_tight_furniture_clearance_fails(self):
+        got = self.mutate(lambda d: d["interior"].update(
+            furniture_clearances=[
+                {"id": "F9", "kind": "chair_pullout", "clear_m": 0.4}]))
+        self.assertEqual(got["INT-14"], "fail")
+        got = self.mutate(lambda d: d["interior"].update(
+            furniture_clearances=[
+                {"id": "F8", "kind": "bed_side", "clear_m": 0.5}]))
+        self.assertEqual(got["INT-14"], "warn")
+
     def test_unregistered_terms_fail(self):
         got = self.mutate(lambda d: d["terminology"].update(
             used=["axis", "datum", "poche", "enfilade", "parti"]))
@@ -229,7 +264,7 @@ class CliTest(unittest.TestCase):
         proc = self.run_cli(json.dumps(PASS_LAYOUT))
         self.assertEqual(proc.returncode, 0, proc.stderr)
         report = json.loads(proc.stdout)
-        self.assertEqual(report["summary"]["pass"], 17)
+        self.assertEqual(report["summary"]["pass"], 19)
         for item in report["results"]:
             self.assertIn(item["status"],
                           ("pass", "warn", "fail", "unknown"))

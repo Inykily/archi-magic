@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Scripted design-principle checks for am-design-principles.
 
-Reads one layout description JSON file and runs the 16 scripted checks
-(17 rule IDs; one check covers ORG-11 and CIR-04) from data/rules.json.
+Reads one layout description JSON file and runs the 18 scripted checks
+(19 rule IDs; one check covers ORG-11 and CIR-04) from data/rules.json.
 Each result is pass, warn, fail, or unknown. Unknown means the input
 lacks the data for that check; it is never a pass.
 
@@ -717,11 +717,109 @@ def check_tax08(data, th):
                    "All used terms are registered with no ambiguous senses.")]
 
 
+# --- INT-02 interior passage and turning clearances ------------------------
+def check_int02(data, th):
+    interior = data.get("interior") or {}
+    if not isinstance(interior, dict):
+        return [unknown("INT-02", "interior.passages with clear_width_m")]
+    passages = [p for p in interior.get("passages") or []
+                if isinstance(p, dict) and num(p.get("clear_width_m"))]
+    circles = [c for c in interior.get("turning_circles") or []
+               if isinstance(c, dict) and num(c.get("diameter_m"))]
+    if not passages and not circles:
+        return [unknown("INT-02", "interior.passages with clear_width_m "
+                        "and kind, or interior.turning_circles")]
+    required = {"main": th["main_min_width_m"],
+                "secondary": th["secondary_min_width_m"],
+                "accessible": th["accessible_min_width_m"]}
+    items, statuses = [], []
+    for passage in passages:
+        kind = str(passage.get("kind", "secondary")).lower()
+        need = passage.get("required_m")
+        need = need if num(need) else required.get(kind,
+                                                   th["secondary_min_width_m"])
+        width = passage["clear_width_m"]
+        if width < th["fail_below_m"]:
+            status = "fail"
+        elif width < need:
+            status = "warn"
+        else:
+            status = "pass"
+        statuses.append(status)
+        items.append({"id": passage.get("id", "passage"), "kind": kind,
+                      "clear_width_m": width, "required_m": need,
+                      "status": status})
+    circle_items = []
+    for circle in circles:
+        need = th["turning_circle_diameter_m"]
+        if circle.get("clear") is False or circle["diameter_m"] < need * 0.9:
+            status = "fail"
+        elif circle["diameter_m"] < need:
+            status = "warn"
+        else:
+            status = "pass"
+        statuses.append(status)
+        circle_items.append({"id": circle.get("id", "turning_circle"),
+                             "diameter_m": circle["diameter_m"],
+                             "required_m": need, "status": status})
+    status = worst(statuses)
+    msg = {"pass": "Interior passages and turning circles meet the "
+                   "general-knowledge defaults. Verify against local code.",
+           "warn": "Some clearances sit under the defaults. Widen them or "
+                   "record a project value.",
+           "fail": "A passage or turning circle breaks the fail default. "
+                   "Replan the furniture or the partitions."}[status]
+    return [result("INT-02", status,
+                   {"passages": items, "turning_circles": circle_items}, msg)]
+
+
+# --- INT-14 furnishing grouping and clearances -----------------------------
+def check_int14(data, th):
+    interior = data.get("interior") or {}
+    if not isinstance(interior, dict):
+        return [unknown("INT-14", "interior.furniture_clearances")]
+    clearances = [c for c in interior.get("furniture_clearances") or []
+                  if isinstance(c, dict) and num(c.get("clear_m"))]
+    if not clearances:
+        return [unknown("INT-14", "interior.furniture_clearances with "
+                        "kind and clear_m")]
+    items, statuses = [], []
+    for item in clearances:
+        kind = str(item.get("kind", "")).lower()
+        need = item.get("required_m")
+        if not num(need):
+            need = th.get(kind + "_m")
+        if not num(need):
+            statuses.append("warn")
+            items.append({"id": item.get("id", "clearance"), "kind": kind,
+                          "clear_m": item["clear_m"], "required_m": None,
+                          "status": "warn"})
+            continue
+        if item["clear_m"] < need * th["fail_ratio"]:
+            status = "fail"
+        elif item["clear_m"] < need:
+            status = "warn"
+        else:
+            status = "pass"
+        statuses.append(status)
+        items.append({"id": item.get("id", "clearance"), "kind": kind,
+                      "clear_m": item["clear_m"], "required_m": need,
+                      "status": status})
+    status = worst(statuses)
+    msg = {"pass": "Furniture clearances meet the general-knowledge "
+                   "defaults. Verify against local code.",
+           "warn": "Some furniture clearances sit under the defaults, or a "
+                   "kind is unknown. Adjust the layout or record a value.",
+           "fail": "A furniture clearance is far under its default. "
+                   "Regroup the furniture."}[status]
+    return [result("INT-14", status, {"clearances": items}, msg)]
+
+
 CHECKS = [
     check_ord03, check_ord08, check_org06, check_org11_cir04, check_cir05,
     check_pro02, check_pro04, check_pro05, check_pro08, check_con03,
     check_con06, check_con07, check_gra01, check_gra03, check_gra06,
-    check_tax08,
+    check_tax08, check_int02, check_int14,
 ]
 
 
@@ -749,6 +847,7 @@ _CHECK_RULES = {
     "check_con06": ["CON-06"], "check_con07": ["CON-07"],
     "check_gra01": ["GRA-01"], "check_gra03": ["GRA-03"],
     "check_gra06": ["GRA-06"], "check_tax08": ["TAX-08"],
+    "check_int02": ["INT-02"], "check_int14": ["INT-14"],
 }
 
 

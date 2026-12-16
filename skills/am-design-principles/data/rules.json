@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "note": "Machine-readable index of the 82 checkable design rules. Thresholds are adjustable defaults set for checkability; they are not claims from the cited books. Override per review in the input JSON thresholds object.",
-  "scripted_checks": 16,
+  "note": "Machine-readable index of the 96 checkable design rules. Thresholds are adjustable defaults set for checkability; they are not claims from the cited books. Override per review in the input JSON thresholds object.",
+  "scripted_checks": 18,
   "scriptable_rule_ids": [
     "CIR-04",
     "CIR-05",
@@ -11,6 +11,8 @@
     "GRA-01",
     "GRA-03",
     "GRA-06",
+    "INT-02",
+    "INT-14",
     "ORD-03",
     "ORD-08",
     "ORG-06",
@@ -1174,6 +1176,207 @@
       "source": {
         "book": "A Visual Dictionary of Architecture",
         "chapter": "whole-book method: concept chapters with an alphabetical index"
+      }
+    },
+    {
+      "id": "INT-01",
+      "category": "interior",
+      "name": "Interior space definition",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Space"
+      }
+    },
+    {
+      "id": "INT-02",
+      "category": "interior",
+      "name": "Interior passage and turning clearances",
+      "scriptable": true,
+      "inputs": [
+        "interior.passages",
+        "interior.turning_circles"
+      ],
+      "default_thresholds": {
+        "main_min_width_m": 1.2,
+        "secondary_min_width_m": 0.9,
+        "accessible_min_width_m": 0.915,
+        "fail_below_m": 0.8,
+        "turning_circle_diameter_m": 1.5
+      },
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Space"
+      }
+    },
+    {
+      "id": "INT-03",
+      "category": "interior",
+      "name": "Program to plan traceability",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Design"
+      }
+    },
+    {
+      "id": "INT-04",
+      "category": "interior",
+      "name": "Interior zoning and adjacency gradient",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Design"
+      }
+    },
+    {
+      "id": "INT-05",
+      "category": "interior",
+      "name": "Design vocabulary coherence",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "A Design Vocabulary"
+      }
+    },
+    {
+      "id": "INT-06",
+      "category": "interior",
+      "name": "Color, texture, and perceived scale",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "A Design Vocabulary"
+      }
+    },
+    {
+      "id": "INT-07",
+      "category": "interior",
+      "name": "Floor, wall, and ceiling plane coordination",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Building Elements"
+      }
+    },
+    {
+      "id": "INT-08",
+      "category": "interior",
+      "name": "Partitions, openings, and built-in elements",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Building Elements"
+      }
+    },
+    {
+      "id": "INT-09",
+      "category": "interior",
+      "name": "Environmental systems integration",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Environmental Systems"
+      }
+    },
+    {
+      "id": "INT-10",
+      "category": "interior",
+      "name": "Thermal comfort and indoor air",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Interior Environmental Systems"
+      }
+    },
+    {
+      "id": "INT-11",
+      "category": "interior",
+      "name": "Lighting layers and daylight",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Lighting and Acoustics"
+      }
+    },
+    {
+      "id": "INT-12",
+      "category": "interior",
+      "name": "Acoustics and sound control",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Lighting and Acoustics"
+      }
+    },
+    {
+      "id": "INT-13",
+      "category": "interior",
+      "name": "Finish material suitability",
+      "scriptable": false,
+      "inputs": [],
+      "default_thresholds": {},
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Finish Materials"
+      }
+    },
+    {
+      "id": "INT-14",
+      "category": "interior",
+      "name": "Furnishing grouping and clearances",
+      "scriptable": true,
+      "inputs": [
+        "interior.furniture_clearances"
+      ],
+      "default_thresholds": {
+        "chair_pullout_m": 0.75,
+        "walk_behind_seated_m": 0.9,
+        "bed_side_m": 0.6,
+        "desk_chair_m": 0.9,
+        "storage_front_m": 0.9,
+        "seating_gap_m": 0.45,
+        "fail_ratio": 0.7
+      },
+      "reference": "references/interior-design.md",
+      "source": {
+        "book": "Interior Design Illustrated",
+        "chapter": "Furnishings"
       }
     }
   ]
