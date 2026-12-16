@@ -1,6 +1,6 @@
 ---
 name: am-aia-contracts
-description: Choose AIA contract forms, check an owner-architect agreement for risk terms before signing, and find the right contract administration form in construction. It holds the AIA family map, which-form logic, risk allocation, a red-flag list, and CA duties with G forms, plus a script that makes a markdown checklist. It never copies AIA contract text and it is not legal advice. Use when the user asks "which AIA form", "check this contract for red flags", "AIA contract checklist", "construction administration forms", "B101 or B105", "A101 A102 or A103". NOT for Revit model work, NOT for research on a product (use am-research), and NOT for a legal opinion on a signed contract.
+description: Choose AIA contract forms, check an owner-architect agreement for risk terms before signing, and find the right contract administration form in construction. It holds the AIA family map, which-form logic, risk allocation, a red-flag list, and CA duties with G forms, plus a script that makes a markdown checklist. It never copies AIA contract text and it is not legal advice. Use when the user asks "which AIA form", "check this contract for red flags", "AIA contract checklist", "construction administration forms", "B101 or B105", "A101 A102 or A103", "which BIM exhibit", "sustainable projects exhibit". NOT for Revit model work, NOT for research on a product (use am-research), and NOT for a legal opinion on a signed contract.
 metadata:
   layer: "L2"
   app: "none"
@@ -45,7 +45,7 @@ Delivery comes first. In design-build, the architect works for the design-builde
 
 ## Pick forms
 
-Read `references/which-form.md`. Read `references/family-map.md` for the 40 forms in this skill: use, delivery, pricing, and who signs.
+Read `references/which-form.md`. Read `references/family-map.md` for the 52 forms in this skill: use, delivery, pricing, and who signs.
 
 Give the answer in this shape:
 
@@ -63,6 +63,11 @@ Rules for the pick:
 - Residential does not mean small. A large house, a multi-unit project, or a mixed-use project moves up a scale.
 - B102 has no scope in the form. It needs a scope document that lists each service.
 - A305 checks contractor qualifications in procurement. It is not a construction contract.
+- D forms make no contract relation. D101 is an area and volume counting method. D200 is a project checklist. D503 is a guide for sustainable projects.
+- E forms are exhibits. An exhibit attaches to a B, A, or C agreement. It does not stand alone. Pick it by delivery method and sharing scope.
+- For BIM, ask who shares models and if model versions are contract documents. E201 enumerates versions. E202 and E242 do not. E401 stays in the design team. E402 stays in the construction team.
+- For a sustainable objective, use E204, E235, or E234 by delivery method. A goal with named duties is not a guarantee.
+- Do not pick E203 for a new agreement. The current AIA list shows E201, E202, E401, and E402 in that role.
 - For design-build forms, tell the user to check the current AIA list for the edition and the form numbers.
 
 ## Check before signing
@@ -121,6 +126,8 @@ Fields and legal values:
 | `building_type` | `residential`, `commercial`, `mixed-use`, `institutional` | `commercial` |
 | `role` | `architect`, `owner`, `contractor` | `architect` |
 | `scope` | `full`, `specialist` | `full` |
+| `bim` | `none`, `project-wide-enumerated`, `project-wide-not-enumerated`, `design-team`, `construction-team` | `none` |
+| `sustainable` | `yes`, `no` | `no` |
 
 The script stops with an error on an unknown field or value. The error lists the legal values. Fix the input. Do not edit the script to accept a new value in the same task.
 
@@ -128,8 +135,8 @@ The output markdown has a not-legal-advice head, the recommended forms with reas
 
 ## Data and references
 
-- `data/contracts.json` is the machine-readable source. It holds 40 forms, 20 red flags, and 13 CA tasks.
-- `references/family-map.md` lists the 40 forms: family, delivery, pricing, who signs, and use.
+- `data/contracts.json` is the machine-readable source. It holds 52 forms, 22 red flags, and 13 CA tasks.
+- `references/family-map.md` lists the 52 forms: family, delivery, pricing, who signs, and use.
 - `references/which-form.md` holds the decision tables.
 - `references/risk-allocation.md` holds risk allocation and A201 mechanisms.
 - `references/red-flags.md` holds the pre-signing check list.

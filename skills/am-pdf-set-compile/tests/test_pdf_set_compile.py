@@ -359,6 +359,53 @@ def test_sheet_list_two_blocks_and_group_headers():
     assert rsl.sheet_columns(TWO_BLOCKS, header_rows=1) == [1, 8]
 
 
+TICK_BLOCKS = [
+    ("", "NUMBER", "NAME", "ISSUE 1", "ISSUE 2", "ISSUE 3", None, None,
+     "NUMBER", "NAME", "ISSUE 1", "ISSUE 2", "ISSUE 3"),
+    ("", "G-001", "Cover", None, "X", None, None, None, "A-101", "Plan 1", None, None, "X"),
+    ("", "G-002", "Notes", None, None, None, None, None, "A-102", "Plan 2", None, None, None),
+    ("", "G-003", "Index", "X", None, "X", None, None, "A-103", "Elevations", "X", "X", None),
+    ("", None, "Orphan Plan", "X", None, None, None, None, None, None, None, None, None),
+]
+
+
+def test_sheet_list_tick_cols_two_blocks(tmp_path, capsys):
+    # One tick column per issue date, in two side-by-side blocks: a sheet goes in when
+    # any tick column of its block is not empty, in list order (issue #300).
+    problems = {}
+    blocks = [(1, 2, None), (8, 9, None)]
+    got = rsl.extract_blocks(TICK_BLOCKS, blocks, header_rows=1, problems=problems,
+                             tick_cols_list=[[3, 4, 5], [10, 11, 12]])
+    assert [(g["sheet"], g["ticks"], g["block"]) for g in got] == [
+        ("G-001", ["E"], 1), ("G-003", ["D", "F"], 1),
+        ("A-101", ["M"], 2), ("A-103", ["K", "L"], 2)]
+    assert problems[1] == [("ORPHAN TITLE", 5, "Orphan Plan")] and problems[2] == []
+    assert rsl.parse_tick_cols("e, F,g") == [4, 5, 6]
+    # End to end through the CLI, with one --tick-cols per --block.
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "SET"
+    for r in TICK_BLOCKS:
+        ws.append(r)
+    p = tmp_path / "list.xlsx"
+    wb.save(p)
+    out = tmp_path / "s.json"
+    assert rsl.main([str(p), "--tab", "SET", "--block", "B:C", "--block", "I:J",
+                     "--tick-cols", "D,E,F", "--tick-cols", "K,L,M",
+                     "--header-rows", "1", "--debug", "--json", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert "TICKS  G-003  D,F" in text and "ORPHAN TITLE  5 Orphan Plan" in text
+    assert [s["sheet"] for s in json.loads(out.read_text(encoding="utf-8"))] == [
+        "G-001", "G-003", "A-101", "A-103"]
+    # One --tick-cols for two blocks, and --tick-cols with --mark-col, are bad arguments.
+    assert rsl.main([str(p), "--tab", "SET", "--block", "B:C", "--block", "I:J",
+                     "--tick-cols", "D,E,F", "--header-rows", "1", "--json", str(out)]) == 2
+    assert rsl.main([str(p), "--tab", "SET", "--number-col", "B", "--title-col", "C",
+                     "--mark-col", "D", "--tick-cols", "D,E,F",
+                     "--header-rows", "1", "--json", str(out)]) == 2
+
+
 @pytest.mark.parametrize("text,ok", [("A-101", True), ("FS1.0", True), ("TA-101M", True), ("A101", True),
                                      ("P-900.00", True), ("GENERAL", False), ("T Series", False), ("ZONING", False)])
 def test_looks_like_sheet(text, ok):

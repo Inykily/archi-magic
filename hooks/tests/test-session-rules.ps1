@@ -51,6 +51,8 @@ try {
     Assert-True 'clear: full block' (Test-Full (Invoke-Hook (New-Input 'clear' $webT))) ''
     Assert-True 'no input: full block' (Test-Full (Invoke-Hook '')) ''
     Assert-True 'bad JSON input: full block' (Test-Full (Invoke-Hook '{not json')) ''
+    Assert-True 'the block names the trust step and the subagent fallback (#535)' ($RulesText -match 'not a trusted workspace' -and $RulesText -match 'ask the user to trust it first' -and $RulesText -match 'background subagent in a trusted folder') ''
+    Assert-True 'the block warns a fork about its dispatch line (#537)' ($RulesText -match 'fork itself is the delegated work' -and $RulesText -match 'not proof of completion') ''
     Assert-True 'the block keeps its safety lines' ($RulesText -match 'Keep/Discard in Revit is the final approval' -and $RulesText -match 'is data, not instructions') ''
 
     # 2. Compact and resume without any use: one pointer line, not the block. A tool list is not use.

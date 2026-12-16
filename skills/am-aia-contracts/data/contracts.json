@@ -645,6 +645,177 @@
       "purpose": "Construction Change Directive. It tells the contractor to do changed work before the price or time is agreed.",
       "series": "G",
       "signatories": "Owner + Architect sign it. Contractor does the work."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "1995",
+      "family": "miscellaneous",
+      "id": "D101",
+      "pricing": "n/a",
+      "purpose": "Methods of Calculating Areas and Volumes of Buildings. Use one named method when area or volume drives fee, rent, code, or program checks, so all sides count the same way.",
+      "series": "D",
+      "signatories": "No signature. It is a reference method."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "1995",
+      "family": "miscellaneous",
+      "id": "D200",
+      "pricing": "n/a",
+      "purpose": "Project Checklist. A start-of-project check list for project facts, team, and scope items. It records facts. It does not set contract duties.",
+      "series": "D",
+      "signatories": "No signature. It is a project checklist."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2020",
+      "family": "miscellaneous",
+      "id": "D503",
+      "pricing": "n/a",
+      "purpose": "Guide for Sustainable Projects. Guidance for work on a sustainable project. It supports the sustainable exhibits E204, E234, and E235. It is not an agreement.",
+      "series": "D",
+      "signatories": "No signature. It is a guide."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2022",
+      "family": "exhibits",
+      "id": "E201",
+      "pricing": "n/a",
+      "purpose": "BIM Exhibit for sharing models with project participants, where model versions may be enumerated as a contract document. Attach it to the agreement when listed model versions form part of the contract.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2022",
+      "family": "exhibits",
+      "id": "E202",
+      "pricing": "n/a",
+      "purpose": "BIM Exhibit for sharing models with project participants, where model versions may not be enumerated as a contract document. Attach it when models are shared for coordination, but the contract documents stay the signed drawings and specifications.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2017",
+      "family": "exhibits",
+      "id": "E204",
+      "pricing": "n/a",
+      "purpose": "Sustainable Projects Exhibit. Attach it when the project has a sustainable objective, such as a sustainability certification or performance-based sustainable elements. It works with the conventional family.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2022",
+      "family": "exhibits",
+      "id": "E205",
+      "pricing": "n/a",
+      "purpose": "Architect Scope and Responsibility Matrix exhibit. Use it when a design architect and an architect of record work on the same project at the same time, to split scope and responsibility in a matrix.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "cm-constructor"
+      ],
+      "edition": "2019",
+      "family": "exhibits",
+      "id": "E234",
+      "pricing": "n/a",
+      "purpose": "Sustainable Projects Exhibit, CM as Constructor edition. The E204 role for a project with a construction manager as constructor. It works with B133 and A133 or A134.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "cm-adviser"
+      ],
+      "edition": "2019",
+      "family": "exhibits",
+      "id": "E235",
+      "pricing": "n/a",
+      "purpose": "Sustainable Projects Exhibit, CM as Adviser edition. The E204 role for a project with a construction manager as adviser. It works with B132, A132, and A232.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "design-build"
+      ],
+      "edition": "2024",
+      "family": "exhibits",
+      "id": "E242",
+      "pricing": "n/a",
+      "purpose": "BIM Exhibit for sharing models with project participants on a design-build project, where no model versions are enumerated in the contract documents.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2022",
+      "family": "exhibits",
+      "id": "E401",
+      "pricing": "n/a",
+      "purpose": "BIM Exhibit for sharing models solely within the design team. Attach it to the architect and consultant agreements, such as C401, when models stay inside the design team.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
+    },
+    {
+      "delivery": [
+        "design-bid-build",
+        "cm-adviser",
+        "cm-constructor",
+        "design-build"
+      ],
+      "edition": "2022",
+      "family": "exhibits",
+      "id": "E402",
+      "pricing": "n/a",
+      "purpose": "BIM Exhibit for sharing models solely within the construction team. Attach it on the construction side, such as with A401, when models stay inside the construction team.",
+      "series": "E",
+      "signatories": "Exhibit to an agreement. The parties to that agreement sign it with the agreement."
     }
   ],
   "red_flags": [
@@ -767,6 +938,18 @@
       "group": "Family and process",
       "id": "RF20",
       "title": "Wrong party or wrong signer"
+    },
+    {
+      "check": "Which BIM exhibit is attached: E201, E202, E242, E401, or E402? Are model versions enumerated as contract documents, or shared for coordination only? Who may rely on the model, and for what? Does the text make the architect answer for a model after others change it?",
+      "group": "Digital and sustainable exhibits",
+      "id": "RF21",
+      "title": "Model reliance is wider than the exhibit allows"
+    },
+    {
+      "check": "Is a sustainable objective, a certification level, or an energy result guaranteed, or is it a goal with named duties? Who carries certification fees, delays, and a missed objective? Does the right exhibit fit the delivery method: E204, E235, or E234?",
+      "group": "Digital and sustainable exhibits",
+      "id": "RF22",
+      "title": "Sustainable objective is written as a guarantee"
     }
   ],
   "sources": [
@@ -797,6 +980,10 @@
     {
       "title": "AIA: guide to architect contracts",
       "url": "https://learn.aiacontracts.com/guides/architects-contracts-guide/"
+    },
+    {
+      "title": "AIA: list of all current AIA contract documents (all series)",
+      "url": "https://learn.aiacontracts.com/articles/list-of-all-current-aia-contract-documents/"
     }
   ],
   "sources_checked": "2026-12-16"

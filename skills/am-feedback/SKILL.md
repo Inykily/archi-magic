@@ -268,6 +268,8 @@ Do steps 2 to 4 of the multi-session list by hand or in PowerShell, with the sam
 
 - Feedback is archi-magic's own work. It does not mix into the architect's primary task.
 - When the main session works on the architect's task, run this skill in a sub-session (`start_session`) or in a background subagent. Keep the main session on the architect's task. Tell the user the result in one line.
+- Start a sub-session only in a folder that the app already trusts (issue #535). For a new folder, ask the user to trust it first, in one short line, before the `start_session` call. If nobody can answer (a scheduled or headless run), or the call fails with "not a trusted workspace", do not wait and do not retry in a loop. Use a background subagent in a trusted folder instead, and say so in the report.
+- A forked subagent inherits the full transcript (issue #537). It can read the orchestrator's own "I dispatched this" line as work already done. That line is not proof of completion: the fork itself is the delegated work. Check the deliverable (for example, that the output file exists) before you report the task as done.
 - The feedback scout already runs in the background. Keep it that way.
 - A post still needs the user's "Post" in the session that runs it. Do not relay a yes from another session.
 - When the user starts this skill on purpose in a session of its own, run it there.

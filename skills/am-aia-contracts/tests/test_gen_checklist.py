@@ -137,6 +137,35 @@ class WhichFormTest(unittest.TestCase):
                          pricing="stipulated-sum")
         self.assertIn("Residential does not mean small", text)
 
+    def test_bim_exhibit_by_sharing_scope(self):
+        self.assertIn("E201", recommended(
+            bim="project-wide-enumerated", pricing="stipulated-sum"))
+        self.assertIn("E202", recommended(
+            bim="project-wide-not-enumerated",
+            pricing="stipulated-sum"))
+        self.assertIn("E401", recommended(
+            bim="design-team", pricing="stipulated-sum"))
+        self.assertIn("E402", recommended(
+            bim="construction-team", pricing="stipulated-sum"))
+        self.assertIn("E242", recommended(
+            delivery="design-build",
+            bim="project-wide-not-enumerated"))
+        text = checklist(delivery="design-build",
+                         bim="project-wide-enumerated")
+        self.assertIn("E242", text)
+        self.assertIn("enumerates no model", text)
+
+    def test_sustainable_exhibit_by_delivery(self):
+        self.assertIn("E204", recommended(
+            sustainable="yes", pricing="stipulated-sum"))
+        self.assertIn("E235", recommended(
+            delivery="cm-adviser", sustainable="yes"))
+        self.assertIn("E234", recommended(
+            delivery="cm-constructor", pricing="cost-plus-gmp",
+            sustainable="yes"))
+        self.assertNotIn("E204", recommended(
+            pricing="stipulated-sum"))
+
     def test_no_duplicate_forms(self):
         for delivery in gen.ENUMS["delivery"]:
             for scale in gen.ENUMS["scale"]:

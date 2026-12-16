@@ -35,6 +35,11 @@ class SkillDocTest(unittest.TestCase):
             self.indesign,
         )
 
+    def test_getactiveobject_can_fail_while_indesign_runs(self):
+        self.assertIn("GetActiveObject", self.indesign)
+        self.assertIn("0x800401E3", self.indesign)
+        self.assertIn("MK_E_UNAVAILABLE", self.indesign)
+
     def test_page_titles_same_position_on_all_pages(self):
         self.assertIn(
             "Every page title sits in the same position on all pages.",
