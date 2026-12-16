@@ -262,6 +262,18 @@ def test_no_f_strings_in_snippets():
         "HwndWrapper",
         "hooks.doc-closing",
         "Project Not Saved Recently",
+        "DeleteWarning",
+        "ProceedWithRollBack",
+        "SetForcedModalHandling",
+        "DisallowWallJoinAtEnd",
+        "DisallowJoinAtEnd",
+        "START_EXTENSION",
+        "STRUCTURAL_FRAME_CUT_LENGTH",
+        "StairsEditScope",
+        "CreateAutomaticLanding",
+        "NewModelCurve",
+        "unexpected token",
+        "Elevation Base",
     ],
 )
 def test_field_error_texts_are_searchable(error_text):
