@@ -36,6 +36,7 @@ flowchart TB
     am_family_tools["am-family-tools"]
     am_fill_standards["am-fill-standards"]
     am_markup_intake["am-markup-intake"]
+    am_masterformat["am-masterformat"]
     am_material_audit["am-material-audit"]
     am_model_health["am-model-health"]
     am_model_viewer["am-model-viewer"]
@@ -118,6 +119,7 @@ flowchart TB
 | `am-import-from-manufacturer-rvt` | L3 | revit | write | - | - | - |
 | `am-issue-board` | L4 | revit | write | findings tracker | - | - |
 | `am-markup-intake` | L2 | bluebeam | read | - | tracker | am-safe-change am-issue-board |
+| `am-masterformat` | L2 | none | read | - | findings | - |
 | `am-material-audit` | L2 | revit | read | - | findings | am-safe-change |
 | `am-model-health` | L2 | revit | read | - | findings | am-safe-change am-issue-board |
 | `am-model-viewer` | L2 | revit | read | - | change-set | am-safe-change |
