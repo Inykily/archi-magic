@@ -50,6 +50,7 @@ $AmSharedFiles = @(
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-autocad-draw/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-blender-model/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-autocad-scripting/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-d5-lite/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-fill-standards/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-ifc-check/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-issue-board/scripts/handoff.py' },
