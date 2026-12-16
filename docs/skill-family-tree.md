@@ -32,6 +32,7 @@ flowchart TB
   end
   subgraph L2["L2 Readers"]
     am_accessibility_plan["am-accessibility-plan"]
+    am_aia_contracts["am-aia-contracts"]
     am_are["am-are"]
     am_area_report["am-area-report"]
     am_family_tools["am-family-tools"]
@@ -103,6 +104,7 @@ flowchart TB
 |---|---|---|---|---|---|---|
 | `am-accessibility-plan` | L2 | revit | read | - | findings | am-safe-change am-pdf-set-compile |
 | `am-adobe-scripting` | L1 | adobe | write | - | image-set | am-portfolio-layout |
+| `am-aia-contracts` | L2 | none | read | - | findings | - |
 | `am-are` | L2 | none | read | - | findings | am-issue-board am-study-plan |
 | `am-area-report` | L2 | revit | read | - | findings | - |
 | `am-autocad-draw` | L1 | files | write | - | geometry | - |
