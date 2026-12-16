@@ -50,9 +50,10 @@ Shopper flow is a loop or a dumbbell: anchor to anchor pulls people past small s
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 4.5 to 6.0 m (typical range)
+- Floor to floor: 4.5 to 6 m (typical range)
 - Grid: varies; see notes
 - Notes: Shop levels run 4.5 to 6 m; the atrium is full height. Coordinate the grid with shopfront modules. Cinema and supermarket spans and loads form their own structural zone.
+- Range strength: spot-checked. Retail ground floors 14-16 ft floor to floor in public floor-height guides; mall levels run higher.
 
 ## Code watch points
 

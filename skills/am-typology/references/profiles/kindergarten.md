@@ -51,9 +51,10 @@ One controlled door works both ways: strangers stay out, children stay in. Class
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 3.2 to 4.0 m (typical range)
-- Grid: 6.0 to 9.0 m (typical range)
+- Floor to floor: 3.2 to 4 m (typical range)
+- Grid: 6 to 9 m (typical range)
 - Notes: Classroom clear height is typically 2.8 to 3.4 m. Ground floor is preferred for egress and direct outdoor access. Low window sills, child-height fixtures, and impact-safe, slip-resistant floors apply.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

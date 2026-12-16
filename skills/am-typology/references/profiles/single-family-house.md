@@ -53,6 +53,7 @@ Public living and dining, semi-private family space, private bedrooms. The guest
 - Floor to floor: 2.7 to 3.2 m (typical range)
 - Grid: varies; see notes
 - Notes: Clear height is typically 2.4 to 3.0 m. Timber or masonry bearing walls use a small module; open spans need beams. Roof form decides attic and basement use.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

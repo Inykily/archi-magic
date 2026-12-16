@@ -50,6 +50,7 @@ Public, student, then controlled research: the gradient tightens. A large lectur
 - Floor to floor: 3.8 to 4.5 m (typical range)
 - Grid: varies; see notes
 - Notes: Classroom and office floors run 3.8 to 4.5 m; laboratory floors run higher. A raked lecture hall sets the section. Where one grid must serve classrooms and laboratories, use a common multiple of both modules.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

@@ -52,6 +52,7 @@ Material flow runs raw in, production, finished out, in a U or straight through.
 - Floor to floor: varies; see notes
 - Grid: 12 to 24 m (typical range)
 - Notes: Light production clear height is typically 5.5 to 9 m; crane halls run higher. Long-span grid with crane beam loads. Floor load, equipment foundations, and vibration isolation strengthen locally.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

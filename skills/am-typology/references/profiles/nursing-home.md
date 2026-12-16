@@ -53,9 +53,10 @@ Residents live in households, not wards: a small group shares living and dining 
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 3.0 to 3.6 m (typical range)
-- Grid: 6.0 to 9.0 m (typical range)
+- Floor to floor: 3 to 3.6 m (typical range)
+- Grid: 6 to 9 m (typical range)
 - Notes: Residential floors run typically 3.0 to 3.6 m floor to floor. Corridors run wider than apartments for beds and two wheelchairs, typically 1.8 to 2.4 m. A bed lift, not only a passenger lift, sizes the core.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

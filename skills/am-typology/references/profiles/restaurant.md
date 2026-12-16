@@ -53,6 +53,7 @@ Diners and staff-food run as two lines. Service from the pass to tables is short
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Dining clear height is typically 3 to 4.5 m. The kitchen needs an exhaust shaft to the roof. Keep columns clear of table modules and the equipment line. Floor drainage, slip resistance, and cold-room load apply.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

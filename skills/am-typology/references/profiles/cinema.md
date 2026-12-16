@@ -53,6 +53,7 @@ The audience moves in pulses: arrive, queue, sit in the dark, leave at once. Sho
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Auditorium clear height is typically 6 to 12 m by screen size and rake. The span is column-free. Raked floors, acoustic wall build-up, and seat-row modules fix the section before the plan.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

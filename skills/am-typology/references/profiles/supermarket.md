@@ -52,9 +52,10 @@ Customers run a loop: entrance, fresh perimeter, aisles, checkout. Goods run the
 
 ## Structure, floor height, grid (typical ranges)
 
-- Floor to floor: 4.5 to 6.0 m (typical range)
-- Grid: 7.5 to 12.0 m (typical range)
+- Floor to floor: 4.5 to 6 m (typical range)
+- Grid: 7.5 to 12 m (typical range)
 - Notes: Sales clear height is typically 3.5 to 5 m. Cart aisles run wider than the accessible minimum, typically 1.8 to 2.4 m. Keep columns out of aisle and checkout modules. Refrigeration plant, floor drainage, and dock levellers are structure, not fit-out.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

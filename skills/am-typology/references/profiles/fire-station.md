@@ -53,6 +53,7 @@ Turnout route: dormitory and living areas to the bay to the street, shortest dis
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Bay clear height is typically 4.5 to 6 m for vehicles and exhaust extraction, column-free. Living areas use ordinary floor height. Size doors, floor load, and drainage with oil separation for the largest vehicle.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

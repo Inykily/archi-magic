@@ -54,6 +54,7 @@ Three layers: public lobby-to-gallery loop, collections route from dock through 
 - Floor to floor: varies; see notes
 - Grid: varies; see notes
 - Notes: Gallery clear height is typically 4 to 7 m, more for large objects. Wide grid, walls that take hanging loads. Storage and stone sculpture floors carry far more than office floors; dense shelving carries more again.
+- Range strength: experience-default. Experience default by analogy with related types. No direct public source checked 2026-12-16.
 
 ## Code watch points
 

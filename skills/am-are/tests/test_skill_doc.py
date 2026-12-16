@@ -91,3 +91,12 @@ class SkillDocTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGuidelinesCheck20261216(unittest.TestCase):
+    def test_guidelines_edition_named(self):
+        text = (SKILL_DIR / "references" / "overview.md").read_text(encoding="utf-8")
+        self.assertIn("2026-10-01", text)
+        self.assertIn("ARE-5-Guidelines.pdf", text)
+        data = json.loads((SKILL_DIR / "data" / "objectives.json").read_text(encoding="utf-8"))
+        self.assertIn("2026-10-01", data["source"])

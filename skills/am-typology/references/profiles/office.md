@@ -53,6 +53,7 @@ Public lobby, controlled lift lobby, then the floor. Visitors and staff split at
 - Floor to floor: 3.8 to 4.3 m (typical range)
 - Grid: 7.5 to 9 m (typical range)
 - Notes: Ceiling clear height is typically 2.7 to 3.0 m. Make the grid divide the facade module (about 1.5 m). Window-to-core depth, typically 9 to 15 m, sets daylight and desk layout.
+- Range strength: spot-checked. Office floor-to-floor 12.5-14 ft and a common 30 ft (9.1 m) bay in public guides.
 
 ## Code watch points
 

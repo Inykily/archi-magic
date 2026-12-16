@@ -121,16 +121,21 @@ The tests fail when they disagree.
 
 ## Edition and project truth
 
-- The division level here follows the publicly checkable 2020
-  lists. Secondary sources report a newer edition with a stable
-  division level. This skill does not confirm its titles.
+- Division titles were checked 2026-12-16 against a CSI-licensed
+  division list and CSI-attributed summaries. MasterFormat 2026 is
+  current. The division level stays 50 numbers, 35 assigned, 15
+  reserved. Division 40 is Process Integration in 2026 and Process
+  Interconnections in 2020 and earlier lists. The full official
+  2026 list is paid CSI content and was not read here. Section
+  titles for 2026 stay unverified in this skill.
 - The project manual table of contents governs a real project. It
   says which divisions the project uses and where each item sits.
   It wins over this skill and over the script.
 - State the edition basis with an answer when it can matter, for
   example for Division 40, whose common name differs by edition.
 - Section examples for divisions 34, 35, and 40 to 48 have low
-  confidence. Classify those at division level only. Verify the
+  confidence. They match public 2020-era indexes, not the licensed
+  2026 list. Classify those at division level only. Verify the
   edition before you name a section there.
 
 ## Copyright line

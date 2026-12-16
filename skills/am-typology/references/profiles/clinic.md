@@ -51,6 +51,7 @@ Public front, semi-controlled treatment zone, staff back zone. Exam rooms often 
 - Floor to floor: 3.7 to 4.3 m (typical range)
 - Grid: varies; see notes
 - Notes: Exam rooms repeat on a small module. Keep columns out of exam-room walls, or make the grid divide the module. Imaging and day-surgery zones need local height and load.
+- Range strength: spot-checked. Medical office floor-to-floor about 12 ft 8 in in public floor-height guides.
 
 ## Code watch points
 

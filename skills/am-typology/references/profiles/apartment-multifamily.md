@@ -52,6 +52,7 @@ Public street, semi-private lobby, corridor, then the unit: the gradient tighten
 - Floor to floor: 2.9 to 3.2 m (typical range)
 - Grid: varies; see notes
 - Notes: Align columns or shear walls with unit partitions. Stack kitchens and bathrooms on wet walls. A transfer level over a podium is a cost and risk point.
+- Range strength: spot-checked. Residential floor-to-floor 9.5-10.5 ft in public floor-height guides.
 
 ## Code watch points
 
