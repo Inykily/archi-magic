@@ -69,7 +69,12 @@ class Car(object):
             for i in w.index.near(tx, ty, CAR_R):
                 boxes[i] = w.index._boxes[i]
             hit = [i for i, b in boxes.items() if geom.circle_hits_box(tx, ty, CAR_R, b)]
-            mhit = [(mid, b) for mid, b in monster_boxes if geom.circle_hits_box(tx, ty, CAR_R, b)]
+            # A monster box that already holds the car centre does not block: the car must
+            # be able to drive out (a scale switch can put it there). A ram at the edge
+            # still blocks, because the centre is outside the box then.
+            mhit = [(mid, b) for mid, b in monster_boxes
+                    if geom.circle_hits_box(tx, ty, CAR_R, b)
+                    and not (b[0] <= self.x <= b[3] and b[1] <= self.y <= b[4])]
             if hit or mhit:
                 speed = abs(self.speed)
                 if speed >= REPORT_SPEED:

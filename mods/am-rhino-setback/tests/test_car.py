@@ -121,3 +121,15 @@ def test_hitting_a_tree_reports_tree_contact(mods):
     got = run(k, w, 2.0, Inp(0.0))
     assert got and got[0][0] == "tree"
     assert got[0][1] >= world.TREE_ID0 and w.tree_plot(got[0][1]) == (6, 6)
+
+
+def test_car_can_drive_out_of_a_monster_box(mods):
+    # A scale switch can put the car centre inside a monster box. The box must not
+    # trap the car there: it drives out, and the exit contact still reports.
+    _, _, geom, car = mods
+    _, w = town(mods, level=0)
+    mbox = (50.0, 0.0, 0.0, 62.0, 12.0, 20.0)
+    k = car.Car(56.0, 6.0, 0.0)
+    got = run(k, w, 3.0, Inp(1.0), [(7, mbox)])
+    assert k.x > mbox[3]                     # the centre is out: not trapped inside
+    assert ("monster", 7) in [c[:2] for c in got]
