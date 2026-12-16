@@ -153,6 +153,7 @@ Rules for the report:
 - `references/patterns.md`: the 12 cross-type patterns.
 - `references/occupancy-thresholds.md`: thresholds that flip the
   occupancy group.
+- `references/handoff.md`: the hand-off steps.
 - `data/typologies.json`: the machine-readable single source of
   truth. The profiles carry the same fields. Tests check agreement.
 - `scripts/lookup.py`: profile lookup, list with filters, comparison.
@@ -172,6 +173,10 @@ Rules for the report:
   profile line that says so.
 - Keep this file at 300 lines or fewer, not counting the house rules
   below. Move detail into `references/`.
+
+## Hand-off
+
+After the report, write one `findings` hand-off. Read [references/handoff.md](references/handoff.md) first. Tell the user the path in one line.
 
 ## House rules (all am-* skills)
 
