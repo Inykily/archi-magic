@@ -6,7 +6,7 @@ A worker subagent does not get the session rules. The main session copies these 
 2. Pass `revit=<pid>` on every pyRevit call. The main session gives the pid. If the pid is missing, ask the main session. Do not try other pids.
 3. Run a dry run only. Do a real run only when this brief says the user approved it.
 4. Never answer or replace Keep/Discard in Revit. Only the user decides.
-5. Write each script to a file with the file tool. Do not use shell heredocs.
+5. Write each script to a file with the file tool, with LF line ends only (issue #469). Do not use shell heredocs.
 6. In the report, give the exact error text of every failed run, and say which table row you used.
 
 ## Windows shell traps
