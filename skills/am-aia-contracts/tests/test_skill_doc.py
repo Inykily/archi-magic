@@ -1,7 +1,7 @@
 """Doc guards for am-aia-contracts.
 
-The data file, the references, and SKILL.md must agree: 40 forms,
-20 red flags, 13 CA tasks, a not-legal-advice disclaimer in each
+The data file, the references, and SKILL.md must agree: 52 forms,
+22 red flags, 13 CA tasks, a not-legal-advice disclaimer in each
 document, no fixed design-build edition year, no day count for
 concealed-conditions notice, and the house-rules tail in full.
 
@@ -52,11 +52,12 @@ class SkillDocTest(unittest.TestCase):
 
     def test_form_counts_agree(self):
         forms = self.data["forms"]
-        self.assertEqual(len(forms), 40)
+        self.assertEqual(len(forms), 52)
         by_series = {}
         for form in forms:
             by_series[form["series"]] = by_series.get(form["series"], 0) + 1
-        self.assertEqual(by_series, {"A": 13, "B": 8, "C": 6, "G": 13})
+        self.assertEqual(by_series, {"A": 13, "B": 8, "C": 6, "D": 3,
+                                     "E": 9, "G": 13})
         family_map = self.refs["family-map.md"]
         rows = re.findall(r"^\| ([A-Z]\d+[A-Z]?) \(", family_map,
                           flags=re.MULTILINE)
@@ -64,7 +65,7 @@ class SkillDocTest(unittest.TestCase):
                          sorted(form["id"] for form in forms))
 
     def test_red_flag_and_ca_counts_agree(self):
-        self.assertEqual(len(self.data["red_flags"]), 20)
+        self.assertEqual(len(self.data["red_flags"]), 22)
         for flag in self.data["red_flags"]:
             self.assertIn(flag["id"], self.refs["red-flags.md"])
         self.assertEqual(len(self.data["ca_tasks"]), 13)

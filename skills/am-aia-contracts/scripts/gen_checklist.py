@@ -32,6 +32,10 @@ ENUMS = {
                       "institutional"],
     "role": ["architect", "owner", "contractor"],
     "scope": ["full", "specialist"],
+    "bim": ["none", "project-wide-enumerated",
+            "project-wide-not-enumerated", "design-team",
+            "construction-team"],
+    "sustainable": ["yes", "no"],
 }
 DEFAULTS = {
     "scenario": "which-form",
@@ -41,6 +45,8 @@ DEFAULTS = {
     "building_type": "commercial",
     "role": "architect",
     "scope": "full",
+    "bim": "none",
+    "sustainable": "no",
 }
 
 
@@ -224,6 +230,68 @@ def recommend(params):
             "Cost plus a fee with no GMP puts overrun risk mainly "
             "on the owner. The owner needs a clear cost definition "
             "and audit rights.")
+    bim = params["bim"]
+    if bim == "project-wide-enumerated":
+        if delivery == "design-build":
+            forms.append("E242")
+            warnings.append(
+                "You asked for enumerated model versions, but E242, "
+                "the design-build BIM exhibit, enumerates no model "
+                "versions. Confirm the reliance you need with a "
+                "lawyer before you sign.")
+        else:
+            forms.append("E201")
+            reasons.append(
+                "Models are shared with project participants and "
+                "listed model versions are contract documents, so "
+                "the BIM exhibit is E201.")
+            warnings.append(
+                "E201 gives the widest model reliance. Name each "
+                "enumerated version and keep version control tight.")
+    elif bim == "project-wide-not-enumerated":
+        if delivery == "design-build":
+            forms.append("E242")
+            reasons.append(
+                "Design-build project with models shared among "
+                "participants and no enumerated model versions, so "
+                "the BIM exhibit is E242.")
+        else:
+            forms.append("E202")
+            reasons.append(
+                "Models are shared with project participants for "
+                "coordination, and model versions are not contract "
+                "documents, so the BIM exhibit is E202.")
+    elif bim == "design-team":
+        forms.append("E401")
+        reasons.append(
+            "Models are shared solely within the design team, so "
+            "the BIM exhibit is E401. Attach it to the B form and "
+            "to C401 consultant agreements.")
+    elif bim == "construction-team":
+        forms.append("E402")
+        reasons.append(
+            "Models are shared solely within the construction "
+            "team, so the BIM exhibit is E402. Attach it on the "
+            "construction side, such as with A401.")
+    if params["sustainable"] == "yes":
+        by_delivery = {"cm-adviser": "E235",
+                       "cm-constructor": "E234"}
+        exhibit = by_delivery.get(delivery, "E204")
+        forms.append(exhibit)
+        reasons.append(
+            "The project has a sustainable objective, so attach "
+            "%s, the sustainable projects exhibit for this "
+            "delivery method. D503 is a guide for sustainable "
+            "projects. It is not an agreement." % exhibit)
+        warnings.append(
+            "State the sustainable objective as a goal with named "
+            "duties. A guaranteed certification level or energy "
+            "result is a red flag. See RF22.")
+        if delivery == "design-build":
+            warnings.append(
+                "E204 is built for the conventional family. Check "
+                "the current AIA list for the sustainable exhibit "
+                "that fits a design-build project.")
     forms.append("A305")
     reasons.append(
         "Use A305 in procurement to check contractor qualifications. "
@@ -297,7 +365,9 @@ def build_checklist(params, data):
             "All forms come from one family, and edition years work "
             "together.",
             "Lender, owner legal team, and insurance do not require "
-            "other forms or added text."):
+            "other forms or added text.",
+            "Each exhibit fits the delivery method and the sharing "
+            "scope, and the base agreement names each exhibit."):
         lines.append("- [ ] %s" % check)
     lines.append("")
 
