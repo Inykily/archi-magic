@@ -41,6 +41,16 @@ function Get-TreeCounts([string]$root) {
     # check-version-bump counts the root manifest, every mod and every plugin.
     return @{ Mods = $mods.Count; Plugins = $plugins.Count; Game = $game.Count; All = 1 + $mods.Count + $plugins.Count }
 }
+# The game mod that break cases 5d and 5e change: the first mod (by folder name) in the copied tree
+# with a game/ folder and a manifest, the same rule as check-skills. No fixed folder name, so a
+# renamed or replaced game mod keeps the cases working (issue #360).
+function Get-GameMod([string]$root) {
+    $g = @(Get-ChildItem (Join-Path $root 'mods') -Directory -ErrorAction SilentlyContinue |
+        Where-Object { (Test-Path -LiteralPath (Join-Path $_.FullName 'game')) -and (Test-Path -LiteralPath (Join-Path $_.FullName '.claude-plugin\plugin.json')) } |
+        Sort-Object Name)
+    if ($g.Count -eq 0) { throw "No game mod in $root\mods (a mods/* folder with game/ and .claude-plugin/plugin.json). Break cases 5d and 5e need one." }
+    return $g[0].Name
+}
 function Expect([string]$name, $r, [bool]$wantRed, [string]$pattern) {
     $script:Cases++
     $red = $r.Code -ne 0
@@ -159,16 +169,18 @@ try {
 
     # 5d. Break: a game mod gets a hooks/ folder (a game must run only when the user starts it).
     $t = New-Tree 'm5d'
-    Set-Text (Join-Path $t 'mods\am-rhino-city\hooks\hooks.json') '{ "hooks": {} }'
-    Expect 'break: game mod hooks/ folder -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'mods/am-rhino-city : game mod has a hooks/ folder'
+    $gm = Get-GameMod $t
+    Set-Text (Join-Path $t "mods\$gm\hooks\hooks.json") '{ "hooks": {} }'
+    Expect "break: game mod hooks/ folder ($gm) -> red" (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true ('mods/{0} : game mod has a hooks/ folder' -f [regex]::Escape($gm))
 
     # 5e. Break: a game mod manifest declares hooks.
     $t = New-Tree 'm5e'
-    $pj = Join-Path $t 'mods\am-rhino-fps\.claude-plugin\plugin.json'
+    $gm = Get-GameMod $t
+    $pj = Join-Path $t "mods\$gm\.claude-plugin\plugin.json"
     $man = [IO.File]::ReadAllText($pj) | ConvertFrom-Json
-    $man | Add-Member -NotePropertyName hooks -NotePropertyValue './hooks/hooks.json'
+    $man | Add-Member -NotePropertyName hooks -NotePropertyValue './hooks/hooks.json' -Force
     Set-Text $pj ($man | ConvertTo-Json -Depth 10)
-    Expect 'break: game mod manifest declares hooks -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "mods/am-rhino-fps : game mod plugin\.json declares 'hooks'"
+    Expect "break: game mod manifest declares hooks ($gm) -> red" (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true ("mods/{0} : game mod plugin\.json declares 'hooks'" -f [regex]::Escape($gm))
 
     # 6. Break: a skill exists in two places (root skills/ and plugins/*/skills/).
     $t = New-Tree 'm6'
@@ -212,8 +224,10 @@ try {
         Move-Item $flatMb2 (Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup')
     }
     $md = Join-Path $t 'plugins\rhino\skills\am-rhino-layer-cleanup\SKILL.md'
-    # Pad to exactly 300 body lines. The check counts all lines minus the 45-line house-rules tail.
-    $padMb2 = 300 - (@(([IO.File]::ReadAllText($md) -replace "`r`n", "`n").TrimEnd() -split "`n").Count - 45)
+    # Pad to exactly 300 body lines. The check counts all lines minus the house-rules tail,
+    # whose length it reads from HOUSE-RULES.md in the test tree.
+    $tailLines = @(([IO.File]::ReadAllText((Join-Path $t 'HOUSE-RULES.md')) -replace "`r`n", "`n").Trim() -split "`n").Count
+    $padMb2 = 300 - (@(([IO.File]::ReadAllText($md) -replace "`r`n", "`n").TrimEnd() -split "`n").Count - $tailLines)
     if ($padMb2 -le 0) { throw "test setup: the copied am-rhino-layer-cleanup SKILL.md already has $((300 - $padMb2)) body lines (need fewer than 300 to pad up to 300)" }
     Add-LinesBeforeHouseRules $md $padMb2
     Update-SkillIndex $t
@@ -348,6 +362,22 @@ try {
     $am = Join-Path $t 'providers\shared\ARCHI-MAGIC.md'
     Set-Text $am (([IO.File]::ReadAllText($am) -replace "`r`n", "`n").Replace('Text that comes from the model', 'Text that came from the model'))
     Expect 'break: ARCHI-MAGIC.md rules block drifts -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'am-house-rules block differs'
+
+    # External dependency pin structural guards (offline).
+    $t = New-Tree 'mp3'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace 'Pinned to v7\.0\.2', 'Pinned to 7.0.2')
+    Expect 'break: malformed pinned-version label -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true 'invalid pinned-version label'
+
+    $t = New-Tree 'mp4'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace '22f0b463e7a5e579904dd6211a520321035526f7', '22f0b46')
+    Expect 'break: non-40-hex external sha -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true '40-char lowercase hex commit SHA'
+
+    $t = New-Tree 'mp5'
+    $mp = Join-Path $t '.claude-plugin\marketplace.json'
+    Set-Text $mp (([IO.File]::ReadAllText($mp)) -replace 'Also installs superpowers and frontend-design\.', 'Also installs superpowers and frontend-design. Pinned to v1.0.0.')
+    Expect 'break: local plugin has Pinned to label -> red' (Invoke-Check 'check-skills.ps1' $t @('-Root', $t)) $true "local plugin must not say 'Pinned to"
 } finally {
     $env:ARCHI_MAGIC_PRIVATE_TERMS = $savedTermsEnv
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $Base
@@ -380,6 +410,33 @@ Expect-Action 'clean, last report is null' 'summary' 0 $base $null
 $script:Cases++
 if ((Get-WeeklyReportKey $base) -notmatch '11/15') { Write-Host 'PASS weekly key: no date in the compare key' }
 else { $script:Fail++; Write-Host 'FAIL weekly key: the date is part of the compare key' }
+
+# Pinned-version label parser and comparator (pure functions, no network).
+. (Join-Path $Repo 'scripts\lib\pinned-version.ps1')
+function Expect-Pin([string]$name, [bool]$cond, [string]$detail = '') {
+    $script:Cases++
+    if ($cond) { Write-Host ("PASS pin check: {0}" -f $name) }
+    else { $script:Fail++; Write-Host ("FAIL pin check: {0} {1}" -f $name, $detail) }
+}
+$shaA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+$shaB = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+$l1 = Get-PinnedVersionLabel 'General skills. Pinned to v7.0.2.'
+Expect-Pin 'parse valid label' ($l1.Found -and $l1.Valid -and $l1.Version -eq '7.0.2')
+$l2 = Get-PinnedVersionLabel 'No pin text here.'
+Expect-Pin 'parse absent label' ((-not $l2.Found) -and $l2.Valid)
+$l3 = Get-PinnedVersionLabel 'Bad format. Pinned to 7.0.2.'
+Expect-Pin 'reject label without v' ($l3.Found -and (-not $l3.Valid))
+$c1 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.2' -TagSha $shaA
+Expect-Pin 'match manifest and tag' ($c1.Status -eq 'match')
+$c2 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.3' -TagSha $shaA
+Expect-Pin 'mismatch drifted manifest' ($c2.Status -eq 'mismatch')
+$c3 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA -ManifestVersion '7.0.2' -TagSha $shaB
+Expect-Pin 'mismatch drifted tag sha' ($c3.Status -eq 'mismatch')
+$c4 = Compare-PinnedVersionLabel -LabelVersion '1.1.0' -PinnedSha $shaA -ManifestVersion '1.1.0'
+Expect-Pin 'match subdir manifest only' ($c4.Status -eq 'match')
+$c5 = Compare-PinnedVersionLabel -LabelVersion '7.0.2' -PinnedSha $shaA
+Expect-Pin 'unverified when upstream unavailable' ($c5.Status -eq 'unverified')
+
 Write-Host ("{0} case(s), {1} failed" -f $script:Cases, $script:Fail)
 if ($script:Cases -eq 0) { Write-Host 'FAIL: no cases ran'; exit 1 }
 if ($script:Fail -gt 0) { exit 1 }

@@ -1,15 +1,23 @@
 #!/usr/bin/env bash
 # Merge a batch of pull requests into protected main, one at a time, in the order given.
 # See CONTRIBUTING.md, "Merging several PRs into protected main".
+# Comment check: before it changes a pull request (before update-branch) and again just
+# before gh pr merge, the script stops when the pull request has any comment, review or
+# line comment, or when an issue that its body names (Closes, Fixes, Resolves or Refs #n)
+# got a comment after the work started. Read those comments, then use --ack <n>.
+# --check-only <pr> ... runs only this check (any state, changes nothing, no lock).
 usage() {
   cat <<'EOF'
-Usage: bash scripts/merge-queue.sh [--dry-run] [--wait [--wait-timeout <seconds>]] <pr>[:<sha>] [<pr>[:<sha>] ...]
+Usage: bash scripts/merge-queue.sh [--dry-run] [--wait [--wait-timeout <seconds>]] [--ack <pr> ...] <pr>[:<sha>] [<pr>[:<sha>] ...]
+       bash scripts/merge-queue.sh --check-only <pr> [<pr> ...]
 
 Merges the pull requests one at a time, in the order given, as ONE run.
 For each pull request the script:
+  0. checks for comments nobody read (see "Comment check" below),
   1. updates the branch when its state is BEHIND,
   2. waits until every check on the current head commit passed,
-  3. merges with: gh pr merge --merge --match-head-commit <head>.
+  3. checks for comments again, then merges with:
+     gh pr merge --merge --match-head-commit <head>.
 It stops at the first problem. Fix the cause, then run it again with the
 pull requests that are left.
 
@@ -18,6 +26,16 @@ Pin a reviewed head:
   reviewed. When the head of that pull request does not match, the script stops
   before it changes anything on that pull request. Use the pinned form after a
   review. A plain <pr> accepts the head that is open when the run reaches it.
+
+Comment check:
+  The script stops (exit 1) and merges nothing more when:
+  - the pull request has an issue comment, a review or a line comment, or
+  - an issue that the pull request body names (Closes, Fixes, Resolves or Refs,
+    then #n) has a comment newer than the work start. The work start is the
+    earlier of the pull request creation time and its first commit time.
+  It prints each comment: where, author, time and the first 140 characters.
+  Read them. Then run again with --ack <n> to merge that pull request anyway.
+  When GitHub cannot be read, the check is a stop, never "no comments".
 
 Rules:
   - Needs Write access (WRITE, MAINTAIN or ADMIN) on the repository.
@@ -28,8 +46,15 @@ Rules:
     Review the new commit, then run it again.
 
 Options:
-  --dry-run   Print state, mergeStateStatus and head of each pull request.
-              Changes nothing.
+  --dry-run   Print state, mergeStateStatus, head and the comment check result of
+              each pull request. Changes nothing.
+  --ack <pr>  Skip the comment check for that pull request only. Can be repeated.
+              Use it after you read the comments.
+  --check-only
+              Run only the comment check for each pull request, in any state.
+              Changes nothing and needs no lock or Write access.
+              Exit 0: all clean. Exit 1: some pull request has comments.
+              Exit 2: GitHub could not be read.
   --wait      When another run holds the lock, print one line and wait (check
               every 20 seconds) until the lock is gone or stale, then take it.
   --wait-timeout <seconds>
@@ -54,6 +79,9 @@ MIN_CHECKS=${MIN_CHECKS:-3}
 LOCK=${MERGE_QUEUE_LOCK:-${TMPDIR:-/tmp}/merge-queue-$(printf '%s' "$REPO" | tr -c 'A-Za-z0-9._-' '-').lock}
 
 dry=0
+check_only=0
+ack=" "
+want_ack=0
 wait_lock=0
 wait_timeout=3600
 want_timeout=0
@@ -64,11 +92,17 @@ for arg in "$@"; do
     case "$arg" in ''|*[!0-9]*) echo "--wait-timeout needs a number of seconds: $arg"; exit 2 ;; esac
     wait_timeout=$arg; want_timeout=0; continue
   fi
+  if [ "$want_ack" -eq 1 ]; then
+    case "$arg" in ''|*[!0-9]*) echo "--ack needs a pull request number: $arg"; exit 2 ;; esac
+    ack="$ack$arg "; want_ack=0; continue
+  fi
   case "$arg" in
     -h|--help) usage; exit 0 ;;
     --dry-run) dry=1 ;;
     --wait) wait_lock=1 ;;
     --wait-timeout) want_timeout=1 ;;
+    --ack) want_ack=1 ;;
+    --check-only) check_only=1 ;;
     -*) echo "unknown option: $arg"; usage; exit 2 ;;
     *:*)
       num=${arg%%:*}; pin=${arg#*:}
@@ -83,10 +117,86 @@ for arg in "$@"; do
   esac
 done
 if [ "$want_timeout" -eq 1 ]; then echo "--wait-timeout needs a number of seconds"; exit 2; fi
+if [ "$want_ack" -eq 1 ]; then echo "--ack needs a pull request number"; exit 2; fi
 if [ "${#prs[@]}" -eq 0 ]; then usage; exit 2; fi
 case "$MIN_CHECKS" in ''|*[!0-9]*) echo "MIN_CHECKS must be a number"; exit 2 ;; esac
 
 command -v gh >/dev/null 2>&1 || { echo "STOP: gh is not installed"; exit 2; }
+
+# Run a command and print its output without CR. Return 1 when the command fails,
+# so that a failed GitHub read is never taken for "no output".
+ghr() {
+  local out
+  out=$("$@") || return 1
+  printf '%s' "$out" | tr -d '\r'
+}
+
+# Print the numbers of the issues that a pull request body names with Closes, Fixes,
+# Resolves or Refs (any form, any case, optional colon), one line, sorted. Reads stdin.
+linked_issues() {
+  grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?|refs?)[: ]+#[0-9]+' \
+    | grep -oE '[0-9]+$' | sort -un | tr '\n' ' ' | sed 's/ $//'
+}
+
+# Print every comment that nobody has read yet. Return 0 when there is none, 1 when there
+# is some, 2 when a GitHub call failed (a failed read is never "no comments").
+# Work start = the earlier of the pull request creation time and its earliest commit time.
+SHORT='(.body // "" | gsub("[\t\r\n]+"; " ") | .[0:140])'
+check_comments() {
+  local n=$1 since body issues i found="" part
+  case "$ack" in *" $n "*) echo "comment check: --ack given for #$n, not checked"; return 0 ;; esac
+  since=$(ghr gh pr view "$n" --repo "$REPO" --json createdAt,commits \
+    --jq '.createdAt, (.commits[]? | .committedDate)') || { echo "comment check: cannot read #$n"; return 2; }
+  since=$(printf '%s\n' "$since" | LC_ALL=C sort | grep -m1 .)
+  if [ -z "$since" ]; then echo "comment check: no creation time for #$n"; return 2; fi
+  part=$(ghr gh pr view "$n" --repo "$REPO" --json comments,reviews --jq \
+    '(.comments[]? | "  PR #'"$n"' comment by \(.author.login // "unknown") at \(.createdAt): \('"$SHORT"')"),
+     (.reviews[]? | "  PR #'"$n"' review \(.state) by \(.author.login // "unknown") at \(.submittedAt): \('"$SHORT"')")') \
+    || { echo "comment check: cannot read comments of #$n"; return 2; }
+  [ -n "$part" ] && found="$part"
+  part=$(ghr gh api "repos/$REPO/pulls/$n/comments" --paginate --jq \
+    '.[] | "  PR #'"$n"' line comment by \(.user.login // "unknown") at \(.created_at) on \(.path): \('"$SHORT"')"') \
+    || { echo "comment check: cannot read line comments of #$n"; return 2; }
+  [ -n "$part" ] && found="$found"$'\n'"$part"
+  body=$(ghr gh pr view "$n" --repo "$REPO" --json body --jq .body) \
+    || { echo "comment check: cannot read the body of #$n"; return 2; }
+  issues=$(printf '%s\n' "$body" | linked_issues)
+  for i in $issues; do
+    part=$(ghr gh api "repos/$REPO/issues/$i/comments" --paginate --jq \
+      '.[] | "\(.created_at)\t  issue #'"$i"' comment by \(.user.login // "unknown") at \(.created_at): \('"$SHORT"')"') \
+      || { echo "comment check: cannot read issue #$i (linked from #$n)"; return 2; }
+    part=$(printf '%s\n' "$part" | awk -F'\t' -v s="$since" 'NF > 1 && $1 > s { print $2 }')
+    [ -n "$part" ] && found="$found"$'\n'"$part"
+  done
+  found=$(printf '%s\n' "$found" | grep -v '^[[:space:]]*$')
+  if [ -n "$found" ]; then
+    echo "comment check on #$n (work started $since; linked issues: ${issues:-none}) found:"
+    printf '%s\n' "$found"
+    return 1
+  fi
+  echo "comment check on #$n: no PR comments or reviews, no new comments on linked issues (${issues:-none}) since $since"
+  return 0
+}
+
+stop_on_comments() {
+  local rc=0
+  check_comments "$1" || rc=$?
+  case $rc in
+    0) return 0 ;;
+    1) echo "STOP: read the comments above. Then run again with --ack $1 to merge #$1 anyway."; exit 1 ;;
+    *) echo "STOP: the comment check could not read GitHub for #$1. Nothing changed on it."; exit 1 ;;
+  esac
+}
+
+if [ "$check_only" -eq 1 ]; then
+  worst=0
+  for n in "${prs[@]}"; do
+    rc=0
+    check_comments "$n" || rc=$?
+    if [ "$rc" -gt "$worst" ]; then worst=$rc; fi
+  done
+  exit "$worst"
+fi
 
 perm=$(gh repo view "$REPO" --json viewerPermission --jq .viewerPermission | tr -d '\r')
 case "$perm" in
@@ -107,6 +217,7 @@ if [ "$dry" -eq 1 ]; then
     n=${prs[$i]}
     [ -n "${pins[$i]}" ] && echo "#$n pinned=${pins[$i]}"
     echo "#$n state=$(field "$n" state) mergeStateStatus=$(field "$n" mergeStateStatus) head=$(field "$n" headRefOid)"
+    check_comments "$n" || true
   done
   echo "dry run: nothing changed"
   exit 0
@@ -198,6 +309,7 @@ for i in "${!prs[@]}"; do
       *) echo "STOP: head of #$n is $reviewed, not the reviewed $pin; review again."; exit 1 ;;
     esac
   fi
+  stop_on_comments "$n"
   merged=0
   for attempt in 1 2 3 4; do
     ms=$(wait_known "$n")
@@ -227,6 +339,7 @@ for i in "${!prs[@]}"; do
     if [ "$rc" -ne 0 ]; then echo "STOP at #$n"; gh pr checks "$n" --repo "$REPO"; exit 1; fi
     ms=$(wait_known "$n")
     if [ "$ms" = "CLEAN" ] || [ "$ms" = "HAS_HOOKS" ]; then
+      stop_on_comments "$n"
       if gh pr merge "$n" --repo "$REPO" --merge --match-head-commit "$sha"; then
         echo "merged #$n at $sha"; merged=1; sleep 10; break
       fi

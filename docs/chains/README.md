@@ -27,9 +27,9 @@ Each skill in a chain writes one hand-off file. The next skill reads it.
 4. Local only. Never post, upload or e-mail a hand-off file. It can hold model data.
 5. Approvals stay with the user: Keep or Discard in Revit, the `-Approved` switch of a helper script (the user adds it), or a clear "yes" in chat.
 
-## Commands (pilot: three skills)
+## Commands
 
-`scripts/lib/handoff.py` is the source. `am-markup-intake`, `am-model-health` and `am-safe-change` each hold a byte-identical copy in their own `scripts/` folder. Set `AM_RUNS_DIR` to use another folder than the default.
+`scripts/lib/handoff.py` is the source. Every skill that declares `produces` or `consumes` in its `SKILL.md` frontmatter holds a byte-identical copy in its own `scripts/` folder and a short guide in its `references/handoff.md`. Set `AM_RUNS_DIR` to use another folder than the default.
 
 | Command | Does |
 |---|---|
@@ -38,4 +38,4 @@ Each skill in a chain writes one hand-off file. The next skill reads it.
 | `handoff.py show <path>` | Prints a short table. Show it to the user before you act. |
 | `handoff.py latest [--kind k] [--skill s]` | Prints the newest matching path, or `none` (exit 1). |
 
-The JSON Schema is `providers/shared/handoff.schema.json`. In the pilot, `am-markup-intake` writes `tracker`, `am-model-health` writes `findings`, and `am-safe-change` starts from a hand-off (steps in its `references/handoff.md`). Other skills do not write hand-off files yet. Pass their results by hand: the user, or the AI in the same chat, carries the result of one step into the next.
+The JSON Schema is `providers/shared/handoff.schema.json`. Producers write their declared kind (`findings`, `change-set`, `tracker`, `sheet-list`, `image-set` or `geometry`). Consumers find the newest matching file with `latest`, show it to the user with `show`, confirm the rows, and run their normal approval flow.

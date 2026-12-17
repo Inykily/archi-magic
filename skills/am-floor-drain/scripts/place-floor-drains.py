@@ -1,5 +1,9 @@
 # Place floor drains (a level-based Plumbing Fixtures family) in toilet rooms on one floor plan.
 # See "Placement rules" in SKILL.md. Run with run_modify (dry_run first).
+# Set the run "workspace" to the am-safe-change skill's scripts folder: this script imports
+# dry_run_content from there (issue #256). When it places or moves a drain, the result holds
+# "content" for `dry_run_checks.py content` in that folder. Counts alone are not a check: a
+# drain placed at the wrong height passes a count check and does not show in the plan.
 # Needs `inputs`:
 #   view_id      int   target floor plan (a ViewPlan); its level is used
 #   family_name  str   required, floor drain family name (names differ in each office)
@@ -26,7 +30,7 @@
 
 # Change this when the script changes. The result returns it as `scriptVersion`, so a run of an
 # old or retyped copy shows a different value than the file.
-SCRIPT_VERSION = "2026-12-09"
+SCRIPT_VERSION = "2026-12-15"
 from pyrevit.api import DB
 import math, System
 
@@ -287,8 +291,10 @@ else:
         for drain_id in sorted(RESNAP_IDS - planned_ids):
             report.append({"drain_id": drain_id, "skip": "ASK: drain is not eligible for resnap in the target view"})
 
-    made, zs = {}, {}
+    made, zs, content = {}, {}, None
     if plan:
+        # Import before the transaction: a wrong workspace fails here, before any change.
+        import dry_run_content
         title = "Snap floor drains to tile grid" if RESNAP else "Place floor drains"
         t = DB.Transaction(doc, title)
         t.Start()
@@ -312,6 +318,9 @@ else:
                 zs = dict((n, round(doc.GetElement(EID(i)).Location.Point.Z - level.Elevation, 3)) for n, i in made.items())
                 if any(z != 0 for z in zs.values()):
                     raise RuntimeError("A drain is not at the target level. Placement was rolled back.")
+            # Content for the dry-run checks (issue #256), read inside the transaction:
+            # each new or moved drain against the target view range and crop region.
+            content = dry_run_content.collect(doc, inputs["view_id"], list(made.values()))
         except Exception:
             t.RollBack()
             raise
@@ -322,6 +331,8 @@ else:
         result["moved"] = made
     else:
         result.update({"placed": len(made), "created": made, "z_above_level_should_be_0": zs or None})
+    if content is not None:
+        result["content"] = content
 
 
 # Stamp the version on the result (a dict in every normal path).

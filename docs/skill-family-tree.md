@@ -20,6 +20,8 @@ flowchart TB
     am_adobe_scripting["am-adobe-scripting"]
     am_autocad_draw["am-autocad-draw"]
     am_autocad_scripting["am-autocad-scripting"]
+    am_blender_model["am-blender-model"]
+    am_d5_lite["am-d5-lite"]
     am_doctor["am-doctor"]
     am_excel_vba["am-excel-vba"]
     am_ifc_check["am-ifc-check"]
@@ -32,10 +34,15 @@ flowchart TB
   end
   subgraph L2["L2 Readers"]
     am_accessibility_plan["am-accessibility-plan"]
+    am_aia_contracts["am-aia-contracts"]
+    am_are["am-are"]
     am_area_report["am-area-report"]
+    am_design_principles["am-design-principles"]
+    am_enscape_prep["am-enscape-prep"]
     am_family_tools["am-family-tools"]
     am_fill_standards["am-fill-standards"]
     am_markup_intake["am-markup-intake"]
+    am_masterformat["am-masterformat"]
     am_material_audit["am-material-audit"]
     am_model_health["am-model-health"]
     am_model_viewer["am-model-viewer"]
@@ -47,6 +54,7 @@ flowchart TB
     am_rhino_model_health["am-rhino-model-health"]
     am_schedule_view["am-schedule-view"]
     am_shared_text_check["am-shared-text-check"]
+    am_typology["am-typology"]
     am_workset_audit["am-workset-audit"]
   end
   subgraph L3["L3 Gate and writers"]
@@ -70,7 +78,10 @@ flowchart TB
   am_accessibility_plan -->|findings| am_safe_change
   am_accessibility_plan --> am_pdf_set_compile
   am_adobe_scripting -->|image-set| am_portfolio_layout
+  am_are -->|findings| am_issue_board
+  am_are --> am_study_plan
   am_autocad_scripting --> am_model_health
+  am_enscape_prep -->|findings| am_safe_change
   am_family_tools --> am_safe_change
   am_fill_standards -->|findings| am_safe_change
   am_grill_me --> am_grilling
@@ -100,13 +111,19 @@ flowchart TB
 |---|---|---|---|---|---|---|
 | `am-accessibility-plan` | L2 | revit | read | - | findings | am-safe-change am-pdf-set-compile |
 | `am-adobe-scripting` | L1 | adobe | write | - | image-set | am-portfolio-layout |
+| `am-aia-contracts` | L2 | none | read | - | findings | - |
+| `am-are` | L2 | none | read | - | findings | am-issue-board am-study-plan |
 | `am-area-report` | L2 | revit | read | - | findings | - |
 | `am-autocad-draw` | L1 | files | write | - | geometry | - |
 | `am-autocad-scripting` | L1 | autocad | write | - | geometry | am-model-health |
 | `am-backlog` | L0 | none | meta | - | - | - |
 | `am-bep-docs` | L4 | office | write | - | - | - |
+| `am-blender-model` | L1 | files | write | - | geometry | - |
 | `am-corner-guard` | L3 | revit | write | - | - | - |
+| `am-d5-lite` | L1 | none | write | - | image-set | - |
+| `am-design-principles` | L2 | none | read | - | findings | - |
 | `am-doctor` | L1 | revit | meta | - | - | - |
+| `am-enscape-prep` | L2 | revit | write | - | findings | am-safe-change |
 | `am-excel-vba` | L1 | office | write | - | - | - |
 | `am-family-tools` | L2 | revit | read | - | - | am-safe-change |
 | `am-feedback` | L0 | none | meta | - | - | - |
@@ -118,6 +135,7 @@ flowchart TB
 | `am-import-from-manufacturer-rvt` | L3 | revit | write | - | - | - |
 | `am-issue-board` | L4 | revit | write | findings tracker | - | - |
 | `am-markup-intake` | L2 | bluebeam | read | - | tracker | am-safe-change am-issue-board |
+| `am-masterformat` | L2 | none | read | - | findings | - |
 | `am-material-audit` | L2 | revit | read | - | findings | am-safe-change |
 | `am-model-health` | L2 | revit | read | - | findings | am-safe-change am-issue-board |
 | `am-model-viewer` | L2 | revit | read | - | change-set | am-safe-change |
@@ -144,5 +162,6 @@ flowchart TB
 | `am-shared-text-check` | L2 | revit | read | - | findings | am-safe-change |
 | `am-sketchup-scripting` | L1 | sketchup | write | - | geometry | am-ifc-check am-rhino2revit |
 | `am-study-plan` | L4 | none | meta | - | - | - |
+| `am-typology` | L2 | none | read | - | findings | - |
 | `am-welcome` | L0 | none | meta | - | - | - |
 | `am-workset-audit` | L2 | revit | read | - | findings | am-safe-change |

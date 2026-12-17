@@ -34,11 +34,18 @@ These are the checks CI runs (see `.github/workflows/check-skills.yml`). Run the
 | Theme logic | `node design/tests/theme.test.js` | a change to `design/` |
 | 3D viewer (camera, gumball, walk, pet) | in `skills/am-model-viewer`: `npm ci`, then `npm test`, then `npm run mutate` | a change to the viewer core or template |
 | Viewer in a real browser | open a built page and run `skills/am-model-viewer/tests/browser-check.js` in the page | a change to the viewer page |
-| Python skill tests | `python3 -m pytest -q tests` in each `skills/*/tests` that has `test_*.py`. On Windows: `scripts\run-python-tests.ps1` (see below) | a change to those skills |
+| Python tests | `python3 -m pytest -q tests` in each `skills/*/tests` and `mods/*/tests` that has `test_*.py`. On Windows: `scripts\run-python-tests.ps1` (see below) | a change to those skills or mods |
 | Hooks and doctor | `.\hooks\tests\*.ps1`, `.\skills\am-doctor\tests\*.ps1` | a change to hooks or `am-doctor` |
 | Every `.ps1` parses under Windows PowerShell 5.1 | CI runs it | scripts must be ASCII-only and 5.1-compatible |
 
 If you cannot run one of them, do not skip it silently. Write it under "Not verified" in the pull request and let CI decide.
+
+Before you open a pull request, also do these checks:
+
+- Run `git grep -n` for each file, function and command that you changed. Run the tests of every user that you find. Other skills can keep their own test of a shared script (for example `skills/am-backlog/tests/test_build_skill_index.py`).
+- Keep a public function signature backward compatible, or update every caller and its tests in the same pull request.
+- A test that pads or counts the lines of a real repo file computes the numbers from that file. Never hard-code them.
+- A fake of an operating-system object must also work on Linux (see "Python skill tests on Windows" below). For a Windows-only field such as `st_file_attributes`, use a plain object (`types.SimpleNamespace`), not `os.stat_result`.
 
 ### Live Revit checks with pyRevit
 
@@ -99,7 +106,7 @@ At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-
   py -3 -m pip install --user -r requirements-dev.txt
   ```
   pip can warn that its Scripts folder is not on PATH. That is fine: always run `py -3 -m pytest`, not `pytest`.
-- **Run the tests as CI does** with the local runner. It finds `py -3`, `python` or `python3`, skips the Store alias and the pyRevit CPython, and runs pytest in each `skills/*/tests` folder:
+- **Run the tests as CI does** with the local runner. It finds `py -3`, `python` or `python3`, skips the Store alias and the pyRevit CPython, and runs pytest in each `skills/*/tests` and `mods/*/tests` folder:
   ```
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-python-tests.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-python-tests.ps1 -Skill am-doctor,am-markup-intake
@@ -117,6 +124,7 @@ At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-
   - **Verified**: what you ran or looked at, and what you saw.
   - **Not verified**: what you did not run, and why.
 - Link the issue (`Closes #nn`).
+- If the pull request covers issues that must stay open until acceptance, name every covered issue on one line: `Covers, keep open until acceptance: #nn, #nn`. Mark a partly covered issue as partly covered. Do not write only `Refs #nn`: in #230 that left the coverage unclear on the issue pages, and three agents repeated work the draft already covered.
 - Add a new commit when you change an open pull request. Do not rewrite its history (amend, force-push). A visible correction is more honest, and an agent session may be blocked from force-pushing anyway.
 - Skills: new skills follow the steps in the README ("Adding a skill"), including a row in both tables.
 
@@ -152,13 +160,14 @@ These tips come from sessions where an agent did most of the work.
 
 - **An agent session may not be allowed to run the repo's checks** (for example `check-skills.ps1`, `npm test`) in a cloned repo. If so, the agent checks the rules by hand (read the script), says so under "Not verified", and CI is the judge. A human can run them in a terminal.
 - **Use a fork and, for parallel work, `git worktree`.** Give each independent pull request its own worktree and branch. Do not touch the other branches.
-- **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. Auto-merge is off in this repo, so no tool can merge a PR when CI turns green.
+- **Merging several PRs into protected `main`:** merge one PR at a time. The protected `main` branch requires strict up-to-date checks. GitHub auto-merge is allowed in this repo. For one PR, `gh pr merge <n> --auto --merge --match-head-commit <sha>` merges it when the checks pass. A PR that goes `BEHIND` waits until somebody updates it, so for a batch use the script.
   - The preferred way is the script: `bash scripts/merge-queue.sh <n> <n> ...`. Put all PR numbers in the planned order and start ONE run. After a review, use the pinned form `<n>:<sha>` (the head you reviewed, at least 7 characters). The script then stops if the head is a different commit. The script does the steps below for each PR and stops at the first problem.
-  - Never start a second run while one is active. Parallel runs make each other `BEHIND` again. The script refuses to start while it finds an active run.
+  - Never start a second run while one is active. Parallel runs make each other `BEHIND` again. The script refuses to start while it finds an active run. A stopped run (for example a background job that was killed) leaves its lock folder. The next run removes it when the pid in it is gone.
   - The script needs Write access on the repo. It stops if a PR head changes while it waits. Review the new commit, then run it again.
   - If the script stops, fix the cause and run it again with the PRs that are left.
+  - Comment check: before it changes a PR, and again just before the merge, the script stops when the PR has any comment, review or line comment, or when a linked issue (named in the PR body with `Closes`, `Fixes`, `Resolves` or `Refs`) got a comment after the work started. Read the comments, then run the script again with `--ack <n>` for that PR. `bash scripts/merge-queue.sh --check-only <n> ...` runs only this check, changes nothing and needs no lock (exit 0 clean, 1 comments found, 2 GitHub could not be read).
   - `bash scripts/merge-queue.sh --dry-run <n> ...` shows the plan and changes nothing. `--help` shows all options.
-  - A maintainer with admin rights can later turn on the GitHub merge queue or auto-merge in the repo settings. The script does not need them.
+  - A maintainer with admin rights can later turn on the GitHub merge queue in the repo settings. The script does not need it.
   - The manual steps are the reference for what the script does:
   1. Before the first merge, make a trial merge of the whole batch (for example `git merge-tree --write-tree`) and run the checks on the result. This shows conflicts early.
   2. Update the branch of the next PR (`gh pr update-branch`).
@@ -169,6 +178,10 @@ These tips come from sessions where an agent did most of the work.
   - "no checks reported" right after an update-branch is not a result. CI has not started on the new head yet. Wait and look again.
   - A PR from a fork can show its CI run as `action_required`. A maintainer must approve the run. If your `gh` has no `gh run approve`, use `gh api -X POST repos/<owner>/<repo>/actions/runs/<run-id>/approve`. Each update-branch starts a new run, so approve again.
   - If other sessions merge often, the PR can go `BEHIND` again while it waits for CI. Do steps 2 to 4 again. Do not merge a PR that is `BEHIND`.
+  - **Several sessions, one work folder** (#588). A PR, its worktree and its branch belong to the session that opened the PR.
+    - Before you merge, update or delete the PR, worktree or branch of another session, send that session a message. Wait for its answer, or for an instruction from the user in your own chat that names the PR numbers.
+    - After a takeover, send the owner session the merged PR numbers and the deleted worktrees and branches.
+    - Before you push to a PR branch, run `gh pr view <n> --json state`. If the state is `MERGED` or `CLOSED`, do not push: the commit would reach nothing. Open a new PR from `main` for the commit.
 - **PowerShell 5.1 JSON-as-argument trap:** Windows PowerShell 5.1 strips embedded double quotes when passing JSON as a native argument to `powershell.exe -File ... $json`. Never pass JSON as a command argument; pipe it on stdin (`$json | powershell.exe ...`) or write it to a temp file.
 - **PowerShell 5.1 BOM trap:** in Windows PowerShell 5.1, `Set-Content -Encoding utf8` and `Out-File -Encoding utf8` write a UTF-8 byte-order mark (BOM, the bytes `EF BB BF`), and `>` writes UTF-16. Many JSON readers, Claude Code among them, then fail (`JSON Parse error: Unrecognized token`). To write JSON or other UTF-8 text, use:
   ```powershell
@@ -178,6 +191,11 @@ These tips come from sessions where an agent did most of the work.
 - **PowerShell 5.1 JSON size trap:** `ConvertFrom-Json` in Windows PowerShell 5.1 stops at about 2 MB of text. When the data can be large, read JSON with the shared helper `scripts/lib/am-json.ps1` (`Read-AmJson`, `Get-AmField`, `ConvertTo-AmScriptJson`), not `ConvertFrom-Json`. A skill uses a checked copy: list it in `scripts/lib/shared-files.ps1` and run `scripts/sync-shared-files.ps1`.
 - **PowerShell: call a quoted exe path with `&`.** `"<path>\gh.exe" auth login` fails with `Unexpected token 'auth'`. Write `& "<path>\gh.exe" auth login`. A tool that winget installed a moment ago is not on PATH in the current session, so you often need its full path.
 - **Show what you did not do.** If the agent could not test a feature live, say what it checked instead (state values, screenshots) and what it could not (sound, long motion).
+- **Several sessions, one Revit.** `HOUSE-RULES.md` ("Several sessions, one Revit") has the short rules every skill loads. The coordinator also does these things, from real sessions in #95:
+  - Say in your own reply which child session will ask the user for an approval, so the user knows where to answer. Ask for a merge approval only after the pull request is open, and name its number: an earlier "push and merge" did not count, and the user had to type it again.
+  - Treat every message to a busy session as late. A "do not open the pull request yet" message was read after the pull request was open, and a stop message arrived after the user clicked Keep. The only real stop for a running change is Discard in Revit, clicked by the user. A brief sent to an idle session can also sit unread; do not assume a session picked it up.
+  - The user's newest words in any session win. The session that hears them tells the other sessions, and the shared decisions file is updated.
+  - Expect usage limits to stop a session in the middle of a Revit step (about ten times in the sessions behind #95, once between a Keep and the sync). The one-line state note in the house rules is what lets a restarted session resume: read it, then re-read the model, before the next step.
 - **Browser pane quirks** (see the `am-model-viewer` skill for the viewer): a page outside the project folder is a static snapshot; opening the same URL again does not reload the page (use a new file name or close the tab); about nine open tabs block new ones.
 
 ## Design

@@ -132,6 +132,17 @@ def test_model_location_and_missing_fields(project, kind):
         assert model["cloud_file_name"] == "Cloud.rvt"
     if kind in ("detached", "standalone"):
         assert model["central_state"] == "not_applicable"
+    if kind == "standalone":
+        # Not workshared: no workset count, and it cannot mark facts incomplete.
+        assert output["worksets"] == "not_applicable"
+
+
+def test_non_workshared_workset_count_cannot_mark_facts_incomplete(project):
+    project.worksets *= 501  # over the collector cap, if it were collected
+    output = query(project)
+    assert output["status"] == "complete"
+    assert output["issues"] == []
+    assert output["worksets"] == "not_applicable"
 
 
 def test_wrong_identity_rejects_and_empty_path_requires_verified_uid(project):
@@ -148,6 +159,9 @@ def test_wrong_identity_rejects_and_empty_path_requires_verified_uid(project):
 
 
 def test_caps_discard_incomplete_collections(project):
+    project.IsWorkshared = True
+    project.GetWorksharingCentralModelPath = lambda: NS(
+        path=r"\\server\Revit\Central.rvt", ServerPath=False)
     project.worksets *= 501
     project.links = [LinkType(number, "Unloaded") for number in range(501)]
     output = query(project)

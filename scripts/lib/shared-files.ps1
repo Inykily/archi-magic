@@ -43,10 +43,37 @@ $AmSharedFiles = @(
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-safe-change/tests/test_script_loader.py' },
     @{ Source = 'skills/am-accessibility-plan/tests/test_script_loader.py'; Copy = 'skills/am-workset-audit/tests/test_script_loader.py' },
     # Hand-off files (docs/plans/2026-12-13-skill-family-tree.md, section 3). One writer and reader; the
-    # scripts/lib file is the source. Each skill that writes or reads a hand-off holds a copy.
+    # scripts/lib file is the source. Every skill that declares produces or consumes holds a copy.
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-accessibility-plan/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-adobe-scripting/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-area-report/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-autocad-draw/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-blender-model/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-enscape-prep/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-autocad-scripting/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-d5-lite/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-fill-standards/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-ifc-check/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-issue-board/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-markup-intake/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-material-audit/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-model-health/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-model-viewer/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-modeling-helpers/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-naming-standards/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-param-qa/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-pdf-set-compile/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-portfolio-layout/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-quantity-takeoff/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-revit2rhino/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-rhino-area-report/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-rhino-model-health/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-rhino2revit/scripts/handoff.py' },
     @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-safe-change/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-schedule-view/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-shared-text-check/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-sketchup-scripting/scripts/handoff.py' },
+    @{ Source = 'scripts/lib/handoff.py'; Copy = 'skills/am-workset-audit/scripts/handoff.py' },
     # Phase 3: watched runner
     # Watched child process runner (ConvertTo-ArgString, Invoke-CliWatched). Every app helper uses its own
     # copy. scripts/revit-auto-test.ps1 lives in the repo and dot-sources the source directly.

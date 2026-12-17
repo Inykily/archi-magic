@@ -1,0 +1,1441 @@
+{
+  "source": "Objective numbers, sections, weights, item counts and test times were cross-checked 2026-12-16 against the NCARB ARE 5.0 division pages and the ARE 5.0 Guidelines effective 2026-10-01 (ncarb.org/sites/default/files/ARE-5-Guidelines.pdf), with the objective update effective 2026-04-27. All 91 objectives match in number and section. Objective text is an original paraphrase. Per-objective weights and cognitive levels from the Guidelines are not carried here. No exam questions and no handbook text are included.",
+  "check_types": [
+    "model",
+    "document",
+    "process",
+    "judgement"
+  ],
+  "routes": [
+    "skill",
+    "checklist",
+    "gap"
+  ],
+  "divisions": [
+    {
+      "code": "PcM",
+      "name": "Practice Management",
+      "reference": "pcm.md",
+      "sections": [
+        {
+          "no": 1,
+          "name": "Business Operations",
+          "weight": "20-26%"
+        },
+        {
+          "no": 2,
+          "name": "Finances, Risk and Development of Practice",
+          "weight": "29-35%"
+        },
+        {
+          "no": 3,
+          "name": "Practice-Wide Delivery of Services",
+          "weight": "22-28%"
+        },
+        {
+          "no": 4,
+          "name": "Practice Methodologies",
+          "weight": "17-23%"
+        }
+      ]
+    },
+    {
+      "code": "PjM",
+      "name": "Project Management",
+      "reference": "pjm.md",
+      "sections": [
+        {
+          "no": 1,
+          "name": "Resource Management",
+          "weight": "7-13%"
+        },
+        {
+          "no": 2,
+          "name": "Project Work Planning",
+          "weight": "17-23%"
+        },
+        {
+          "no": 3,
+          "name": "Contracts",
+          "weight": "25-31%"
+        },
+        {
+          "no": 4,
+          "name": "Project Execution",
+          "weight": "17-23%"
+        },
+        {
+          "no": 5,
+          "name": "Project Quality Control",
+          "weight": "19-25%"
+        }
+      ]
+    },
+    {
+      "code": "PA",
+      "name": "Programming and Analysis",
+      "reference": "pa.md",
+      "sections": [
+        {
+          "no": 1,
+          "name": "Environmental and Contextual Conditions",
+          "weight": "14-21%"
+        },
+        {
+          "no": 2,
+          "name": "Codes and Regulations",
+          "weight": "16-22%"
+        },
+        {
+          "no": 3,
+          "name": "Site Analysis and Programming",
+          "weight": "21-27%"
+        },
+        {
+          "no": 4,
+          "name": "Building Analysis and Programming",
+          "weight": "37-43%"
+        }
+      ]
+    },
+    {
+      "code": "PPD",
+      "name": "Project Planning and Design",
+      "reference": "ppd.md",
+      "sections": [
+        {
+          "no": 1,
+          "name": "Environmental Conditions and Context",
+          "weight": "10-16%"
+        },
+        {
+          "no": 2,
+          "name": "Codes and Regulations",
+          "weight": "16-22%"
+        },
+        {
+          "no": 3,
+          "name": "Building Systems, Materials and Assemblies",
+          "weight": "19-25%"
+        },
+        {
+          "no": 4,
+          "name": "Project Integration of Program and Systems",
+          "weight": "32-38%"
+        },
+        {
+          "no": 5,
+          "name": "Project Costs and Budgeting",
+          "weight": "8-14%"
+        }
+      ]
+    },
+    {
+      "code": "PDD",
+      "name": "Project Development and Documentation",
+      "reference": "pdd.md",
+      "sections": [
+        {
+          "no": 1,
+          "name": "Integration of Building Materials and Systems",
+          "weight": "31-37%"
+        },
+        {
+          "no": 2,
+          "name": "Construction Documentation",
+          "weight": "32-38%"
+        },
+        {
+          "no": 3,
+          "name": "Project Manual and Specifications",
+          "weight": "12-18%"
+        },
+        {
+          "no": 4,
+          "name": "Codes and Regulations",
+          "weight": "8-14%"
+        },
+        {
+          "no": 5,
+          "name": "Construction Cost Estimates",
+          "weight": "2-8%"
+        }
+      ]
+    },
+    {
+      "code": "CE",
+      "name": "Construction and Evaluation",
+      "reference": "ce.md",
+      "sections": [
+        {
+          "no": 1,
+          "name": "Preconstruction Activities",
+          "weight": "17-23%"
+        },
+        {
+          "no": 2,
+          "name": "Construction Observation",
+          "weight": "32-38%"
+        },
+        {
+          "no": 3,
+          "name": "Administrative Procedures and Protocols",
+          "weight": "32-38%"
+        },
+        {
+          "no": 4,
+          "name": "Project Closeout and Evaluation",
+          "weight": "7-13%"
+        }
+      ]
+    }
+  ],
+  "objectives": [
+    {
+      "id": "PcM 1.1",
+      "division": "PcM",
+      "section_no": 1,
+      "section": "Business Operations",
+      "objective": "Check if firm staff and resources are enough.",
+      "scenario": "Team load before a new project. Hiring, training and tools.",
+      "check": "Keep a resource list. Match team load to active projects.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 1.2",
+      "division": "PcM",
+      "section_no": 1,
+      "section": "Business Operations",
+      "objective": "Meet workplace rules and duties.",
+      "scenario": "Worker class, overtime, licences, training and office safety.",
+      "check": "Keep a due-date list for licences and training.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 1.3",
+      "division": "PcM",
+      "section_no": 1,
+      "section": "Business Operations",
+      "objective": "Act with professional ethics in a real case.",
+      "scenario": "Conflict of interest, secrets, signing limits and public claims.",
+      "check": "Record each conflict check. Do not judge the ethics case.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 1.4",
+      "division": "PcM",
+      "section_no": 1,
+      "section": "Business Operations",
+      "objective": "Know the usual standard of care.",
+      "scenario": "Tell normal professional care from an over-promise.",
+      "check": "Scan contracts and mail for absolute promise words.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 2.1",
+      "division": "PcM",
+      "section_no": 2,
+      "section": "Finances, Risk and Development of Practice",
+      "objective": "Check the financial health of the firm.",
+      "scenario": "Use rate, overhead rate, break-even point and payment lag.",
+      "check": "Use one definition for each metric. Keep monthly reports complete.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 2.2",
+      "division": "PcM",
+      "section_no": 2,
+      "section": "Finances, Risk and Development of Practice",
+      "objective": "Find risk and legal exposure. Plan a response.",
+      "scenario": "Insurance, liability limits, dispute path and claim time limits.",
+      "check": "Track insurance dates. Check risk terms in each contract.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 2.3",
+      "division": "PcM",
+      "section_no": 2,
+      "section": "Finances, Risk and Development of Practice",
+      "objective": "Pick a firm strategy for the business case.",
+      "scenario": "New work, market position and fee strategy.",
+      "check": "Keep a go or no-go record with reasons.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 3.1",
+      "division": "PcM",
+      "section_no": 3,
+      "section": "Practice-Wide Delivery of Services",
+      "objective": "Read a client request and answer it.",
+      "scenario": "Proposal reply, scope limits, refusal or referral.",
+      "check": "Match each request item to one reply item.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 3.2",
+      "division": "PcM",
+      "section_no": 3,
+      "section": "Practice-Wide Delivery of Services",
+      "objective": "Tell if a contract type and delivery method fit.",
+      "scenario": "Design-bid-build, construction manager, design-build or integrated delivery.",
+      "check": "Use a method, role and risk table before you sign.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PcM 3.3",
+      "division": "PcM",
+      "section_no": 3,
+      "section": "Practice-Wide Delivery of Services",
+      "objective": "Find project risk early. Reduce it.",
+      "scenario": "Client, place, building type and schedule risk before work starts.",
+      "check": "Open a risk register. Give each risk one action.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PcM 4.1",
+      "division": "PcM",
+      "section_no": 4,
+      "section": "Practice Methodologies",
+      "objective": "Compare firm and business entity forms.",
+      "scenario": "Sole owner, partnership, company and limited liability forms.",
+      "check": "Make a comparison table only. The owner and lawyer decide.",
+      "check_type": "judgement",
+      "route": "gap",
+      "skills": []
+    },
+    {
+      "id": "PcM 4.2",
+      "division": "PcM",
+      "section_no": 4,
+      "section": "Practice Methodologies",
+      "objective": "Compare work methods by project type.",
+      "scenario": "Housing and health projects need different process, standards and staff.",
+      "check": "Check the project plan uses the template for its type.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PjM 1.1",
+      "division": "PjM",
+      "section_no": 1,
+      "section": "Resource Management",
+      "objective": "Set rules to build the project team.",
+      "scenario": "Match staff and consultants to type, phase and licence needs.",
+      "check": "Keep a team list and a duty matrix with no empty row.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PjM 1.2",
+      "division": "PjM",
+      "section_no": 1,
+      "section": "Resource Management",
+      "objective": "Give out and manage project resources.",
+      "scenario": "Hour budget, staff curve by phase and consultant fees.",
+      "check": "Compare planned hours with actual hours each month.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PjM 2.1",
+      "division": "PjM",
+      "section_no": 2,
+      "section": "Project Work Planning",
+      "objective": "Make and keep the project work plan.",
+      "scenario": "Phases, deliverables and milestone dates.",
+      "check": "Match each work plan item to one contract deliverable.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PjM 2.2",
+      "division": "PjM",
+      "section_no": 2,
+      "section": "Project Work Planning",
+      "objective": "Set rules for the project schedule.",
+      "scenario": "Critical path, review dates, consultant dates and float.",
+      "check": "Give each milestone a predecessor and an owner.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PjM 2.3",
+      "division": "PjM",
+      "section_no": 2,
+      "section": "Project Work Planning",
+      "objective": "Communicate well inside and outside the team.",
+      "scenario": "Owner, contractor, consultant and internal meeting rhythm.",
+      "check": "Keep a contact matrix. Close each meeting action item.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PjM 3.1",
+      "division": "PjM",
+      "section_no": 3,
+      "section": "Contracts",
+      "objective": "Check work under the owner and architect agreement.",
+      "scenario": "Scope, extra services, payment and pause terms in use.",
+      "check": "Match deliverables to contract terms. Record extra services.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PjM 3.2",
+      "division": "PjM",
+      "section_no": 3,
+      "section": "Contracts",
+      "objective": "Read and check architect and consultant agreements.",
+      "scenario": "Consultant scope, deliverable standard, insurance and coordination duty.",
+      "check": "Match the consultant deliverable list to received files.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PjM 3.3",
+      "division": "PjM",
+      "section_no": 3,
+      "section": "Contracts",
+      "objective": "Read the owner and contractor agreement.",
+      "scenario": "Contractor duties, change and claim steps, and time terms.",
+      "check": "Prepare a term summary only. Do not give legal advice.",
+      "check_type": "judgement",
+      "route": "gap",
+      "skills": []
+    },
+    {
+      "id": "PjM 3.4",
+      "division": "PjM",
+      "section_no": 3,
+      "section": "Contracts",
+      "objective": "Integrate work from owner-hired consultants.",
+      "scenario": "Interfaces and duty limits for owner consultant drawings and reports.",
+      "check": "List each interface. Check it lands in the model or drawings.",
+      "check_type": "process",
+      "route": "skill",
+      "skills": [
+        "am-model-health",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PjM 4.1",
+      "division": "PjM",
+      "section_no": 4,
+      "section": "Project Execution",
+      "objective": "Watch the construction budget in design and documents.",
+      "scenario": "Check each new estimate against the construction budget.",
+      "check": "Keep an estimate version log. Record each overrun action.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PjM 4.2",
+      "division": "PjM",
+      "section_no": 4,
+      "section": "Project Execution",
+      "objective": "Manage scope change and scope growth.",
+      "scenario": "Owner adds needs. Hidden work grows.",
+      "check": "Log each change. Assess impact. Get written approval first.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-safe-change",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PjM 4.3",
+      "division": "PjM",
+      "section_no": 4,
+      "section": "Project Execution",
+      "objective": "Set document policy for the delivery method.",
+      "scenario": "Drawing depth, model delivery and duty split by method.",
+      "check": "Match the document standard to the delivery method.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs",
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PjM 4.4",
+      "division": "PjM",
+      "section_no": 4,
+      "section": "Project Execution",
+      "objective": "Meet authority requirements and get approvals.",
+      "scenario": "Permit path, review comment replies and approval dates.",
+      "check": "Keep an approval list. Close each review comment.",
+      "check_type": "process",
+      "route": "skill",
+      "skills": [
+        "am-markup-intake",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PjM 5.1",
+      "division": "PjM",
+      "section_no": 5,
+      "section": "Project Quality Control",
+      "objective": "Apply the procedures that laws and regulations require for the project.",
+      "scenario": "Code edition lock, local changes and seal process.",
+      "check": "Keep a code list with edition and local change notes.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PjM 5.2",
+      "division": "PjM",
+      "section_no": 5,
+      "section": "Project Quality Control",
+      "objective": "Find quality control and risk reduction tools.",
+      "scenario": "Quality plan, review levels and risk register.",
+      "check": "Check the quality plan exists. Sample its review records.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-model-health",
+        "am-param-qa"
+      ]
+    },
+    {
+      "id": "PjM 5.3",
+      "division": "PjM",
+      "section_no": 5,
+      "section": "Project Quality Control",
+      "objective": "Run quality control for coordination and buildability.",
+      "scenario": "Clash review, discipline overlay and construction feasibility.",
+      "check": "Record clash and clearance issues until closed. No clash skill exists yet.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PjM 5.4",
+      "division": "PjM",
+      "section_no": 5,
+      "section": "Project Quality Control",
+      "objective": "Run quality control to protect design goals.",
+      "scenario": "Value changes and later changes can harm intent and performance.",
+      "check": "Check current design against the design goal list.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PA 1.1",
+      "division": "PA",
+      "section_no": 1,
+      "section": "Environmental and Contextual Conditions",
+      "objective": "Find site environment and culture opportunities.",
+      "scenario": "Sun, view, community resources and local history can help.",
+      "check": "Put each opportunity in the program report with its source.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PA 1.2",
+      "division": "PA",
+      "section_no": 1,
+      "section": "Environmental and Contextual Conditions",
+      "objective": "Find site environment limits.",
+      "scenario": "Flood, pollution, noise, sensitive ecology and climate risk.",
+      "check": "Match each limit to one design response.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PA 1.3",
+      "division": "PA",
+      "section_no": 1,
+      "section": "Environmental and Contextual Conditions",
+      "objective": "Use site resources in a sustainable way.",
+      "scenario": "Sun, rain water, existing plants and material reuse.",
+      "check": "Give each resource strategy a target value.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit"
+      ]
+    },
+    {
+      "id": "PA 2.1",
+      "division": "PA",
+      "section_no": 2,
+      "section": "Codes and Regulations",
+      "objective": "Find code rules for the building and site type.",
+      "scenario": "Use class and building type select the code family.",
+      "check": "Keep a code list with name, edition and chapter.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PA 2.2",
+      "division": "PA",
+      "section_no": 2,
+      "section": "Codes and Regulations",
+      "objective": "Find zoning and land use rules.",
+      "scenario": "Use, floor area ratio, setback, height and parking limits.",
+      "check": "Make a limit table. Flag each program value over its limit.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-param-qa"
+      ]
+    },
+    {
+      "id": "PA 2.3",
+      "division": "PA",
+      "section_no": 2,
+      "section": "Codes and Regulations",
+      "objective": "Find local and site-specific extra rules.",
+      "scenario": "Historic review, design review, local law and deed limits.",
+      "check": "Register each extra rule and its approval path.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PA 3.1",
+      "division": "PA",
+      "section_no": 3,
+      "section": "Site Analysis and Programming",
+      "objective": "Check site qualities against the program.",
+      "scenario": "Area, slope, access and utility links against needs.",
+      "check": "Match the site data table to program needs.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PA 3.2",
+      "division": "PA",
+      "section_no": 3,
+      "section": "Site Analysis and Programming",
+      "objective": "Combine site reports and other analyses.",
+      "scenario": "Survey, soil and environment report conclusions in one place.",
+      "check": "List all reports. Register each conflict between conclusions.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PA 3.3",
+      "division": "PA",
+      "section_no": 3,
+      "section": "Site Analysis and Programming",
+      "objective": "Read site analysis and site program diagrams.",
+      "scenario": "Analysis, bubble and flow diagrams must match the data.",
+      "check": "Check diagram values against the data table.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PA 4.1",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Check new or existing building qualities against the program.",
+      "scenario": "Reuse study and area efficiency for an existing building.",
+      "check": "Recalculate net area, gross area and efficiency.",
+      "check_type": "model",
+      "route": "skill",
+      "skills": [
+        "am-area-report",
+        "am-schedule-view"
+      ]
+    },
+    {
+      "id": "PA 4.2",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Use documents and reports to support the program.",
+      "scenario": "Need interviews, existing drawings and test reports.",
+      "check": "List source files. Show where each source is used.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PA 4.3",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Rank the parts of the program.",
+      "scenario": "Must have, want to have and can cut groups.",
+      "check": "Get owner approval for the rank table. Keep the record.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PA 4.4",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Check space and function relations.",
+      "scenario": "Adjacency, flow, zones, shared space and separation.",
+      "check": "Match room area and adjacency to the program, room by room.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-area-report"
+      ]
+    },
+    {
+      "id": "PA 4.5",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Review a budget and schedule from others against scope.",
+      "scenario": "Test if owner budget and time can carry the program.",
+      "check": "Compare budget, scope and time. State each gap.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PA 4.6",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Pick building and structure system options for the program, with a preliminary budget and schedule.",
+      "scenario": "Early choice of structure, enclosure and services concept.",
+      "check": "Make an option table with cost, time and risk columns.",
+      "check_type": "judgement",
+      "route": "gap",
+      "skills": []
+    },
+    {
+      "id": "PA 4.7",
+      "division": "PA",
+      "section_no": 4,
+      "section": "Building Analysis and Programming",
+      "objective": "Read building analysis and program diagrams.",
+      "scenario": "Zone diagrams, area stack diagrams and flow diagrams.",
+      "check": "Recalculate diagram values against the area table.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-area-report",
+        "am-schedule-view"
+      ]
+    },
+    {
+      "id": "PPD 1.1",
+      "division": "PPD",
+      "section_no": 1,
+      "section": "Environmental Conditions and Context",
+      "objective": "Place the building and site elements from site analysis.",
+      "scenario": "Site plan position, orientation, access and outdoor space.",
+      "check": "Check position against setback, sun and flow limits.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PPD 1.2",
+      "division": "PPD",
+      "section_no": 1,
+      "section": "Environmental Conditions and Context",
+      "objective": "Set sustainable design principles for the project.",
+      "scenario": "Passive strategy, energy and water goals, material strategy.",
+      "check": "Give each goal a measure and an owner.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit",
+        "am-bep-docs"
+      ]
+    },
+    {
+      "id": "PPD 1.3",
+      "division": "PPD",
+      "section_no": 1,
+      "section": "Environmental Conditions and Context",
+      "objective": "Judge how local context should shape design.",
+      "scenario": "Street scale, neighbours and historic character.",
+      "check": "Record the context study. Answer each review comment.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "PPD 2.1",
+      "division": "PPD",
+      "section_no": 2,
+      "section": "Codes and Regulations",
+      "objective": "Apply zoning and environment rules to site and building.",
+      "scenario": "Setback, height, coverage, storm water and landscape rules.",
+      "check": "Recalculate height, area and setback in the model.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-param-qa",
+        "am-area-report"
+      ]
+    },
+    {
+      "id": "PPD 2.2",
+      "division": "PPD",
+      "section_no": 2,
+      "section": "Codes and Regulations",
+      "objective": "Apply building code rules to the design.",
+      "scenario": "Use, construction type, area, height, exit and access rules.",
+      "check": "Check exit and access routes. Code values come from the user.",
+      "check_type": "model",
+      "route": "skill",
+      "skills": [
+        "am-accessibility-plan",
+        "am-param-qa"
+      ]
+    },
+    {
+      "id": "PPD 2.3",
+      "division": "PPD",
+      "section_no": 2,
+      "section": "Codes and Regulations",
+      "objective": "Integrate several codes in one design.",
+      "scenario": "Building, fire, access and energy rules can conflict.",
+      "check": "Register each code conflict and the reason for the choice.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PPD 3.1",
+      "division": "PPD",
+      "section_no": 3,
+      "section": "Building Systems, Materials and Assemblies",
+      "objective": "Set the mechanical, electrical and plumbing concept.",
+      "scenario": "Plant choice and space for shafts, rooms and ceiling zones.",
+      "check": "Check plant rooms, shafts and ceiling space are in the model.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PPD 3.2",
+      "division": "PPD",
+      "section_no": 3,
+      "section": "Building Systems, Materials and Assemblies",
+      "objective": "Set the structure system concept.",
+      "scenario": "Grid, floor system and lateral system with the plan.",
+      "check": "Check grid against function, parking and ceiling height.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PPD 3.3",
+      "division": "PPD",
+      "section_no": 3,
+      "section": "Building Systems, Materials and Assemblies",
+      "objective": "Set special system concepts.",
+      "scenario": "Acoustics, lighting, sprinklers, lifts, security and data.",
+      "check": "List special systems. Reserve space and interfaces.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PPD 3.4",
+      "division": "PPD",
+      "section_no": 3,
+      "section": "Building Systems, Materials and Assemblies",
+      "objective": "Pick materials and assemblies for program, budget and rules.",
+      "scenario": "Enclosure, roof and interior material choice at concept stage.",
+      "check": "Match the material list to performance, budget and code needs.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit"
+      ]
+    },
+    {
+      "id": "PPD 4.1",
+      "division": "PPD",
+      "section_no": 4,
+      "section": "Project Integration of Program and Systems",
+      "objective": "Set building form and organization.",
+      "scenario": "Mass, plan order, core position and section relations.",
+      "check": "Recalculate area, efficiency and core ratio.",
+      "check_type": "model",
+      "route": "skill",
+      "skills": [
+        "am-area-report",
+        "am-schedule-view"
+      ]
+    },
+    {
+      "id": "PPD 4.2",
+      "division": "PPD",
+      "section_no": 4,
+      "section": "Project Integration of Program and Systems",
+      "objective": "Integrate building systems in the design.",
+      "scenario": "Structure, services and enclosure coordination at concept depth.",
+      "check": "Register main clash and clearance issues. No clash skill exists yet.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PPD 4.3",
+      "division": "PPD",
+      "section_no": 4,
+      "section": "Project Integration of Program and Systems",
+      "objective": "Integrate program needs in the design.",
+      "scenario": "Function position, area delivery and flow in the plan.",
+      "check": "Make a room area variance table against the program.",
+      "check_type": "model",
+      "route": "skill",
+      "skills": [
+        "am-area-report",
+        "am-schedule-view"
+      ]
+    },
+    {
+      "id": "PPD 4.4",
+      "division": "PPD",
+      "section_no": 4,
+      "section": "Project Integration of Program and Systems",
+      "objective": "Integrate environment and context conditions.",
+      "scenario": "Orientation, shade, landscape and street edge in drawings.",
+      "check": "Match each strategy to one drawing location.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PPD 5.1",
+      "division": "PPD",
+      "section_no": 5,
+      "section": "Project Costs and Budgeting",
+      "objective": "Assess design options against the program.",
+      "scenario": "Compare options for function, experience and risk.",
+      "check": "Complete the option matrix. Record the approved choice.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PPD 5.2",
+      "division": "PPD",
+      "section_no": 5,
+      "section": "Project Costs and Budgeting",
+      "objective": "Review a cost estimate from others.",
+      "scenario": "Check estimate scope against design scope and find omissions.",
+      "check": "Match estimate items to design scope. List omissions.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-markup-intake"
+      ]
+    },
+    {
+      "id": "PPD 5.3",
+      "division": "PPD",
+      "section_no": 5,
+      "section": "Project Costs and Budgeting",
+      "objective": "Assess design with cost in view, including later upkeep.",
+      "scenario": "First cost against life-cycle cost and replacement cost.",
+      "check": "Add a life-cycle cost column to the option table.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit"
+      ]
+    },
+    {
+      "id": "PDD 1.1",
+      "division": "PDD",
+      "section_no": 1,
+      "section": "Integration of Building Materials and Systems",
+      "objective": "Check system integration against project goals.",
+      "scenario": "Enclosure, roof, waterproofing and insulation as one system.",
+      "check": "Register system interface issues. Track the close rate.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PDD 1.2",
+      "division": "PDD",
+      "section_no": 1,
+      "section": "Integration of Building Materials and Systems",
+      "objective": "Size mechanical, electrical and plumbing parts.",
+      "scenario": "Equipment, pipe, duct and power sizing.",
+      "check": "Check size parameters are complete. Recheck clear height.",
+      "check_type": "model",
+      "route": "skill",
+      "skills": [
+        "am-param-qa",
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PDD 1.3",
+      "division": "PDD",
+      "section_no": 1,
+      "section": "Integration of Building Materials and Systems",
+      "objective": "Size the structure system.",
+      "scenario": "Member size, joints, embeds and building interfaces.",
+      "check": "Check structure and building models align. List variance.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PDD 1.4",
+      "division": "PDD",
+      "section_no": 1,
+      "section": "Integration of Building Materials and Systems",
+      "objective": "Integrate special systems.",
+      "scenario": "Acoustics, lighting, sprinklers, lifts, security and data in place.",
+      "check": "Check device position against ceiling and wall coordination.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PDD 1.5",
+      "division": "PDD",
+      "section_no": 1,
+      "section": "Integration of Building Materials and Systems",
+      "objective": "Detail places where systems meet.",
+      "scenario": "Wall penetrations, terminations, movement joints and curtain wall joints.",
+      "check": "List detail drawings. Check coverage of typical conditions.",
+      "check_type": "document",
+      "route": "skill",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PDD 1.6",
+      "division": "PDD",
+      "section_no": 1,
+      "section": "Integration of Building Materials and Systems",
+      "objective": "Coordinate services, structure and special systems.",
+      "scenario": "Combined routes, clash closure and maintenance space.",
+      "check": "Keep a clash and clearance log until closed. No clash skill exists yet.",
+      "check_type": "model",
+      "route": "checklist",
+      "skills": [
+        "am-model-health",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PDD 2.1",
+      "division": "PDD",
+      "section_no": 2,
+      "section": "Construction Documentation",
+      "objective": "Choose how to show the building design.",
+      "scenario": "Plan, elevation, section, enlarged plan and detail depth and scale.",
+      "check": "Match the drawing list to phase depth needs.",
+      "check_type": "document",
+      "route": "skill",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PDD 2.2",
+      "division": "PDD",
+      "section_no": 2,
+      "section": "Construction Documentation",
+      "objective": "Choose how to show site elements.",
+      "scenario": "Site plan, grading, landscape and utility drawing interfaces.",
+      "check": "Check site drawings align with building drawings.",
+      "check_type": "document",
+      "route": "skill",
+      "skills": [
+        "am-pdf-set-compile",
+        "am-model-health"
+      ]
+    },
+    {
+      "id": "PDD 2.3",
+      "division": "PDD",
+      "section_no": 2,
+      "section": "Construction Documentation",
+      "objective": "Detail drawings inside each building system.",
+      "scenario": "Wall, stair, toilet room, door and window details.",
+      "check": "Check the detail index is complete and references resolve.",
+      "check_type": "document",
+      "route": "skill",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PDD 2.4",
+      "division": "PDD",
+      "section_no": 2,
+      "section": "Construction Documentation",
+      "objective": "Assemble a clear and coordinated construction set.",
+      "scenario": "Standards for layers, lines, notes and numbers across disciplines.",
+      "check": "Compare the set with the drawing list. Check titles and numbers.",
+      "check_type": "document",
+      "route": "skill",
+      "skills": [
+        "am-pdf-set-compile",
+        "am-param-qa"
+      ]
+    },
+    {
+      "id": "PDD 2.5",
+      "division": "PDD",
+      "section_no": 2,
+      "section": "Construction Documentation",
+      "objective": "Judge and communicate document impact of a change.",
+      "scenario": "Drawings and specifications update together after a change.",
+      "check": "List affected drawings. Check version and revision marks.",
+      "check_type": "process",
+      "route": "skill",
+      "skills": [
+        "am-markup-intake",
+        "am-safe-change"
+      ]
+    },
+    {
+      "id": "PDD 3.1",
+      "division": "PDD",
+      "section_no": 3,
+      "section": "Project Manual and Specifications",
+      "objective": "Pick and rank the parts needed to write and refine the project manual.",
+      "scenario": "Bid documents, contract conditions and general requirements.",
+      "check": "Check manual contents and version consistency.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "PDD 3.2",
+      "division": "PDD",
+      "section_no": 3,
+      "section": "Project Manual and Specifications",
+      "objective": "Pick and rank the parts needed to write and refine the specifications.",
+      "scenario": "Section choice, performance needs and product needs.",
+      "check": "Match specification sections to the drawing material list.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit"
+      ]
+    },
+    {
+      "id": "PDD 3.3",
+      "division": "PDD",
+      "section_no": 3,
+      "section": "Project Manual and Specifications",
+      "objective": "Coordinate specifications with construction drawings.",
+      "scenario": "Drawing notes and specification text must not conflict or repeat.",
+      "check": "Make a two-way material table, drawing to specification.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit",
+        "am-markup-intake"
+      ]
+    },
+    {
+      "id": "PDD 4.1",
+      "division": "PDD",
+      "section_no": 4,
+      "section": "Codes and Regulations",
+      "objective": "Check building code detail compliance.",
+      "scenario": "Fire separation, exit detail, fire construction and access detail.",
+      "check": "Check fire rating parameters, door hardware and access detail.",
+      "check_type": "model",
+      "route": "skill",
+      "skills": [
+        "am-param-qa",
+        "am-accessibility-plan"
+      ]
+    },
+    {
+      "id": "PDD 4.2",
+      "division": "PDD",
+      "section_no": 4,
+      "section": "Codes and Regulations",
+      "objective": "Check special code detail compliance.",
+      "scenario": "Energy, plumbing, electrical and local special rules.",
+      "check": "Sign off each item on the special compliance list.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "PDD 5.1",
+      "division": "PDD",
+      "section_no": 5,
+      "section": "Construction Cost Estimates",
+      "objective": "Check the construction estimate against the design.",
+      "scenario": "Estimate review, value changes and material substitution impact.",
+      "check": "Match estimate scope to drawing scope. Log substitutions.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-material-audit"
+      ]
+    },
+    {
+      "id": "CE 1.1",
+      "division": "CE",
+      "section_no": 1,
+      "section": "Preconstruction Activities",
+      "objective": "Advise the owner in bidding for the delivery method.",
+      "scenario": "Questions, addenda and bid review duty limits.",
+      "check": "Keep a bid question and addendum log with due dates.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-markup-intake",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "CE 1.2",
+      "division": "CE",
+      "section_no": 1,
+      "section": "Preconstruction Activities",
+      "objective": "Assess contractor selection criteria.",
+      "scenario": "Bid completeness, qualification, record and alternate bids.",
+      "check": "Include a completeness column in the bid comparison table.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "CE 1.3",
+      "division": "CE",
+      "section_no": 1,
+      "section": "Preconstruction Activities",
+      "objective": "Find contract or design items that can adjust cost.",
+      "scenario": "Negotiation, deletion and substitution after a high bid.",
+      "check": "Log cost, scope and time impact for each adjustment.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-safe-change",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "CE 2.1",
+      "division": "CE",
+      "section_no": 2,
+      "section": "Construction Observation",
+      "objective": "Know the architect role limit in construction.",
+      "scenario": "Observation is not supervision. Instruction and safety limits apply.",
+      "check": "Record site instructions. Check each against your authority.",
+      "check_type": "judgement",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "CE 2.2",
+      "division": "CE",
+      "section_no": 2,
+      "section": "Construction Observation",
+      "objective": "Check construction against documents, codes and green goals.",
+      "scenario": "Site visits, mock-ups and test report review.",
+      "check": "Turn visit findings into an action list. Close each item.",
+      "check_type": "document",
+      "route": "skill",
+      "skills": [
+        "am-markup-intake",
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "CE 2.3",
+      "division": "CE",
+      "section_no": 2,
+      "section": "Construction Observation",
+      "objective": "Assess construction progress.",
+      "scenario": "Payment basis, delay facts and time claim records.",
+      "check": "Compare progress records with the planned schedule.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "CE 3.1",
+      "division": "CE",
+      "section_no": 3,
+      "section": "Administrative Procedures and Protocols",
+      "objective": "Issue added information that supplements contract documents.",
+      "scenario": "Supplemental instructions, added drawings and clarifications.",
+      "check": "Log number, version and distribution for each supplement.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": [
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "CE 3.2",
+      "division": "CE",
+      "section_no": 3,
+      "section": "Administrative Procedures and Protocols",
+      "objective": "Review submittals.",
+      "scenario": "Shop drawings, samples, mock-ups, product data and test results.",
+      "check": "Keep a submittal log with status, due date and specification link.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board",
+        "am-material-audit"
+      ]
+    },
+    {
+      "id": "CE 3.3",
+      "division": "CE",
+      "section_no": 3,
+      "section": "Administrative Procedures and Protocols",
+      "objective": "Review contractor payment requests.",
+      "scenario": "Work complete, retainage and change amounts in one check.",
+      "check": "Match payment request to progress and change logs.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    },
+    {
+      "id": "CE 3.4",
+      "division": "CE",
+      "section_no": 3,
+      "section": "Administrative Procedures and Protocols",
+      "objective": "Assess action on nonconforming work.",
+      "scenario": "Rework, accept, deduct or remove decisions.",
+      "check": "Register each item, decision and re-inspection result.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board"
+      ]
+    },
+    {
+      "id": "CE 4.1",
+      "division": "CE",
+      "section_no": 4,
+      "section": "Project Closeout and Evaluation",
+      "objective": "Run project closeout steps.",
+      "scenario": "Punch list, record drawings, warranty and handover files.",
+      "check": "Track closeout list completion, owner and due date per item.",
+      "check_type": "process",
+      "route": "checklist",
+      "skills": [
+        "am-issue-board",
+        "am-pdf-set-compile"
+      ]
+    },
+    {
+      "id": "CE 4.2",
+      "division": "CE",
+      "section_no": 4,
+      "section": "Project Closeout and Evaluation",
+      "objective": "Assess the finished building design and performance.",
+      "scenario": "Post-occupancy review, energy use and user satisfaction.",
+      "check": "Compare performance goals with measured results. Log lessons.",
+      "check_type": "document",
+      "route": "checklist",
+      "skills": []
+    }
+  ]
+}

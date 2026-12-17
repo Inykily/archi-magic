@@ -1,0 +1,5102 @@
+{
+  "schema": "am-masterformat keyword map, version 1",
+  "edition_basis": "Division titles checked 2026-12-16 against a CSI-licensed division list (Associated Builders and Contractors) and CSI-attributed 2026 summaries: MasterFormat 2026 is current, the division level stays 50 numbers with 35 assigned and 15 reserved, and Division 40 is Process Integration in 2026 (Process Interconnections in 2020 and earlier public lists). The full official 2026 numbers-and-titles list sits in paid CSI Dynamic Standards and was not read directly, so section-level 2026 titles stay unverified here. Check the project edition.",
+  "copyright_note": "Division numbers and generic descriptions only, in our own words. No CSI proprietary text and no official numbers-and-titles list.",
+  "divisions": [
+    {
+      "division": "00",
+      "name_en": "Procurement and Contracting Requirements",
+      "name_zh": "采购与合同要求",
+      "subgroup": "Procurement and Contracting Requirements Group",
+      "status": "assigned",
+      "scope_en": "Bid invitations and instructions, bid forms, agreements, bonds, and contract conditions.",
+      "scope_zh": "招标邀请/须知、投标表、协议、保函、合同通用与补充条件等合同文件。"
+    },
+    {
+      "division": "01",
+      "name_en": "General Requirements",
+      "name_zh": "通用要求",
+      "subgroup": "General Requirements Subgroup",
+      "status": "assigned",
+      "scope_en": "Rules for all trades: scope, payment procedures, submittals, quality, temporary facilities, cleaning, closeout.",
+      "scope_zh": "适用于所有工种的规则：工作范围、付款程序、送审、质量、临时设施、清洁与竣工收尾。"
+    },
+    {
+      "division": "02",
+      "name_en": "Existing Conditions",
+      "name_zh": "既有条件",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Survey and assessment of existing buildings and sites, demolition, hazardous-material removal.",
+      "scope_zh": "既有建筑/场地的调查评估、拆除（选择性拆除）、有害材料清除。"
+    },
+    {
+      "division": "03",
+      "name_en": "Concrete",
+      "name_zh": "混凝土",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Formwork, reinforcement, cast-in-place and precast concrete, grout.",
+      "scope_zh": "模板、钢筋、现浇与预制混凝土、灌浆等混凝土工作。"
+    },
+    {
+      "division": "04",
+      "name_en": "Masonry",
+      "name_zh": "砌体",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Brick, concrete block, and stone masonry units with mortar and grout; masonry repair.",
+      "scope_zh": "砖、混凝土砌块、石材等砌筑单元及其砂浆/灌浆、砌体修复。"
+    },
+    {
+      "division": "05",
+      "name_en": "Metals",
+      "name_zh": "金属",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Structural steel, steel joists and deck, structural cold-formed framing, metal stairs and railings.",
+      "scope_zh": "结构钢、钢梁/钢承板、冷弯金属骨架（结构性）、金属楼梯栏杆等金属制作。"
+    },
+    {
+      "division": "06",
+      "name_en": "Wood, Plastics, and Composites",
+      "name_zh": "木、塑料与复合材料",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Rough carpentry and wood framing, finish carpentry, custom architectural woodwork, plastic and composite fabrications.",
+      "scope_zh": "粗木工与木骨架、细木工饰条、建筑木作（定制）、塑料/复合材料制作。"
+    },
+    {
+      "division": "07",
+      "name_en": "Thermal and Moisture Protection",
+      "name_zh": "保温与防水防潮",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Waterproofing, insulation, air and vapor barriers, roofing, wall panels and siding, flashing, firestopping, sealants.",
+      "scope_zh": "防水、保温、气密/隔汽层、屋面、墙板/挂板、泛水、防火封堵、密封胶。"
+    },
+    {
+      "division": "08",
+      "name_en": "Openings",
+      "name_zh": "开口部",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Doors, windows, storefronts and curtain walls, skylights, hardware, glazing, louvers.",
+      "scope_zh": "门窗、店面与幕墙、天窗、五金、玻璃、百叶等洞口组件。"
+    },
+    {
+      "division": "09",
+      "name_en": "Finishes",
+      "name_zh": "饰面",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Gypsum board and plaster, tile, ceilings, flooring, wall finishes, painting.",
+      "scope_zh": "石膏板/抹灰、瓷砖、吊顶、地面、墙面饰面、涂料等室内外完成面。"
+    },
+    {
+      "division": "10",
+      "name_en": "Specialties",
+      "name_zh": "专用构造品",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Signage, toilet compartments and accessories, lockers, extinguisher cabinets, wall protection.",
+      "scope_zh": "标识、卫生间隔断与配件、储物柜、灭火器箱、墙面防护等小型专用制品。"
+    },
+    {
+      "division": "11",
+      "name_en": "Equipment",
+      "name_zh": "设备",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Equipment built into the building: foodservice, laundry, laboratory, healthcare, athletic, loading dock.",
+      "scope_zh": "建入建筑的设备：餐饮、洗衣、实验、医疗、体育、装卸等。"
+    },
+    {
+      "division": "12",
+      "name_en": "Furnishings",
+      "name_zh": "家具与陈设",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Manufactured casework, countertops, window shades, furniture, rugs and mats.",
+      "scope_zh": "成品柜体、台面、窗帘/遮阳、家具、地毯垫等陈设类。"
+    },
+    {
+      "division": "13",
+      "name_en": "Special Construction",
+      "name_zh": "特殊构造",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Swimming pools, controlled-environment rooms, pre-engineered structures, radiation shielding.",
+      "scope_zh": "泳池、受控环境房间、预制结构、辐射屏蔽等特殊系统/房间。"
+    },
+    {
+      "division": "14",
+      "name_en": "Conveying Equipment",
+      "name_zh": "输送设备",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "assigned",
+      "scope_en": "Elevators, escalators, moving walks, lifts, dumbwaiters.",
+      "scope_zh": "电梯、自动扶梯、自动步道、升降台、杂物梯等垂直/水平输送。"
+    },
+    {
+      "division": "15",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "16",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "17",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "18",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "19",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Construction Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "20",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Services Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "21",
+      "name_en": "Fire Suppression",
+      "name_zh": "消防灭火",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Sprinklers, standpipes, fire pumps, gas and special suppression systems (the extinguishing side).",
+      "scope_zh": "喷淋、立管、消防泵、气体/特殊灭火系统（「灭火」侧）。"
+    },
+    {
+      "division": "22",
+      "name_en": "Plumbing",
+      "name_zh": "给排水",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Building water supply, drainage, venting, hot water, fixtures, and pumps.",
+      "scope_zh": "建筑内给水、排水、通气、热水、卫生器具与泵。"
+    },
+    {
+      "division": "23",
+      "name_en": "Heating, Ventilating, and Air Conditioning",
+      "name_zh": "暖通空调",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Heating, ventilating, and air-conditioning equipment, ductwork, hydronic piping, terminals, testing and balancing.",
+      "scope_zh": "采暖、通风、空调设备、风管、空调水管、末端与调试平衡。"
+    },
+    {
+      "division": "24",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Services Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "25",
+      "name_en": "Integrated Automation",
+      "name_zh": "集成自动化",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Building automation that joins several systems (HVAC, electrical, lighting, security) into one network.",
+      "scope_zh": "把暖通、电气、照明、安防等多个系统联成一体的楼宇自动化网络与集成。"
+    },
+    {
+      "division": "26",
+      "name_en": "Electrical",
+      "name_zh": "电气",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Power distribution, panelboards, conduit and wire, lighting, emergency power, grounding.",
+      "scope_zh": "配电、面板、线管电线、照明、应急电源、接地等强电。"
+    },
+    {
+      "division": "27",
+      "name_en": "Communications",
+      "name_zh": "通信",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Data and voice cabling, audio-visual systems, paging and intercom.",
+      "scope_zh": "数据/语音布线、音视频、广播对讲等弱电通信系统。"
+    },
+    {
+      "division": "28",
+      "name_en": "Electronic Safety and Security",
+      "name_zh": "电子安防",
+      "subgroup": "Facility Services Subgroup",
+      "status": "assigned",
+      "scope_en": "Fire detection and alarm, access control, video surveillance, intrusion detection.",
+      "scope_zh": "火灾探测报警、门禁、视频监控、入侵探测等电子生命安全/安防。"
+    },
+    {
+      "division": "29",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Facility Services Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "30",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "31",
+      "name_en": "Earthwork",
+      "name_zh": "土方",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "assigned",
+      "scope_en": "Clearing, grading, excavation and fill, erosion control, shoring, piles and deep foundations.",
+      "scope_zh": "清场、整平、开挖回填、侵蚀控制、支护、桩与深基础。"
+    },
+    {
+      "division": "32",
+      "name_en": "Exterior Improvements",
+      "name_zh": "室外改进",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "assigned",
+      "scope_en": "Paving, curbs and sidewalks, fences and gates, irrigation, planting.",
+      "scope_zh": "铺装、路缘人行道、围栏大门、灌溉、种植绿化等场地完成面。"
+    },
+    {
+      "division": "33",
+      "name_en": "Utilities",
+      "name_zh": "公用设施",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "assigned",
+      "scope_en": "Water, sewer, storm, gas, power, and communications lines outside the building.",
+      "scope_zh": "建筑外的给水、污水、雨水、燃气、电力、通信管线。"
+    },
+    {
+      "division": "34",
+      "name_en": "Transportation",
+      "name_zh": "交通",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "assigned",
+      "scope_en": "Roads, rail, airports, and traffic signals.",
+      "scope_zh": "道路、铁路、机场及交通信号等交通基础设施。"
+    },
+    {
+      "division": "35",
+      "name_en": "Waterway and Marine Construction",
+      "name_zh": "水工与海工",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "assigned",
+      "scope_en": "Docks, shoreline protection, dredging, dams.",
+      "scope_zh": "码头、防波/护岸、疏浚、大坝等临水构造。"
+    },
+    {
+      "division": "36",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "37",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "38",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "39",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Site and Infrastructure Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "40",
+      "name_en": "Process Integration",
+      "name_zh": "工艺互联",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Process piping, instrumentation, and controls that join process equipment (industrial plants).",
+      "scope_zh": "连接工艺设备的工艺管道、仪表与控制（工业/处理厂）。",
+      "name_en_alt": "Process Interconnections",
+      "edition_note": "2026 title, checked 2026-12-16 against a CSI-licensed division list. 2020 and earlier public lists use Process Interconnections. Check the project edition."
+    },
+    {
+      "division": "41",
+      "name_en": "Material Processing and Handling Equipment",
+      "name_zh": "物料处理与搬运设备",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Conveyors, cranes, bulk-material handling and storage equipment.",
+      "scope_zh": "输送机、起重机、散料处理与储存设备。"
+    },
+    {
+      "division": "42",
+      "name_en": "Process Heating, Cooling, and Drying Equipment",
+      "name_zh": "工艺加热/冷却/干燥设备",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Industrial furnaces and kilns, heat exchange, process cooling and drying.",
+      "scope_zh": "工业炉窑、换热、工艺冷却与干燥设备。"
+    },
+    {
+      "division": "43",
+      "name_en": "Process Gas and Liquid Handling, Purification, and Storage Equipment",
+      "name_zh": "工艺气体液体处理/净化/储存设备",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Industrial pumps, compressors, filtration and purification, storage tanks.",
+      "scope_zh": "工业泵、压缩机、过滤净化、储罐。"
+    },
+    {
+      "division": "44",
+      "name_en": "Pollution and Waste Control Equipment",
+      "name_zh": "污染与废弃物控制设备",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Air-pollution and noise control, solid-waste and industrial wastewater treatment equipment.",
+      "scope_zh": "废气/噪声控制、固体与工业废水处理设备。"
+    },
+    {
+      "division": "45",
+      "name_en": "Industry-Specific Manufacturing Equipment",
+      "name_zh": "行业专用制造设备",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Production equipment made for one industry, for example food or chemical lines.",
+      "scope_zh": "为单一行业定制的生产设备（如食品、化工产线）。"
+    },
+    {
+      "division": "46",
+      "name_en": "Water and Wastewater Equipment",
+      "name_zh": "给水与污水处理设备",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Treatment process equipment for water and wastewater plants: screening, clarification, aeration, disinfection.",
+      "scope_zh": "水厂/污水厂的处理工艺设备（筛分、澄清、曝气、消毒等）。"
+    },
+    {
+      "division": "47",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    },
+    {
+      "division": "48",
+      "name_en": "Electrical Power Generation",
+      "name_zh": "发电",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "assigned",
+      "scope_en": "Power plants and generation equipment. A standby generator for one building is usually Division 26.",
+      "scope_zh": "电厂及发电设备（服务单栋建筑的备用发电机通常在 26，不在此）。"
+    },
+    {
+      "division": "49",
+      "name_en": "Reserved",
+      "name_zh": "预留",
+      "subgroup": "Process Equipment Subgroup",
+      "status": "reserved",
+      "scope_en": "Reserved for future use. Never output this division.",
+      "scope_zh": "预留，未分配。永不输出此 division。"
+    }
+  ],
+  "keywords": [
+    {
+      "id": "K001",
+      "keyword": "bid form",
+      "keywords": [
+        "bid form",
+        "invitation to bid",
+        "投标表",
+        "招标邀请"
+      ],
+      "keywords_zh": [
+        "投标表",
+        "招标邀请"
+      ],
+      "division": "00",
+      "section_hint": "00 21 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K002",
+      "keyword": "general conditions",
+      "keywords": [
+        "general conditions",
+        "supplementary conditions",
+        "合同条件"
+      ],
+      "keywords_zh": [
+        "合同条件"
+      ],
+      "division": "00",
+      "section_hint": "00 72 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Contract conditions, not Division 01 general requirements.",
+      "note_zh": "与 01 通用要求区分",
+      "alternates": [
+        {
+          "division": "01",
+          "when": "general requirements for all trades"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K003",
+      "keyword": "submittal procedures",
+      "keywords": [
+        "submittal procedures",
+        "送审程序"
+      ],
+      "keywords_zh": [
+        "送审程序"
+      ],
+      "division": "01",
+      "section_hint": "01 33 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The procedure is 01; a product submittal belongs to its own section.",
+      "note_zh": "具体产品的送审归其 section",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K004",
+      "keyword": "temporary facilities",
+      "keywords": [
+        "temporary facilities",
+        "临时设施"
+      ],
+      "keywords_zh": [
+        "临时设施"
+      ],
+      "division": "01",
+      "section_hint": "01 50 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K005",
+      "keyword": "closeout",
+      "keywords": [
+        "closeout",
+        "punch list",
+        "竣工收尾"
+      ],
+      "keywords_zh": [
+        "竣工收尾"
+      ],
+      "division": "01",
+      "section_hint": "01 77 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K006",
+      "keyword": "selective demolition",
+      "keywords": [
+        "selective demolition",
+        "选择性拆除"
+      ],
+      "keywords_zh": [
+        "选择性拆除"
+      ],
+      "division": "02",
+      "section_hint": "02 41 19",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Work that rebuilds after demolition belongs to its own division.",
+      "note_zh": "新建部分的拆除后重建归各自 division",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K007",
+      "keyword": "asbestos abatement",
+      "keywords": [
+        "asbestos abatement",
+        "石棉清除"
+      ],
+      "keywords_zh": [
+        "石棉清除"
+      ],
+      "division": "02",
+      "section_hint": "02 82 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K008",
+      "keyword": "geotechnical investigation",
+      "keywords": [
+        "geotechnical investigation",
+        "岩土勘察"
+      ],
+      "keywords_zh": [
+        "岩土勘察"
+      ],
+      "division": "02",
+      "section_hint": "02 31 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Pile construction is Division 31.",
+      "note_zh": "桩基施工在 31",
+      "alternates": [
+        {
+          "division": "31",
+          "when": "pile construction"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K009",
+      "keyword": "cast-in-place concrete",
+      "keywords": [
+        "cast-in-place concrete",
+        "concrete slab on grade",
+        "现浇混凝土"
+      ],
+      "keywords_zh": [
+        "现浇混凝土"
+      ],
+      "division": "03",
+      "section_hint": "03 30 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Exterior concrete paving is Division 32.",
+      "note_zh": "室外混凝土铺装在 32",
+      "alternates": [
+        {
+          "division": "32",
+          "when": "exterior paving"
+        },
+        {
+          "division": "09",
+          "when": "polished finish"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "paving",
+            "exterior",
+            "sidewalk"
+          ],
+          "division": "32",
+          "note": "Exterior concrete paving is Division 32."
+        },
+        {
+          "if_contains": [
+            "polished",
+            "finish"
+          ],
+          "division": "09",
+          "note": "A polished finish is Division 09."
+        }
+      ],
+      "boundary_tags": [
+        "03-vs-09-vs-32"
+      ]
+    },
+    {
+      "id": "K010",
+      "keyword": "rebar",
+      "keywords": [
+        "rebar",
+        "reinforcement",
+        "reinforcing steel",
+        "钢筋"
+      ],
+      "keywords_zh": [
+        "钢筋"
+      ],
+      "division": "03",
+      "section_hint": "03 20 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Masonry reinforcement stays with Division 04.",
+      "note_zh": "砌体配筋随 04",
+      "alternates": [
+        {
+          "division": "04",
+          "when": "masonry reinforcement"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "masonry",
+            "cmu"
+          ],
+          "division": "04",
+          "note": "Masonry reinforcement stays with Division 04."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K011",
+      "keyword": "formwork",
+      "keywords": [
+        "formwork",
+        "模板"
+      ],
+      "keywords_zh": [
+        "模板"
+      ],
+      "division": "03",
+      "section_hint": "03 10 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K012",
+      "keyword": "precast concrete",
+      "keywords": [
+        "precast concrete",
+        "预制混凝土"
+      ],
+      "keywords_zh": [
+        "预制混凝土"
+      ],
+      "division": "03",
+      "section_hint": "03 45 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K013",
+      "keyword": "grout",
+      "keywords": [
+        "grout",
+        "灌浆"
+      ],
+      "keywords_zh": [
+        "灌浆"
+      ],
+      "division": "03",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Masonry grout stays with 04; tile grout stays with 09.",
+      "note_zh": "砌体灌浆随 04；瓷砖填缝随 09",
+      "alternates": [
+        {
+          "division": "04",
+          "when": "masonry grout"
+        },
+        {
+          "division": "09",
+          "when": "tile grout"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "masonry",
+            "cmu",
+            "block"
+          ],
+          "division": "04",
+          "note": "Masonry grout stays with Division 04."
+        },
+        {
+          "if_contains": [
+            "tile"
+          ],
+          "division": "09",
+          "note": "Tile grout stays with Division 09."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K014",
+      "keyword": "brick",
+      "keywords": [
+        "brick",
+        "砖"
+      ],
+      "keywords_zh": [
+        "砖"
+      ],
+      "division": "04",
+      "section_hint": "04 20 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Exterior brick paving can be Division 32.",
+      "note_zh": "室外铺地砖可能 32",
+      "alternates": [
+        {
+          "division": "32",
+          "when": "exterior brick paving"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "paving",
+            "paver",
+            "exterior",
+            "site"
+          ],
+          "division": "32",
+          "note": "Exterior brick paving is Division 32."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K015",
+      "keyword": "cmu",
+      "keywords": [
+        "cmu",
+        "concrete masonry unit",
+        "concrete block",
+        "混凝土砌块"
+      ],
+      "keywords_zh": [
+        "混凝土砌块"
+      ],
+      "division": "04",
+      "section_hint": "04 20 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K016",
+      "keyword": "stone veneer",
+      "keywords": [
+        "stone veneer",
+        "石材饰面"
+      ],
+      "keywords_zh": [
+        "石材饰面"
+      ],
+      "division": "04",
+      "section_hint": null,
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "A hung stone curtain wall can be 07 or 08.",
+      "note_zh": "干挂石材幕墙可能 07/08",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "hung stone curtain wall"
+        },
+        {
+          "division": "07",
+          "when": "wall panel system"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "curtain wall",
+            "hung"
+          ],
+          "division": "08",
+          "note": "A hung stone curtain wall is Division 08."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K017",
+      "keyword": "mortar",
+      "keywords": [
+        "mortar",
+        "砂浆"
+      ],
+      "keywords_zh": [
+        "砂浆"
+      ],
+      "division": "04",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K018",
+      "keyword": "structural steel",
+      "keywords": [
+        "structural steel",
+        "steel beam",
+        "steel column",
+        "结构钢"
+      ],
+      "keywords_zh": [
+        "结构钢"
+      ],
+      "division": "05",
+      "section_hint": "05 12 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K019",
+      "keyword": "steel joist",
+      "keywords": [
+        "steel joist",
+        "钢托梁"
+      ],
+      "keywords_zh": [
+        "钢托梁"
+      ],
+      "division": "05",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K020",
+      "keyword": "metal deck",
+      "keywords": [
+        "metal deck",
+        "金属承板"
+      ],
+      "keywords_zh": [
+        "金属承板"
+      ],
+      "division": "05",
+      "section_hint": "05 30 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K021",
+      "keyword": "cold-formed metal framing",
+      "keywords": [
+        "cold-formed metal framing",
+        "cold formed framing",
+        "冷弯金属骨架"
+      ],
+      "keywords_zh": [
+        "冷弯金属骨架"
+      ],
+      "division": "05",
+      "section_hint": "05 40 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Non-load-bearing partition studs are Division 09.",
+      "note_zh": "非承重隔墙龙骨在 09",
+      "alternates": [
+        {
+          "division": "09",
+          "when": "non-load-bearing partition studs"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "partition",
+            "non load",
+            "non-load",
+            "gypsum"
+          ],
+          "division": "09",
+          "note": "Non-load-bearing partition studs are Division 09."
+        }
+      ],
+      "boundary_tags": [
+        "05-vs-09"
+      ]
+    },
+    {
+      "id": "K022",
+      "keyword": "metal stairs",
+      "keywords": [
+        "metal stairs",
+        "金属楼梯"
+      ],
+      "keywords_zh": [
+        "金属楼梯"
+      ],
+      "division": "05",
+      "section_hint": "05 51 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K023",
+      "keyword": "railings",
+      "keywords": [
+        "railings",
+        "handrails",
+        "handrail",
+        "栏杆扶手"
+      ],
+      "keywords_zh": [
+        "栏杆扶手"
+      ],
+      "division": "05",
+      "section_hint": "05 52 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "A wood handrail can be Division 06.",
+      "note_zh": "木扶手可能 06",
+      "alternates": [
+        {
+          "division": "06",
+          "when": "wood handrail"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "wood"
+          ],
+          "division": "06",
+          "note": "A wood handrail can be Division 06."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K024",
+      "keyword": "miscellaneous metals",
+      "keywords": [
+        "miscellaneous metals",
+        "杂项金属制作"
+      ],
+      "keywords_zh": [
+        "杂项金属制作"
+      ],
+      "division": "05",
+      "section_hint": "05 50 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K025",
+      "keyword": "rough carpentry",
+      "keywords": [
+        "rough carpentry",
+        "blocking",
+        "粗木工",
+        "墙内加固"
+      ],
+      "keywords_zh": [
+        "粗木工",
+        "墙内加固"
+      ],
+      "division": "06",
+      "section_hint": "06 10 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K026",
+      "keyword": "wood framing",
+      "keywords": [
+        "wood framing",
+        "木骨架"
+      ],
+      "keywords_zh": [
+        "木骨架"
+      ],
+      "division": "06",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K027",
+      "keyword": "finish carpentry",
+      "keywords": [
+        "finish carpentry",
+        "trim",
+        "细木工饰条"
+      ],
+      "keywords_zh": [
+        "细木工饰条"
+      ],
+      "division": "06",
+      "section_hint": "06 20 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K028",
+      "keyword": "architectural woodwork",
+      "keywords": [
+        "architectural woodwork",
+        "建筑木作"
+      ],
+      "keywords_zh": [
+        "建筑木作"
+      ],
+      "division": "06",
+      "section_hint": "06 40 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "See the 06 vs 12 boundary.",
+      "note_zh": "与 12 边界见 §4.2",
+      "alternates": [
+        {
+          "division": "12",
+          "when": "catalog product, standard sizes"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": [
+        "06-vs-12"
+      ]
+    },
+    {
+      "id": "K029",
+      "keyword": "wood paneling",
+      "keywords": [
+        "wood paneling",
+        "木饰面板"
+      ],
+      "keywords_zh": [
+        "木饰面板"
+      ],
+      "division": "06",
+      "section_hint": null,
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "A manufactured panel system can be Division 12.",
+      "note_zh": "成品系统可能 12",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K030",
+      "keyword": "custom casework",
+      "keywords": [
+        "custom casework",
+        "custom millwork",
+        "定制柜体"
+      ],
+      "keywords_zh": [
+        "定制柜体"
+      ],
+      "division": "06",
+      "section_hint": "06 41 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Manufactured catalog casework is Division 12.",
+      "note_zh": "成品目录柜体在 12",
+      "alternates": [
+        {
+          "division": "12",
+          "when": "manufactured catalog casework"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "catalog",
+            "manufactured",
+            "standard size"
+          ],
+          "division": "12",
+          "note": "Catalog casework is Division 12."
+        }
+      ],
+      "boundary_tags": [
+        "06-vs-12"
+      ]
+    },
+    {
+      "id": "K031",
+      "keyword": "waterproofing",
+      "keywords": [
+        "waterproofing",
+        "防水"
+      ],
+      "keywords_zh": [
+        "防水"
+      ],
+      "division": "07",
+      "section_hint": "07 10 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K032",
+      "keyword": "thermal insulation",
+      "keywords": [
+        "thermal insulation",
+        "duct insulation",
+        "pipe insulation",
+        "保温"
+      ],
+      "keywords_zh": [
+        "保温"
+      ],
+      "division": "07",
+      "section_hint": "07 21 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Duct and pipe insulation stays with 22 or 23.",
+      "note_zh": "风管/管道保温随 22/23",
+      "alternates": [
+        {
+          "division": "23",
+          "when": "duct insulation"
+        },
+        {
+          "division": "22",
+          "when": "pipe insulation"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "duct"
+          ],
+          "division": "23",
+          "note": "Duct insulation stays with Division 23."
+        },
+        {
+          "if_contains": [
+            "pipe",
+            "piping"
+          ],
+          "division": "22",
+          "note": "Pipe insulation stays with Division 22."
+        }
+      ],
+      "boundary_tags": [
+        "07-vs-09"
+      ]
+    },
+    {
+      "id": "K033",
+      "keyword": "air barrier",
+      "keywords": [
+        "air barrier",
+        "vapor retarder",
+        "气密",
+        "隔汽层"
+      ],
+      "keywords_zh": [
+        "气密",
+        "隔汽层"
+      ],
+      "division": "07",
+      "section_hint": "07 27 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K034",
+      "keyword": "roofing membrane",
+      "keywords": [
+        "roofing membrane",
+        "屋面卷材"
+      ],
+      "keywords_zh": [
+        "屋面卷材"
+      ],
+      "division": "07",
+      "section_hint": "07 54 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K035",
+      "keyword": "shingles",
+      "keywords": [
+        "shingles",
+        "metal roofing",
+        "瓦",
+        "金属屋面"
+      ],
+      "keywords_zh": [
+        "瓦",
+        "金属屋面"
+      ],
+      "division": "07",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K036",
+      "keyword": "siding",
+      "keywords": [
+        "siding",
+        "wall panels",
+        "metal wall panel",
+        "wall panel",
+        "挂板",
+        "墙板"
+      ],
+      "keywords_zh": [
+        "挂板",
+        "墙板"
+      ],
+      "division": "07",
+      "section_hint": "07 42 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "A glass curtain wall is Division 08.",
+      "note_zh": "玻璃幕墙在 08",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "glass curtain wall"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": [
+        "07-vs-08"
+      ]
+    },
+    {
+      "id": "K037",
+      "keyword": "flashing",
+      "keywords": [
+        "flashing",
+        "泛水"
+      ],
+      "keywords_zh": [
+        "泛水"
+      ],
+      "division": "07",
+      "section_hint": "07 62 00",
+      "confidence": "medium",
+      "multi_word": false,
+      "note_en": "Window-perimeter flashing often meets the Division 08 installer.",
+      "note_zh": "窗周边泛水常与 08 施工方交界",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "window perimeter, by the opening installer"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "window"
+          ],
+          "division": "07",
+          "note": "Flashing stays 07; check the furnish/install split with 08."
+        }
+      ],
+      "boundary_tags": [
+        "07-vs-08"
+      ],
+      "ask": "Who furnishes and who installs the window-perimeter flashing: Division 07 or 08?"
+    },
+    {
+      "id": "K038",
+      "keyword": "firestopping",
+      "keywords": [
+        "firestopping",
+        "防火封堵"
+      ],
+      "keywords_zh": [
+        "防火封堵"
+      ],
+      "division": "07",
+      "section_hint": "07 84 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K039",
+      "keyword": "joint sealants",
+      "keywords": [
+        "joint sealants",
+        "接缝密封胶"
+      ],
+      "keywords_zh": [
+        "接缝密封胶"
+      ],
+      "division": "07",
+      "section_hint": "07 92 00",
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "Glazing sealant often stays with Division 08.",
+      "note_zh": "玻璃安装密封随 08 的情况常见",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "glazing sealant"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "glazing",
+            "glass"
+          ],
+          "division": "08",
+          "note": "Glazing sealant often stays with Division 08."
+        }
+      ],
+      "boundary_tags": [
+        "07-vs-08"
+      ],
+      "ask": "Is this joint sealant general work (07) or glazing sealant with Division 08?"
+    },
+    {
+      "id": "K040",
+      "keyword": "spray fireproofing",
+      "keywords": [
+        "spray fireproofing",
+        "喷涂防火涂料"
+      ],
+      "keywords_zh": [
+        "喷涂防火涂料"
+      ],
+      "division": "07",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Decorative painting is Division 09.",
+      "note_zh": "装饰涂料在 09",
+      "alternates": [
+        {
+          "division": "09",
+          "when": "decorative coating"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "decorative",
+            "finish"
+          ],
+          "division": "09",
+          "note": "A decorative coating is Division 09."
+        }
+      ],
+      "boundary_tags": [
+        "07-vs-09"
+      ]
+    },
+    {
+      "id": "K041",
+      "keyword": "eifs",
+      "keywords": [
+        "eifs",
+        "外墙外保温系统"
+      ],
+      "keywords_zh": [
+        "外墙外保温系统"
+      ],
+      "division": "07",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Traditional stucco plaster is Division 09.",
+      "note_zh": "传统抹灰 stucco 在 09",
+      "alternates": [
+        {
+          "division": "09",
+          "when": "traditional stucco"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": [
+        "07-vs-09"
+      ]
+    },
+    {
+      "id": "K042",
+      "keyword": "hollow metal door",
+      "keywords": [
+        "hollow metal door",
+        "hollow metal frame",
+        "空心金属门"
+      ],
+      "keywords_zh": [
+        "空心金属门"
+      ],
+      "division": "08",
+      "section_hint": "08 11 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K043",
+      "keyword": "wood door",
+      "keywords": [
+        "wood door",
+        "木门"
+      ],
+      "keywords_zh": [
+        "木门"
+      ],
+      "division": "08",
+      "section_hint": "08 14 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The door leaf is 08, not 06.",
+      "note_zh": "门扇在 08，不在 06",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K044",
+      "keyword": "storefront",
+      "keywords": [
+        "storefront",
+        "店面系统"
+      ],
+      "keywords_zh": [
+        "店面系统"
+      ],
+      "division": "08",
+      "section_hint": "08 43 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K045",
+      "keyword": "curtain wall",
+      "keywords": [
+        "curtain wall",
+        "幕墙"
+      ],
+      "keywords_zh": [
+        "幕墙"
+      ],
+      "division": "08",
+      "section_hint": "08 44 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "07-vs-08"
+      ]
+    },
+    {
+      "id": "K046",
+      "keyword": "window",
+      "keywords": [
+        "window",
+        "窗"
+      ],
+      "keywords_zh": [
+        "窗"
+      ],
+      "division": "08",
+      "section_hint": "08 50 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Shades and blinds are Division 12.",
+      "note_zh": "窗帘/遮阳在 12",
+      "alternates": [
+        {
+          "division": "12",
+          "when": "shades and blinds"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "shade",
+            "blind",
+            "curtain"
+          ],
+          "division": "12",
+          "note": "Shades and blinds are Division 12."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K047",
+      "keyword": "skylight",
+      "keywords": [
+        "skylight",
+        "天窗"
+      ],
+      "keywords_zh": [
+        "天窗"
+      ],
+      "division": "08",
+      "section_hint": "08 62 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Roof-opening waterproofing is Division 07.",
+      "note_zh": "屋面开洞防水在 07",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K048",
+      "keyword": "door hardware",
+      "keywords": [
+        "door hardware",
+        "hardware set",
+        "lockset",
+        "door closer",
+        "门五金"
+      ],
+      "keywords_zh": [
+        "门五金"
+      ],
+      "division": "08",
+      "section_hint": "08 71 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Casework hardware stays with 06 or 12.",
+      "note_zh": "柜体五金随 06/12",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K049",
+      "keyword": "glazing",
+      "keywords": [
+        "glazing",
+        "glass",
+        "玻璃"
+      ],
+      "keywords_zh": [
+        "玻璃"
+      ],
+      "division": "08",
+      "section_hint": "08 80 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K050",
+      "keyword": "louver",
+      "keywords": [
+        "louver",
+        "百叶"
+      ],
+      "keywords_zh": [
+        "百叶"
+      ],
+      "division": "08",
+      "section_hint": "08 90 00",
+      "confidence": "medium",
+      "multi_word": false,
+      "note_en": "An interior air grille is 23; some catalogs put louvers in 10.",
+      "note_zh": "室内风口 grille 在 23；部分目录把百叶放 10",
+      "alternates": [
+        {
+          "division": "10",
+          "when": "some office masters"
+        },
+        {
+          "division": "23",
+          "when": "interior air grille"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "interior",
+            "air",
+            "return",
+            "supply"
+          ],
+          "division": "23",
+          "note": "An interior air grille is Division 23."
+        }
+      ],
+      "boundary_tags": [
+        "08-vs-10"
+      ],
+      "ask": "Does this office master put louvers in Division 08 or Division 10?"
+    },
+    {
+      "id": "K051",
+      "keyword": "gypsum board",
+      "keywords": [
+        "gypsum board",
+        "drywall",
+        "gyp board",
+        "石膏板"
+      ],
+      "keywords_zh": [
+        "石膏板"
+      ],
+      "division": "09",
+      "section_hint": "09 21 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "An elevator shaft gypsum wall is still 09, not 14.",
+      "note_zh": "电梯井道石膏板墙也在 09，不在 14",
+      "alternates": [],
+      "context_rules": [
+        {
+          "if_contains": [
+            "shaft"
+          ],
+          "division": "09",
+          "note": "A shaft gypsum wall is still Division 09."
+        }
+      ],
+      "boundary_tags": [
+        "14-vs-09"
+      ]
+    },
+    {
+      "id": "K052",
+      "keyword": "metal stud partition",
+      "keywords": [
+        "metal stud partition",
+        "metal stud",
+        "stud partition",
+        "金属龙骨隔墙"
+      ],
+      "keywords_zh": [
+        "金属龙骨隔墙"
+      ],
+      "division": "09",
+      "section_hint": "09 21 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Structural framing is Division 05.",
+      "note_zh": "结构性骨架在 05",
+      "alternates": [
+        {
+          "division": "05",
+          "when": "structural, load-bearing framing"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "load bearing",
+            "load-bearing",
+            "structural",
+            "shear"
+          ],
+          "division": "05",
+          "note": "Structural cold-formed framing is Division 05."
+        }
+      ],
+      "boundary_tags": [
+        "05-vs-09"
+      ]
+    },
+    {
+      "id": "K053",
+      "keyword": "plaster",
+      "keywords": [
+        "plaster",
+        "抹灰"
+      ],
+      "keywords_zh": [
+        "抹灰"
+      ],
+      "division": "09",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K054",
+      "keyword": "ceramic tile",
+      "keywords": [
+        "ceramic tile",
+        "瓷砖"
+      ],
+      "keywords_zh": [
+        "瓷砖"
+      ],
+      "division": "09",
+      "section_hint": "09 30 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K055",
+      "keyword": "acoustical ceiling",
+      "keywords": [
+        "acoustical ceiling",
+        "acoustic ceiling",
+        "act ceiling",
+        "吸音吊顶"
+      ],
+      "keywords_zh": [
+        "吸音吊顶"
+      ],
+      "division": "09",
+      "section_hint": "09 51 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K056",
+      "keyword": "resilient flooring",
+      "keywords": [
+        "resilient flooring",
+        "lvt",
+        "vinyl flooring",
+        "弹性地面"
+      ],
+      "keywords_zh": [
+        "弹性地面"
+      ],
+      "division": "09",
+      "section_hint": "09 65 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K057",
+      "keyword": "carpet",
+      "keywords": [
+        "carpet",
+        "carpet tile",
+        "地毯"
+      ],
+      "keywords_zh": [
+        "地毯"
+      ],
+      "division": "09",
+      "section_hint": "09 68 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Loose rugs and mats are Division 12.",
+      "note_zh": "活动地毯/垫在 12",
+      "alternates": [
+        {
+          "division": "12",
+          "when": "loose rugs and mats"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "loose",
+            "rug",
+            "mat",
+            "entrance"
+          ],
+          "division": "12",
+          "note": "Loose rugs and mats are Division 12."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K058",
+      "keyword": "wood flooring",
+      "keywords": [
+        "wood flooring",
+        "木地板"
+      ],
+      "keywords_zh": [
+        "木地板"
+      ],
+      "division": "09",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K059",
+      "keyword": "painting",
+      "keywords": [
+        "painting",
+        "paint",
+        "涂料",
+        "油漆"
+      ],
+      "keywords_zh": [
+        "涂料",
+        "油漆"
+      ],
+      "division": "09",
+      "section_hint": "09 91 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Structural spray fireproofing is Division 07.",
+      "note_zh": "结构防火喷涂在 07",
+      "alternates": [
+        {
+          "division": "07",
+          "when": "structural spray fireproofing"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "fireproof",
+            "structural steel"
+          ],
+          "division": "07",
+          "note": "Structural spray fireproofing is Division 07."
+        }
+      ],
+      "boundary_tags": [
+        "07-vs-09"
+      ]
+    },
+    {
+      "id": "K060",
+      "keyword": "wallcovering",
+      "keywords": [
+        "wallcovering",
+        "墙布",
+        "墙纸"
+      ],
+      "keywords_zh": [
+        "墙布",
+        "墙纸"
+      ],
+      "division": "09",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K061",
+      "keyword": "polished concrete finish",
+      "keywords": [
+        "polished concrete finish",
+        "抛光混凝土地面"
+      ],
+      "keywords_zh": [
+        "抛光混凝土地面"
+      ],
+      "division": "09",
+      "section_hint": null,
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "The slab is 03; the surface treatment follows the spec.",
+      "note_zh": "混凝土本体在 03，表面处理归属看 spec",
+      "alternates": [
+        {
+          "division": "03",
+          "when": "the concrete slab itself"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "slab",
+            "structural"
+          ],
+          "division": "03",
+          "note": "The slab itself is Division 03."
+        }
+      ],
+      "boundary_tags": [
+        "03-vs-09-vs-32"
+      ]
+    },
+    {
+      "id": "K062",
+      "keyword": "signage",
+      "keywords": [
+        "signage",
+        "标识"
+      ],
+      "keywords_zh": [
+        "标识"
+      ],
+      "division": "10",
+      "section_hint": "10 14 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K063",
+      "keyword": "toilet partitions",
+      "keywords": [
+        "toilet partitions",
+        "卫生间隔断"
+      ],
+      "keywords_zh": [
+        "卫生间隔断"
+      ],
+      "division": "10",
+      "section_hint": "10 21 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K064",
+      "keyword": "toilet accessories",
+      "keywords": [
+        "toilet accessories",
+        "grab bar",
+        "卫生间配件"
+      ],
+      "keywords_zh": [
+        "卫生间配件"
+      ],
+      "division": "10",
+      "section_hint": "10 28 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Plumbing fixtures are Division 22.",
+      "note_zh": "卫生器具在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "the fixture itself"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "water closet",
+            "lavatory",
+            "fixture"
+          ],
+          "division": "22",
+          "note": "The fixture itself is Division 22."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K065",
+      "keyword": "lockers",
+      "keywords": [
+        "lockers",
+        "储物柜"
+      ],
+      "keywords_zh": [
+        "储物柜"
+      ],
+      "division": "10",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K066",
+      "keyword": "fire extinguisher cabinet",
+      "keywords": [
+        "fire extinguisher cabinet",
+        "fire extinguisher",
+        "灭火器箱"
+      ],
+      "keywords_zh": [
+        "灭火器箱"
+      ],
+      "division": "10",
+      "section_hint": "10 44 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Suppression is 21; alarm is 28.",
+      "note_zh": "灭火系统在 21，报警在 28",
+      "alternates": [
+        {
+          "division": "21",
+          "when": "suppression system"
+        },
+        {
+          "division": "28",
+          "when": "detection and alarm"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "sprinkler",
+            "suppression"
+          ],
+          "division": "21",
+          "note": "Suppression is Division 21."
+        },
+        {
+          "if_contains": [
+            "alarm",
+            "detector"
+          ],
+          "division": "28",
+          "note": "Detection and alarm are Division 28."
+        }
+      ],
+      "boundary_tags": [
+        "21-vs-28-vs-10"
+      ]
+    },
+    {
+      "id": "K067",
+      "keyword": "corner guards",
+      "keywords": [
+        "corner guards",
+        "wall protection",
+        "护角",
+        "墙面防护"
+      ],
+      "keywords_zh": [
+        "护角",
+        "墙面防护"
+      ],
+      "division": "10",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K068",
+      "keyword": "markerboard",
+      "keywords": [
+        "markerboard",
+        "visual display",
+        "白板"
+      ],
+      "keywords_zh": [
+        "白板"
+      ],
+      "division": "10",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K069",
+      "keyword": "operable partition",
+      "keywords": [
+        "operable partition",
+        "folding partition",
+        "活动隔断"
+      ],
+      "keywords_zh": [
+        "活动隔断"
+      ],
+      "division": "10",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K070",
+      "keyword": "foodservice equipment",
+      "keywords": [
+        "foodservice equipment",
+        "餐饮设备"
+      ],
+      "keywords_zh": [
+        "餐饮设备"
+      ],
+      "division": "11",
+      "section_hint": "11 40 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The casework under it is 06 or 12.",
+      "note_zh": "柜体在 06/12",
+      "alternates": [
+        {
+          "division": "06",
+          "when": "custom casework"
+        },
+        {
+          "division": "12",
+          "when": "manufactured casework"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": [
+        "11-vs-12"
+      ]
+    },
+    {
+      "id": "K071",
+      "keyword": "residential appliances",
+      "keywords": [
+        "residential appliances",
+        "家用电器"
+      ],
+      "keywords_zh": [
+        "家用电器"
+      ],
+      "division": "11",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K072",
+      "keyword": "laboratory equipment",
+      "keywords": [
+        "laboratory equipment",
+        "实验设备"
+      ],
+      "keywords_zh": [
+        "实验设备"
+      ],
+      "division": "11",
+      "section_hint": "11 53 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Laboratory casework is Division 12.",
+      "note_zh": "实验柜体在 12",
+      "alternates": [
+        {
+          "division": "12",
+          "when": "laboratory casework"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": [
+        "11-vs-12"
+      ]
+    },
+    {
+      "id": "K073",
+      "keyword": "loading dock equipment",
+      "keywords": [
+        "loading dock equipment",
+        "装卸平台设备"
+      ],
+      "keywords_zh": [
+        "装卸平台设备"
+      ],
+      "division": "11",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K074",
+      "keyword": "athletic equipment",
+      "keywords": [
+        "athletic equipment",
+        "体育设备"
+      ],
+      "keywords_zh": [
+        "体育设备"
+      ],
+      "division": "11",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K075",
+      "keyword": "healthcare equipment",
+      "keywords": [
+        "healthcare equipment",
+        "医疗设备"
+      ],
+      "keywords_zh": [
+        "医疗设备"
+      ],
+      "division": "11",
+      "section_hint": "11 70 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Healthcare casework can be Division 12.",
+      "note_zh": "医疗柜体可能 12",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K076",
+      "keyword": "manufactured casework",
+      "keywords": [
+        "manufactured casework",
+        "manufactured cabinets",
+        "成品柜体"
+      ],
+      "keywords_zh": [
+        "成品柜体"
+      ],
+      "division": "12",
+      "section_hint": "12 32 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Custom casework is Division 06.",
+      "note_zh": "定制在 06",
+      "alternates": [
+        {
+          "division": "06",
+          "when": "custom, project-drawn casework"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "custom",
+            "project drawn",
+            "millwork"
+          ],
+          "division": "06",
+          "note": "Custom casework is Division 06."
+        }
+      ],
+      "boundary_tags": [
+        "06-vs-12"
+      ]
+    },
+    {
+      "id": "K077",
+      "keyword": "countertops",
+      "keywords": [
+        "countertops",
+        "台面"
+      ],
+      "keywords_zh": [
+        "台面"
+      ],
+      "division": "12",
+      "section_hint": "12 36 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "With custom casework, the countertop stays in 06.",
+      "note_zh": "随定制柜体时在 06",
+      "alternates": [
+        {
+          "division": "06",
+          "when": "part of custom casework"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "custom casework",
+            "millwork"
+          ],
+          "division": "06",
+          "note": "A countertop in custom casework stays in Division 06."
+        }
+      ],
+      "boundary_tags": [
+        "06-vs-12"
+      ]
+    },
+    {
+      "id": "K078",
+      "keyword": "window shades",
+      "keywords": [
+        "window shades",
+        "blinds",
+        "roller shade",
+        "window blind",
+        "窗帘百叶帘"
+      ],
+      "keywords_zh": [
+        "窗帘百叶帘"
+      ],
+      "division": "12",
+      "section_hint": "12 24 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The window itself is Division 08.",
+      "note_zh": "窗本体在 08",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "the window itself"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "window unit",
+            "curtain wall"
+          ],
+          "division": "08",
+          "note": "The window itself is Division 08."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K079",
+      "keyword": "furniture",
+      "keywords": [
+        "furniture",
+        "家具"
+      ],
+      "keywords_zh": [
+        "家具"
+      ],
+      "division": "12",
+      "section_hint": "12 50 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K080",
+      "keyword": "rugs and mats",
+      "keywords": [
+        "rugs and mats",
+        "地毯垫",
+        "入口垫"
+      ],
+      "keywords_zh": [
+        "地毯垫",
+        "入口垫"
+      ],
+      "division": "12",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K081",
+      "keyword": "laboratory casework",
+      "keywords": [
+        "laboratory casework",
+        "实验柜体"
+      ],
+      "keywords_zh": [
+        "实验柜体"
+      ],
+      "division": "12",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "11-vs-12"
+      ]
+    },
+    {
+      "id": "K082",
+      "keyword": "swimming pool",
+      "keywords": [
+        "swimming pool",
+        "泳池"
+      ],
+      "keywords_zh": [
+        "泳池"
+      ],
+      "division": "13",
+      "section_hint": "13 11 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Pool water treatment and piping are Division 22.",
+      "note_zh": "池体水处理/管道在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "pool piping and water treatment"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "piping",
+            "pump",
+            "filter",
+            "treatment"
+          ],
+          "division": "22",
+          "note": "Pool piping and treatment are Division 22."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K083",
+      "keyword": "cleanroom",
+      "keywords": [
+        "cleanroom",
+        "controlled environment",
+        "clean room",
+        "洁净室"
+      ],
+      "keywords_zh": [
+        "洁净室"
+      ],
+      "division": "13",
+      "section_hint": "13 21 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Its HVAC is Division 23.",
+      "note_zh": "其暖通在 23",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K084",
+      "keyword": "pre-engineered metal building",
+      "keywords": [
+        "pre-engineered metal building",
+        "预制金属建筑"
+      ],
+      "keywords_zh": [
+        "预制金属建筑"
+      ],
+      "division": "13",
+      "section_hint": "13 34 00",
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "The structural steel parts can be Division 05.",
+      "note_zh": "结构钢构件本身可能 05",
+      "alternates": [
+        {
+          "division": "05",
+          "when": "structural steel parts"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K085",
+      "keyword": "radiation shielding",
+      "keywords": [
+        "radiation shielding",
+        "辐射屏蔽"
+      ],
+      "keywords_zh": [
+        "辐射屏蔽"
+      ],
+      "division": "13",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K086",
+      "keyword": "elevator",
+      "keywords": [
+        "elevator",
+        "电梯"
+      ],
+      "keywords_zh": [
+        "电梯"
+      ],
+      "division": "14",
+      "section_hint": "14 21 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "Shaft walls are 03, 04, or 09 by material.",
+      "note_zh": "井道墙体在 03/04/09",
+      "alternates": [
+        {
+          "division": "09",
+          "when": "shaft partition wall"
+        },
+        {
+          "division": "03",
+          "when": "concrete shaft wall"
+        },
+        {
+          "division": "04",
+          "when": "masonry shaft wall"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "shaft wall",
+            "partition",
+            "gypsum"
+          ],
+          "division": "09",
+          "note": "A shaft partition wall is Division 09, not 14."
+        },
+        {
+          "if_contains": [
+            "masonry",
+            "cmu",
+            "block"
+          ],
+          "division": "04",
+          "note": "A masonry shaft wall is Division 04."
+        },
+        {
+          "if_contains": [
+            "concrete"
+          ],
+          "division": "03",
+          "note": "A concrete shaft wall is Division 03."
+        }
+      ],
+      "boundary_tags": [
+        "14-vs-09"
+      ]
+    },
+    {
+      "id": "K087",
+      "keyword": "escalator",
+      "keywords": [
+        "escalator",
+        "自动扶梯"
+      ],
+      "keywords_zh": [
+        "自动扶梯"
+      ],
+      "division": "14",
+      "section_hint": "14 30 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K088",
+      "keyword": "dumbwaiter",
+      "keywords": [
+        "dumbwaiter",
+        "杂物梯"
+      ],
+      "keywords_zh": [
+        "杂物梯"
+      ],
+      "division": "14",
+      "section_hint": "14 10 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K089",
+      "keyword": "wheelchair lift",
+      "keywords": [
+        "wheelchair lift",
+        "无障碍升降台"
+      ],
+      "keywords_zh": [
+        "无障碍升降台"
+      ],
+      "division": "14",
+      "section_hint": "14 40 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K090",
+      "keyword": "sprinkler",
+      "keywords": [
+        "sprinkler",
+        "sprinkler head",
+        "fire sprinkler",
+        "喷淋"
+      ],
+      "keywords_zh": [
+        "喷淋"
+      ],
+      "division": "21",
+      "section_hint": "21 13 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "21-vs-28-vs-10"
+      ]
+    },
+    {
+      "id": "K091",
+      "keyword": "standpipe",
+      "keywords": [
+        "standpipe",
+        "立管"
+      ],
+      "keywords_zh": [
+        "立管"
+      ],
+      "division": "21",
+      "section_hint": "21 12 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K092",
+      "keyword": "fire pump",
+      "keywords": [
+        "fire pump",
+        "消防泵"
+      ],
+      "keywords_zh": [
+        "消防泵"
+      ],
+      "division": "21",
+      "section_hint": "21 30 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "A domestic water pump is Division 22.",
+      "note_zh": "生活水泵在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "domestic water pump"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "domestic",
+            "booster"
+          ],
+          "division": "22",
+          "note": "A domestic water pump is Division 22."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K093",
+      "keyword": "clean agent suppression",
+      "keywords": [
+        "clean agent suppression",
+        "气体灭火"
+      ],
+      "keywords_zh": [
+        "气体灭火"
+      ],
+      "division": "21",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K094",
+      "keyword": "plumbing fixtures",
+      "keywords": [
+        "plumbing fixtures",
+        "water closet",
+        "lavatory",
+        "urinal",
+        "卫生器具"
+      ],
+      "keywords_zh": [
+        "卫生器具"
+      ],
+      "division": "22",
+      "section_hint": "22 40 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Accessories are Division 10.",
+      "note_zh": "配件在 10",
+      "alternates": [
+        {
+          "division": "10",
+          "when": "toilet accessories"
+        }
+      ],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K095",
+      "keyword": "domestic water piping",
+      "keywords": [
+        "domestic water piping",
+        "生活给水管"
+      ],
+      "keywords_zh": [
+        "生活给水管"
+      ],
+      "division": "22",
+      "section_hint": "22 11 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Outside the building it is Division 33.",
+      "note_zh": "建筑外在 33",
+      "alternates": [
+        {
+          "division": "33",
+          "when": "outside the building line"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "site",
+            "exterior",
+            "utility",
+            "outside",
+            "main"
+          ],
+          "division": "33",
+          "note": "Outside the building line it is Division 33."
+        }
+      ],
+      "boundary_tags": [
+        "building-line"
+      ]
+    },
+    {
+      "id": "K096",
+      "keyword": "sanitary waste and vent",
+      "keywords": [
+        "sanitary waste and vent",
+        "污水排水",
+        "通气"
+      ],
+      "keywords_zh": [
+        "污水排水",
+        "通气"
+      ],
+      "division": "22",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Outside the building it is Division 33.",
+      "note_zh": "建筑外在 33",
+      "alternates": [
+        {
+          "division": "33",
+          "when": "outside the building line"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "site",
+            "exterior",
+            "utility",
+            "outside",
+            "sewer"
+          ],
+          "division": "33",
+          "note": "Outside the building line it is Division 33."
+        }
+      ],
+      "boundary_tags": [
+        "building-line"
+      ]
+    },
+    {
+      "id": "K097",
+      "keyword": "water heater",
+      "keywords": [
+        "water heater",
+        "domestic water heater",
+        "热水器"
+      ],
+      "keywords_zh": [
+        "热水器"
+      ],
+      "division": "22",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "A heating boiler is Division 23.",
+      "note_zh": "锅炉（采暖）在 23",
+      "alternates": [
+        {
+          "division": "23",
+          "when": "heating boiler"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "boiler",
+            "heating"
+          ],
+          "division": "23",
+          "note": "A heating boiler is Division 23."
+        }
+      ],
+      "boundary_tags": [
+        "22-vs-23"
+      ]
+    },
+    {
+      "id": "K098",
+      "keyword": "medical gas",
+      "keywords": [
+        "medical gas",
+        "医用气体"
+      ],
+      "keywords_zh": [
+        "医用气体"
+      ],
+      "division": "22",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Industrial process gas is Division 43.",
+      "note_zh": "工业工艺气体在 43",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K099",
+      "keyword": "pool plumbing",
+      "keywords": [
+        "pool plumbing",
+        "泳池管道"
+      ],
+      "keywords_zh": [
+        "泳池管道"
+      ],
+      "division": "22",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The pool shell is Division 13.",
+      "note_zh": "池体在 13",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K100",
+      "keyword": "air handling unit",
+      "keywords": [
+        "air handling unit",
+        "ahu",
+        "air handler",
+        "空调机组"
+      ],
+      "keywords_zh": [
+        "空调机组"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "23-vs-26"
+      ]
+    },
+    {
+      "id": "K101",
+      "keyword": "ductwork",
+      "keywords": [
+        "ductwork",
+        "风管"
+      ],
+      "keywords_zh": [
+        "风管"
+      ],
+      "division": "23",
+      "section_hint": "23 31 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K102",
+      "keyword": "vav terminal",
+      "keywords": [
+        "vav terminal",
+        "vav box",
+        "变风量末端"
+      ],
+      "keywords_zh": [
+        "变风量末端"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K103",
+      "keyword": "boiler",
+      "keywords": [
+        "boiler",
+        "锅炉"
+      ],
+      "keywords_zh": [
+        "锅炉"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "A process boiler can be Division 42.",
+      "note_zh": "工艺锅炉可能 42",
+      "alternates": [
+        {
+          "division": "42",
+          "when": "process boiler"
+        },
+        {
+          "division": "22",
+          "when": "domestic water heater"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "domestic",
+            "water heater"
+          ],
+          "division": "22",
+          "note": "A domestic water heater is Division 22."
+        },
+        {
+          "if_contains": [
+            "process",
+            "industrial"
+          ],
+          "division": "42",
+          "note": "A process boiler can be Division 42."
+        }
+      ],
+      "boundary_tags": [
+        "22-vs-23"
+      ]
+    },
+    {
+      "id": "K104",
+      "keyword": "chiller",
+      "keywords": [
+        "chiller",
+        "冷水机组"
+      ],
+      "keywords_zh": [
+        "冷水机组"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K105",
+      "keyword": "hydronic piping",
+      "keywords": [
+        "hydronic piping",
+        "chilled water piping",
+        "hot water piping",
+        "空调水管"
+      ],
+      "keywords_zh": [
+        "空调水管"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Domestic water piping is Division 22.",
+      "note_zh": "生活水管在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "domestic water piping"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "domestic"
+          ],
+          "division": "22",
+          "note": "Domestic water piping is Division 22."
+        }
+      ],
+      "boundary_tags": [
+        "22-vs-23"
+      ]
+    },
+    {
+      "id": "K106",
+      "keyword": "refrigerant piping",
+      "keywords": [
+        "refrigerant piping",
+        "冷媒管"
+      ],
+      "keywords_zh": [
+        "冷媒管"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K107",
+      "keyword": "diffuser",
+      "keywords": [
+        "diffuser",
+        "grille",
+        "air diffuser",
+        "return grille",
+        "风口"
+      ],
+      "keywords_zh": [
+        "风口"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "An exterior-wall louver is Division 08.",
+      "note_zh": "外墙百叶在 08",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "exterior-wall louver"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "exterior",
+            "louver",
+            "facade"
+          ],
+          "division": "08",
+          "note": "An exterior-wall louver is Division 08."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K108",
+      "keyword": "testing adjusting balancing",
+      "keywords": [
+        "testing adjusting balancing",
+        "tab",
+        "调试平衡"
+      ],
+      "keywords_zh": [
+        "调试平衡"
+      ],
+      "division": "23",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K109",
+      "keyword": "building automation system",
+      "keywords": [
+        "building automation system",
+        "bas",
+        "building automation",
+        "ddc controls",
+        "楼宇自控"
+      ],
+      "keywords_zh": [
+        "楼宇自控"
+      ],
+      "division": "25",
+      "section_hint": "25 10 00",
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "Many projects write the BAS in 23 09 00; see the boundary note.",
+      "note_zh": "很多项目写在 `23 09 00`，见 §4.2",
+      "alternates": [
+        {
+          "division": "23",
+          "when": "single-system HVAC controls, often 23 09 00"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "hvac only",
+            "single system",
+            "23 09"
+          ],
+          "division": "23",
+          "note": "Single-system HVAC controls are often 23 09 00."
+        }
+      ],
+      "boundary_tags": [
+        "23-09-vs-25"
+      ],
+      "ask": "Does the project manual put building automation in Division 25 or in 23 09 00?"
+    },
+    {
+      "id": "K110",
+      "keyword": "panelboard",
+      "keywords": [
+        "panelboard",
+        "panel board",
+        "distribution board",
+        "配电面板"
+      ],
+      "keywords_zh": [
+        "配电面板"
+      ],
+      "division": "26",
+      "section_hint": "26 24 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "23-vs-26"
+      ]
+    },
+    {
+      "id": "K111",
+      "keyword": "conduit and wire",
+      "keywords": [
+        "conduit and wire",
+        "conduit",
+        "线管电线"
+      ],
+      "keywords_zh": [
+        "线管电线"
+      ],
+      "division": "26",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Data cabling is Division 27.",
+      "note_zh": "数据线缆在 27",
+      "alternates": [
+        {
+          "division": "27",
+          "when": "data cabling"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "data",
+            "network",
+            "cat6"
+          ],
+          "division": "27",
+          "note": "Data cabling is Division 27."
+        }
+      ],
+      "boundary_tags": [
+        "26-vs-27-vs-28"
+      ]
+    },
+    {
+      "id": "K112",
+      "keyword": "lighting fixtures",
+      "keywords": [
+        "lighting fixtures",
+        "light fixture",
+        "luminaire",
+        "灯具"
+      ],
+      "keywords_zh": [
+        "灯具"
+      ],
+      "division": "26",
+      "section_hint": "26 50 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "23-vs-26"
+      ]
+    },
+    {
+      "id": "K113",
+      "keyword": "lighting controls",
+      "keywords": [
+        "lighting controls",
+        "照明控制"
+      ],
+      "keywords_zh": [
+        "照明控制"
+      ],
+      "division": "26",
+      "section_hint": "26 09 00",
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "Integration into the BAS meets Division 25.",
+      "note_zh": "集成到 BAS 时与 25 交界",
+      "alternates": [
+        {
+          "division": "25",
+          "when": "integrated into the BAS"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "bas",
+            "integrated",
+            "automation"
+          ],
+          "division": "25",
+          "note": "Lighting control integrated into the BAS meets Division 25."
+        }
+      ],
+      "boundary_tags": [
+        "23-09-vs-25"
+      ]
+    },
+    {
+      "id": "K114",
+      "keyword": "standby generator",
+      "keywords": [
+        "standby generator",
+        "备用发电机"
+      ],
+      "keywords_zh": [
+        "备用发电机"
+      ],
+      "division": "26",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Power-plant generation is Division 48.",
+      "note_zh": "电厂级发电在 48",
+      "alternates": [
+        {
+          "division": "48",
+          "when": "power-plant scale generation"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "power plant",
+            "utility scale",
+            "grid"
+          ],
+          "division": "48",
+          "note": "Power-plant generation is Division 48."
+        }
+      ],
+      "boundary_tags": [
+        "26-vs-48"
+      ]
+    },
+    {
+      "id": "K115",
+      "keyword": "grounding",
+      "keywords": [
+        "grounding",
+        "接地"
+      ],
+      "keywords_zh": [
+        "接地"
+      ],
+      "division": "26",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K116",
+      "keyword": "receptacle",
+      "keywords": [
+        "receptacle",
+        "duplex receptacle",
+        "插座"
+      ],
+      "keywords_zh": [
+        "插座"
+      ],
+      "division": "26",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "A data outlet is Division 27.",
+      "note_zh": "数据插座在 27",
+      "alternates": [
+        {
+          "division": "27",
+          "when": "data outlet"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "data",
+            "network"
+          ],
+          "division": "27",
+          "note": "A data outlet is Division 27."
+        }
+      ],
+      "boundary_tags": [
+        "26-vs-27-vs-28"
+      ]
+    },
+    {
+      "id": "K117",
+      "keyword": "lightning protection",
+      "keywords": [
+        "lightning protection",
+        "防雷"
+      ],
+      "keywords_zh": [
+        "防雷"
+      ],
+      "division": "26",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K118",
+      "keyword": "structured cabling",
+      "keywords": [
+        "structured cabling",
+        "data cabling",
+        "cat6",
+        "network cabling",
+        "结构化布线"
+      ],
+      "keywords_zh": [
+        "结构化布线"
+      ],
+      "division": "27",
+      "section_hint": "27 15 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "26-vs-27-vs-28"
+      ]
+    },
+    {
+      "id": "K119",
+      "keyword": "audio-visual system",
+      "keywords": [
+        "audio-visual system",
+        "音视频"
+      ],
+      "keywords_zh": [
+        "音视频"
+      ],
+      "division": "27",
+      "section_hint": "27 41 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K120",
+      "keyword": "paging",
+      "keywords": [
+        "paging",
+        "intercom",
+        "广播对讲"
+      ],
+      "keywords_zh": [
+        "广播对讲"
+      ],
+      "division": "27",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K121",
+      "keyword": "fire alarm",
+      "keywords": [
+        "fire alarm",
+        "detection",
+        "smoke detector",
+        "fire detection",
+        "火灾报警探测"
+      ],
+      "keywords_zh": [
+        "火灾报警探测"
+      ],
+      "division": "28",
+      "section_hint": "28 31 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Suppression is 21; the extinguisher is 10.",
+      "note_zh": "灭火在 21，灭火器在 10",
+      "alternates": [
+        {
+          "division": "21",
+          "when": "suppression"
+        },
+        {
+          "division": "10",
+          "when": "extinguisher and cabinet"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "sprinkler",
+            "suppression"
+          ],
+          "division": "21",
+          "note": "Suppression is Division 21."
+        },
+        {
+          "if_contains": [
+            "extinguisher"
+          ],
+          "division": "10",
+          "note": "The extinguisher and cabinet are Division 10."
+        }
+      ],
+      "boundary_tags": [
+        "21-vs-28-vs-10",
+        "26-vs-27-vs-28"
+      ]
+    },
+    {
+      "id": "K122",
+      "keyword": "access control",
+      "keywords": [
+        "access control",
+        "card reader",
+        "access control system",
+        "门禁"
+      ],
+      "keywords_zh": [
+        "门禁"
+      ],
+      "division": "28",
+      "section_hint": "28 13 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The door hardware itself is Division 08.",
+      "note_zh": "门五金本体在 08",
+      "alternates": [
+        {
+          "division": "08",
+          "when": "door hardware itself"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "lockset",
+            "closer",
+            "hardware set"
+          ],
+          "division": "08",
+          "note": "The door hardware itself is Division 08."
+        }
+      ],
+      "boundary_tags": [
+        "26-vs-27-vs-28"
+      ]
+    },
+    {
+      "id": "K123",
+      "keyword": "cctv",
+      "keywords": [
+        "cctv",
+        "video surveillance",
+        "security camera",
+        "视频监控"
+      ],
+      "keywords_zh": [
+        "视频监控"
+      ],
+      "division": "28",
+      "section_hint": "28 23 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K124",
+      "keyword": "intrusion detection",
+      "keywords": [
+        "intrusion detection",
+        "入侵探测"
+      ],
+      "keywords_zh": [
+        "入侵探测"
+      ],
+      "division": "28",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K125",
+      "keyword": "excavation and fill",
+      "keywords": [
+        "excavation and fill",
+        "excavation",
+        "backfill",
+        "开挖回填"
+      ],
+      "keywords_zh": [
+        "开挖回填"
+      ],
+      "division": "31",
+      "section_hint": "31 23 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "31-vs-32-vs-33"
+      ]
+    },
+    {
+      "id": "K126",
+      "keyword": "shoring",
+      "keywords": [
+        "shoring",
+        "underpinning",
+        "支护",
+        "托换"
+      ],
+      "keywords_zh": [
+        "支护",
+        "托换"
+      ],
+      "division": "31",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K127",
+      "keyword": "piles",
+      "keywords": [
+        "piles",
+        "drilled piers",
+        "drilled pier",
+        "caisson",
+        "桩",
+        "钻孔墩"
+      ],
+      "keywords_zh": [
+        "桩",
+        "钻孔墩"
+      ],
+      "division": "31",
+      "section_hint": "31 63 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "The pile-cap concrete is Division 03.",
+      "note_zh": "桩承台混凝土在 03",
+      "alternates": [
+        {
+          "division": "03",
+          "when": "pile-cap concrete"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "pile cap",
+            "cap concrete"
+          ],
+          "division": "03",
+          "note": "Pile-cap concrete is Division 03."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K128",
+      "keyword": "erosion control",
+      "keywords": [
+        "erosion control",
+        "侵蚀控制"
+      ],
+      "keywords_zh": [
+        "侵蚀控制"
+      ],
+      "division": "31",
+      "section_hint": "31 25 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K129",
+      "keyword": "site clearing",
+      "keywords": [
+        "site clearing",
+        "清场"
+      ],
+      "keywords_zh": [
+        "清场"
+      ],
+      "division": "31",
+      "section_hint": "31 10 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Building demolition is Division 02.",
+      "note_zh": "拆除建筑在 02",
+      "alternates": [
+        {
+          "division": "02",
+          "when": "building demolition"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "demolition",
+            "building"
+          ],
+          "division": "02",
+          "note": "Building demolition is Division 02."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K130",
+      "keyword": "asphalt paving",
+      "keywords": [
+        "asphalt paving",
+        "asphalt",
+        "沥青铺装"
+      ],
+      "keywords_zh": [
+        "沥青铺装"
+      ],
+      "division": "32",
+      "section_hint": "32 12 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": [
+        "31-vs-32-vs-33"
+      ]
+    },
+    {
+      "id": "K131",
+      "keyword": "exterior concrete paving",
+      "keywords": [
+        "exterior concrete paving",
+        "室外混凝土铺装"
+      ],
+      "keywords_zh": [
+        "室外混凝土铺装"
+      ],
+      "division": "32",
+      "section_hint": "32 13 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Building concrete is Division 03.",
+      "note_zh": "建筑混凝土在 03",
+      "alternates": [
+        {
+          "division": "03",
+          "when": "building concrete"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "structural",
+            "slab on grade",
+            "foundation"
+          ],
+          "division": "03",
+          "note": "Building concrete is Division 03."
+        }
+      ],
+      "boundary_tags": [
+        "03-vs-09-vs-32"
+      ]
+    },
+    {
+      "id": "K132",
+      "keyword": "curbs and sidewalks",
+      "keywords": [
+        "curbs and sidewalks",
+        "sidewalk",
+        "curb",
+        "路缘",
+        "人行道"
+      ],
+      "keywords_zh": [
+        "路缘",
+        "人行道"
+      ],
+      "division": "32",
+      "section_hint": "32 16 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K133",
+      "keyword": "fences and gates",
+      "keywords": [
+        "fences and gates",
+        "fence",
+        "围栏大门"
+      ],
+      "keywords_zh": [
+        "围栏大门"
+      ],
+      "division": "32",
+      "section_hint": "32 31 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K134",
+      "keyword": "planting",
+      "keywords": [
+        "planting",
+        "trees",
+        "tree planting",
+        "shrubs",
+        "种植"
+      ],
+      "keywords_zh": [
+        "种植"
+      ],
+      "division": "32",
+      "section_hint": "32 93 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K135",
+      "keyword": "irrigation",
+      "keywords": [
+        "irrigation",
+        "灌溉"
+      ],
+      "keywords_zh": [
+        "灌溉"
+      ],
+      "division": "32",
+      "section_hint": "32 84 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "The exterior supply line is Division 33.",
+      "note_zh": "供水管建筑外段在 33",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K136",
+      "keyword": "site furnishings",
+      "keywords": [
+        "site furnishings",
+        "场地家具"
+      ],
+      "keywords_zh": [
+        "场地家具"
+      ],
+      "division": "32",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Interior furniture is Division 12.",
+      "note_zh": "室内家具在 12",
+      "alternates": [
+        {
+          "division": "12",
+          "when": "interior furniture"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "interior",
+            "office"
+          ],
+          "division": "12",
+          "note": "Interior furniture is Division 12."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K137",
+      "keyword": "retaining wall",
+      "keywords": [
+        "retaining wall",
+        "挡土墙"
+      ],
+      "keywords_zh": [
+        "挡土墙"
+      ],
+      "division": "32",
+      "section_hint": null,
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "A structural retaining wall can be 03 or 31.",
+      "note_zh": "结构挡墙可能 03/31",
+      "alternates": [
+        {
+          "division": "03",
+          "when": "structural concrete wall"
+        },
+        {
+          "division": "31",
+          "when": "earthwork scope"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "structural",
+            "concrete wall"
+          ],
+          "division": "03",
+          "note": "A structural concrete wall is Division 03."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K138",
+      "keyword": "water main",
+      "keywords": [
+        "water main",
+        "water service",
+        "给水干管"
+      ],
+      "keywords_zh": [
+        "给水干管"
+      ],
+      "division": "33",
+      "section_hint": "33 10 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Inside the building it is Division 22.",
+      "note_zh": "建筑内在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "inside the building line"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "inside",
+            "interior",
+            "building"
+          ],
+          "division": "22",
+          "note": "Inside the building line it is Division 22."
+        }
+      ],
+      "boundary_tags": [
+        "building-line",
+        "31-vs-32-vs-33"
+      ]
+    },
+    {
+      "id": "K139",
+      "keyword": "sanitary sewer",
+      "keywords": [
+        "sanitary sewer",
+        "sewer line",
+        "污水干管"
+      ],
+      "keywords_zh": [
+        "污水干管"
+      ],
+      "division": "33",
+      "section_hint": "33 30 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Inside the building it is Division 22.",
+      "note_zh": "建筑内在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "inside the building line"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "inside",
+            "interior",
+            "building"
+          ],
+          "division": "22",
+          "note": "Inside the building line it is Division 22."
+        }
+      ],
+      "boundary_tags": [
+        "building-line"
+      ]
+    },
+    {
+      "id": "K140",
+      "keyword": "storm drainage utility",
+      "keywords": [
+        "storm drainage utility",
+        "storm sewer",
+        "storm drain",
+        "雨水管网"
+      ],
+      "keywords_zh": [
+        "雨水管网"
+      ],
+      "division": "33",
+      "section_hint": "33 40 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Interior roof drainage is Division 22.",
+      "note_zh": "屋面排水建筑内段在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "interior roof drainage"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "roof drain",
+            "interior",
+            "leader"
+          ],
+          "division": "22",
+          "note": "Interior roof drainage is Division 22."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K141",
+      "keyword": "site electrical ductbank",
+      "keywords": [
+        "site electrical ductbank",
+        "场地电力管沟"
+      ],
+      "keywords_zh": [
+        "场地电力管沟"
+      ],
+      "division": "33",
+      "section_hint": "33 70 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Interior distribution is Division 26.",
+      "note_zh": "建筑内配电在 26",
+      "alternates": [
+        {
+          "division": "26",
+          "when": "interior distribution"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "interior",
+            "inside",
+            "panel"
+          ],
+          "division": "26",
+          "note": "Interior distribution is Division 26."
+        }
+      ],
+      "boundary_tags": [
+        "building-line"
+      ]
+    },
+    {
+      "id": "K142",
+      "keyword": "gas utility",
+      "keywords": [
+        "gas utility",
+        "燃气管线"
+      ],
+      "keywords_zh": [
+        "燃气管线"
+      ],
+      "division": "33",
+      "section_hint": null,
+      "confidence": "medium",
+      "multi_word": true,
+      "note_en": "Interior gas piping follows its use: 22 or 23.",
+      "note_zh": "建筑内燃气管随用途 22/23",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "serves a water heater"
+        },
+        {
+          "division": "23",
+          "when": "serves a boiler"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "water heater"
+          ],
+          "division": "22",
+          "note": "Gas to a water heater leans Division 22."
+        },
+        {
+          "if_contains": [
+            "boiler"
+          ],
+          "division": "23",
+          "note": "Gas to a boiler leans Division 23."
+        }
+      ],
+      "boundary_tags": [
+        "22-vs-23"
+      ]
+    },
+    {
+      "id": "K143",
+      "keyword": "rail track",
+      "keywords": [
+        "rail track",
+        "轨道"
+      ],
+      "keywords_zh": [
+        "轨道"
+      ],
+      "division": "34",
+      "section_hint": "34 11 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K144",
+      "keyword": "traffic signal",
+      "keywords": [
+        "traffic signal",
+        "交通信号"
+      ],
+      "keywords_zh": [
+        "交通信号"
+      ],
+      "division": "34",
+      "section_hint": "34 41 13",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K145",
+      "keyword": "dock",
+      "keywords": [
+        "dock",
+        "pier",
+        "码头"
+      ],
+      "keywords_zh": [
+        "码头"
+      ],
+      "division": "35",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K146",
+      "keyword": "dredging",
+      "keywords": [
+        "dredging",
+        "疏浚"
+      ],
+      "keywords_zh": [
+        "疏浚"
+      ],
+      "division": "35",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K147",
+      "keyword": "dam",
+      "keywords": [
+        "dam",
+        "大坝"
+      ],
+      "keywords_zh": [
+        "大坝"
+      ],
+      "division": "35",
+      "section_hint": "35 71 00",
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K148",
+      "keyword": "shoreline protection",
+      "keywords": [
+        "shoreline protection",
+        "护岸"
+      ],
+      "keywords_zh": [
+        "护岸"
+      ],
+      "division": "35",
+      "section_hint": "35 31 00",
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K149",
+      "keyword": "process piping",
+      "keywords": [
+        "process piping",
+        "process pipe",
+        "工艺管道"
+      ],
+      "keywords_zh": [
+        "工艺管道"
+      ],
+      "division": "40",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Building plumbing and HVAC piping are 22 and 23.",
+      "note_zh": "建筑给排水/暖通管在 22/23",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "building plumbing"
+        },
+        {
+          "division": "23",
+          "when": "HVAC piping"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "plumbing",
+            "domestic"
+          ],
+          "division": "22",
+          "note": "Building plumbing is Division 22."
+        },
+        {
+          "if_contains": [
+            "hvac",
+            "chilled"
+          ],
+          "division": "23",
+          "note": "HVAC piping is Division 23."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K150",
+      "keyword": "process instrumentation",
+      "keywords": [
+        "process instrumentation",
+        "工艺仪表"
+      ],
+      "keywords_zh": [
+        "工艺仪表"
+      ],
+      "division": "40",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K151",
+      "keyword": "conveyor",
+      "keywords": [
+        "conveyor",
+        "conveyor belt",
+        "输送机"
+      ],
+      "keywords_zh": [
+        "输送机"
+      ],
+      "division": "41",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K152",
+      "keyword": "overhead crane",
+      "keywords": [
+        "overhead crane",
+        "桥式起重机"
+      ],
+      "keywords_zh": [
+        "桥式起重机"
+      ],
+      "division": "41",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K153",
+      "keyword": "industrial furnace",
+      "keywords": [
+        "industrial furnace",
+        "kiln",
+        "工业炉窑"
+      ],
+      "keywords_zh": [
+        "工业炉窑"
+      ],
+      "division": "42",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K154",
+      "keyword": "process dryer",
+      "keywords": [
+        "process dryer",
+        "工艺干燥"
+      ],
+      "keywords_zh": [
+        "工艺干燥"
+      ],
+      "division": "42",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K155",
+      "keyword": "process pump",
+      "keywords": [
+        "process pump",
+        "compressor",
+        "工艺泵",
+        "压缩机"
+      ],
+      "keywords_zh": [
+        "工艺泵",
+        "压缩机"
+      ],
+      "division": "43",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "A building water pump is Division 22.",
+      "note_zh": "建筑水泵在 22",
+      "alternates": [
+        {
+          "division": "22",
+          "when": "building water pump"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "domestic",
+            "building",
+            "booster"
+          ],
+          "division": "22",
+          "note": "A building water pump is Division 22."
+        }
+      ],
+      "boundary_tags": []
+    },
+    {
+      "id": "K156",
+      "keyword": "process tank",
+      "keywords": [
+        "process tank",
+        "storage tank",
+        "工艺储罐"
+      ],
+      "keywords_zh": [
+        "工艺储罐"
+      ],
+      "division": "43",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K157",
+      "keyword": "emission scrubber",
+      "keywords": [
+        "emission scrubber",
+        "废气洗涤"
+      ],
+      "keywords_zh": [
+        "废气洗涤"
+      ],
+      "division": "44",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K158",
+      "keyword": "dust collector",
+      "keywords": [
+        "dust collector",
+        "除尘"
+      ],
+      "keywords_zh": [
+        "除尘"
+      ],
+      "division": "44",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K159",
+      "keyword": "manufacturing line",
+      "keywords": [
+        "manufacturing line",
+        "行业产线"
+      ],
+      "keywords_zh": [
+        "行业产线"
+      ],
+      "division": "45",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K160",
+      "keyword": "clarifier",
+      "keywords": [
+        "clarifier",
+        "澄清池设备"
+      ],
+      "keywords_zh": [
+        "澄清池设备"
+      ],
+      "division": "46",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": false,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K161",
+      "keyword": "aeration equipment",
+      "keywords": [
+        "aeration equipment",
+        "曝气设备"
+      ],
+      "keywords_zh": [
+        "曝气设备"
+      ],
+      "division": "46",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "",
+      "note_zh": "",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K162",
+      "keyword": "uv disinfection",
+      "keywords": [
+        "uv disinfection",
+        "紫外消毒"
+      ],
+      "keywords_zh": [
+        "紫外消毒"
+      ],
+      "division": "46",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Building water disinfection stays with 22.",
+      "note_zh": "建筑给水消毒随 22",
+      "alternates": [],
+      "context_rules": [],
+      "boundary_tags": []
+    },
+    {
+      "id": "K163",
+      "keyword": "power generation",
+      "keywords": [
+        "power generation",
+        "power plant",
+        "发电"
+      ],
+      "keywords_zh": [
+        "发电"
+      ],
+      "division": "48",
+      "section_hint": null,
+      "confidence": "high",
+      "multi_word": true,
+      "note_en": "Building standby power and rooftop PV are often Division 26.",
+      "note_zh": "建筑备用电源/屋顶光伏常在 26",
+      "alternates": [
+        {
+          "division": "26",
+          "when": "building standby power or rooftop PV"
+        }
+      ],
+      "context_rules": [
+        {
+          "if_contains": [
+            "standby",
+            "rooftop",
+            "pv",
+            "building"
+          ],
+          "division": "26",
+          "note": "Building standby power and rooftop PV are often Division 26."
+        }
+      ],
+      "boundary_tags": [
+        "26-vs-48"
+      ]
+    }
+  ],
+  "ambiguous_terms": [
+    {
+      "term": "fire",
+      "candidates": [
+        "21",
+        "28",
+        "10"
+      ],
+      "ask": "Fire what: suppression (21), detection and alarm (28), or extinguisher (10)?",
+      "boundary_tags": [
+        "21-vs-28-vs-10"
+      ]
+    },
+    {
+      "term": "casework",
+      "candidates": [
+        "06",
+        "12"
+      ],
+      "ask": "Custom project-drawn casework (06) or manufactured catalog casework (12)?",
+      "boundary_tags": [
+        "06-vs-12"
+      ]
+    },
+    {
+      "term": "cabinet",
+      "candidates": [
+        "06",
+        "12",
+        "10"
+      ],
+      "ask": "Custom casework (06), manufactured casework (12), or a specialty cabinet (10)?",
+      "boundary_tags": [
+        "06-vs-12"
+      ]
+    },
+    {
+      "term": "controls",
+      "candidates": [
+        "23",
+        "25",
+        "26"
+      ],
+      "ask": "Single-system HVAC controls (23 09), integrated automation (25), or lighting controls (26)?",
+      "boundary_tags": [
+        "23-09-vs-25"
+      ]
+    },
+    {
+      "term": "concrete",
+      "candidates": [
+        "03",
+        "09",
+        "32"
+      ],
+      "ask": "Building concrete (03), a floor finish treatment (09), or exterior paving (32)?",
+      "boundary_tags": [
+        "03-vs-09-vs-32"
+      ]
+    },
+    {
+      "term": "insulation",
+      "candidates": [
+        "07",
+        "22",
+        "23"
+      ],
+      "ask": "Building insulation (07), pipe insulation (22), or duct insulation (23)?",
+      "boundary_tags": [
+        "07-vs-09"
+      ]
+    },
+    {
+      "term": "pump",
+      "candidates": [
+        "21",
+        "22",
+        "43"
+      ],
+      "ask": "Fire pump (21), building water pump (22), or process pump (43)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "panel",
+      "candidates": [
+        "07",
+        "12",
+        "26"
+      ],
+      "ask": "Wall panel (07), wood paneling (06 or 12), or electrical panelboard (26)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "gate",
+      "candidates": [
+        "08",
+        "32"
+      ],
+      "ask": "A door or opening gate (08) or a site fence gate (32)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "tile",
+      "candidates": [
+        "07",
+        "09"
+      ],
+      "ask": "Roof tile (07) or ceramic floor and wall tile (09)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "generator",
+      "candidates": [
+        "26",
+        "48"
+      ],
+      "ask": "Standby power for one building (26) or power-plant generation (48)?",
+      "boundary_tags": [
+        "26-vs-48"
+      ]
+    },
+    {
+      "term": "duct",
+      "candidates": [
+        "23",
+        "26",
+        "33"
+      ],
+      "ask": "HVAC ductwork (23), electrical ductbank inside (26), or site ductbank (33)?",
+      "boundary_tags": [
+        "building-line"
+      ]
+    },
+    {
+      "term": "sign",
+      "candidates": [
+        "10",
+        "26"
+      ],
+      "ask": "The sign itself (10) or power to an illuminated sign (26)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "crane",
+      "candidates": [
+        "41"
+      ],
+      "ask": "Industrial overhead crane (41) or temporary construction equipment (01)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "pile",
+      "candidates": [
+        "31",
+        "03"
+      ],
+      "ask": "The pile itself (31) or the pile-cap concrete (03)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "valve",
+      "candidates": [
+        "21",
+        "22",
+        "23",
+        "40"
+      ],
+      "ask": "Which system: fire (21), plumbing (22), HVAC (23), or process (40)?",
+      "boundary_tags": []
+    },
+    {
+      "term": "piping",
+      "candidates": [
+        "22",
+        "23",
+        "33",
+        "40"
+      ],
+      "ask": "Which system and where: plumbing (22), HVAC (23), site utility (33), or process (40)?",
+      "boundary_tags": [
+        "building-line"
+      ]
+    },
+    {
+      "term": "access door",
+      "candidates": [
+        "10",
+        "08"
+      ],
+      "ask": "A specialty access door (10) or a door in an opening (08)?",
+      "boundary_tags": [
+        "08-vs-10"
+      ]
+    }
+  ]
+}

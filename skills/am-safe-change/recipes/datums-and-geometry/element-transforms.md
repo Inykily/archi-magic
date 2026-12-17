@@ -66,6 +66,10 @@ Three cases to watch:
 - **Pinned.** See "Pinned elements" below.
 - **No location.** A Ceiling (and some floors and roofs) has no point or line `Location`. The recipe reports it as `not_movable` and skips it. If the user still wants to move it, the move is possible with `ElementTransformUtils.MoveElement(doc, id, XYZ)`, but the bundled scripts do not do it. Write a one-off `run_modify` script, show the same before and after table, run a dry run first, and let the user click Keep or Discard as for any change. The sketch lines, dimensions and tags of the ceiling update with it.
 
+## Wall and beam endpoints are not a whole-element move (issue #539)
+
+This recipe moves or rotates a whole element. To shorten a wall or move one endpoint, first call `DB.WallUtils.DisallowWallJoinAtEnd(wall, endIndex)` for a joined end, or regeneration silently extends the wall back to its join partner with no error. A joined beam end is cut back at commit: `START_EXTENSION` does not fix it, and `get_BoundingBox(None)` does not show it. Read the solid after the commit. Full rows: `am-revit-api-docs`, "Most frequent script failures".
+
 ## Pinned elements
 
 The bundled scripts never unpin an element. For each pinned element, ask one question with buttons:

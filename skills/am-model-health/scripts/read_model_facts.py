@@ -263,7 +263,14 @@ def read_model_facts(doc, app, DB, inputs):
                   "model": host_facts(doc, app, facts, actual_title, actual_path),
                   "worksets": None, "links": None}
         facts.link_bytes = len(encode(result))
-        for section, collect in (("worksets", workset_facts), ("links", link_facts)):
+        sections = (("worksets", workset_facts), ("links", link_facts))
+        if result["model"]["workshared"] is False:
+            # A model that is not workshared has no worksets to count. Report
+            # not_applicable and do not collect, so the count cannot mark the
+            # facts incomplete (issue #248 review note).
+            result["worksets"] = "not_applicable"
+            sections = (("links", link_facts),)
+        for section, collect in sections:
             try:
                 result[section] = collect(doc, facts)
             except BudgetExceeded as failure:
