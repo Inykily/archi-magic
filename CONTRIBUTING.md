@@ -40,6 +40,13 @@ These are the checks CI runs (see `.github/workflows/check-skills.yml`). Run the
 
 If you cannot run one of them, do not skip it silently. Write it under "Not verified" in the pull request and let CI decide.
 
+Before you open a pull request, also do these checks:
+
+- Run `git grep -n` for each file, function and command that you changed. Run the tests of every user that you find. Other skills can keep their own test of a shared script (for example `skills/am-backlog/tests/test_build_skill_index.py`).
+- Keep a public function signature backward compatible, or update every caller and its tests in the same pull request.
+- A test that pads or counts the lines of a real repo file computes the numbers from that file. Never hard-code them.
+- A fake of an operating-system object must also work on Linux (see "Python skill tests on Windows" below). For a Windows-only field such as `st_file_attributes`, use a plain object (`types.SimpleNamespace`), not `os.stat_result`.
+
 ### Live Revit checks with pyRevit
 
 Use pyRevit to automate testing when a change needs a live Revit check. User consent is required.
