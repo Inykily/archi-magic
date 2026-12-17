@@ -234,12 +234,11 @@ try {
     Assert-True 'adapter antigravity: passes Test-UsageGuardAdapter' ($pa.Count -eq 0) ($pa -join '; ')
     Assert-True 'adapter cursor: passes Test-UsageGuardAdapter' ($pc.Count -eq 0) ($pc -join '; ')
 
-    Assert-True 'antigravity: HasUsageSource is true' ($anti.HasUsageSource -eq $true) ''
+    Assert-True 'antigravity: HasUsageSource is false (the status line helper is the only source)' ($anti.HasUsageSource -eq $false) ''
     $read = [string]$anti.ReadUsage
-    Assert-True 'antigravity: ReadUsage says to run agy usage' (Has-Text $read '`agy usage`') $read
-    Assert-True 'antigravity: ReadUsage names the 5-hour row and the weekly row' ((Has-Text $read '5-hour') -and (Has-Text $read 'weekly')) $read
-    Assert-True 'antigravity: ReadUsage says the rows show the amount LEFT, used = 100 minus left' ((Has-Text $read 'LEFT') -and (Has-Text $read '100 minus')) $read
-    Assert-True 'antigravity: ReadUsage says to pass the reset time' ($read -match 'reset time') $read
+    Assert-True 'antigravity: ReadUsage names the status line helper as the only source' ((Has-Text $read 'status line helper') -and (Has-Text $read 'Only')) $read
+    Assert-True 'antigravity: ReadUsage says to tell the user once and not to guess' ((Has-Text $read 'tell the user once') -and (Has-Text $read 'Do not guess')) $read
+    Assert-True 'antigravity: ReadUsage has no agy usage and no agy -p (no model path to usage)' ($read -notmatch 'agy') $read
     Assert-True 'antigravity: first sentence of ReadUsage has 13 words or fewer' ((Get-UsageGuardWordCount (Get-UsageGuardFirstSentence $read)) -le 13) (Get-UsageGuardFirstSentence $read)
     Assert-True 'antigravity: ReadUsage has 50 words or fewer' ((Get-UsageGuardWordCount $read) -le 50) ("words " + (Get-UsageGuardWordCount $read))
     $inSession = [string]$anti.ResumeInSession
@@ -275,11 +274,11 @@ try {
         }
     }
     $nCheck = New-UsageGuardNudge ([pscustomobject]@{ Action = 'check' }) $demoState $anti $spacedGuard
-    Assert-True 'antigravity: the check nudge holds the whole ReadUsage text (with the LEFT hint)' (Has-Text $nCheck $read.Trim()) $nCheck
-    # The core cuts a resume nudge to the first sentence of ReadUsage. The LEFT hint must be in it.
+    Assert-True 'antigravity: the check nudge holds the whole ReadUsage text' (Has-Text $nCheck $read.Trim()) $nCheck
+    # The core cuts a resume nudge to the first sentence of ReadUsage. The helper text must be in it.
     $nResume = New-UsageGuardNudge ([pscustomobject]@{ Action = 'resume' }) $demoState $anti $spacedGuard
-    Assert-True 'antigravity: the resume nudge still holds the LEFT hint and agy usage (first sentence)' ((Has-Text $nResume 'LEFT') -and (Has-Text $nResume '`agy usage`')) $nResume
-    Assert-True 'antigravity: the LEFT hint is in the first sentence of ReadUsage' (Has-Text (Get-UsageGuardFirstSentence $read) 'LEFT') (Get-UsageGuardFirstSentence $read)
+    Assert-True 'antigravity: the resume nudge holds the status line helper text (first sentence)' (Has-Text $nResume 'status line helper') $nResume
+    Assert-True 'antigravity: the first sentence of ReadUsage names the status line helper' (Has-Text (Get-UsageGuardFirstSentence $read) 'status line helper') (Get-UsageGuardFirstSentence $read)
 
     # ------------------------------------------------------------------
     # 3. Hook template
@@ -481,7 +480,7 @@ try {
     $r = Invoke-Helper (New-Status $q75) $s $T0.AddSeconds(61)
     Assert-True 'statusline throttle 61 s: state updated' ($r.Code -eq 0 -and (Get-Window (Get-State $s) 'weekly').percent -eq 80 -and [string](Get-Window (Get-State $s) 'weekly').recordedAt -ceq (Iso $T0.AddSeconds(61))) (Get-StateText $s)
     # A reading from another source does not throttle.
-    $s = New-StateFile @{ readings = @{ weekly = @{ percent = 10; resetsAt = (Iso $weekReset); source = 'agy usage'; recordedAt = (Iso $T0.AddSeconds(-10)) } } }
+    $s = New-StateFile @{ readings = @{ weekly = @{ percent = 10; resetsAt = (Iso $weekReset); source = 'manual'; recordedAt = (Iso $T0.AddSeconds(-10)) } } }
     [void](Invoke-Helper (New-Status $q) $s $T0)
     Assert-True 'statusline other source 10 s ago: no throttle' ((Get-Window (Get-State $s) 'weekly').percent -eq 75) (Get-StateText $s)
 
@@ -547,28 +546,30 @@ try {
     $msg = Get-Msg $r
     Assert-True 'hook SessionStart, no state: exit 0, one JSON object, injectSteps shape' ($r.Code -eq 0 -and (Test-InjectShape $r)) "exit $($r.Code) out '$($r.Out)' err '$($r.Err)'"
     Assert-True 'hook SessionStart: raw text starts with the exact injectSteps shape' ($r.Out.StartsWith('{"injectSteps":[{"systemMessage":{"systemMessage":"')) $r.Out
-    Assert-True 'hook SessionStart: nudge says Usage check and holds agy usage' ((Has-Text $msg 'Usage check') -and (Has-Text $msg 'agy usage')) $msg
-    Assert-True 'hook SessionStart: nudge holds -Adapter antigravity on the -Record line' (Has-Text $msg ' -Source <tool> -Adapter antigravity') $msg
-    Assert-True 'hook SessionStart: nudge holds the quoted usage-guard.ps1 and RULES.md paths' ((Has-Text $msg ('"' + $guardPs1 + '"')) -and (Has-Text $msg ('"' + $rulesMd + '"'))) $msg
+    Assert-True 'hook SessionStart: nudge says No usage source and names the status line helper' ((Has-Text $msg 'No usage source') -and (Has-Text $msg 'status line helper')) $msg
+    Assert-True 'hook SessionStart: the no-source nudge has no -Record line and no agy command' ((-not (Has-Text $msg ' -Record ')) -and ($msg -notmatch 'agy')) $msg
+    Assert-True 'hook SessionStart: the no-source nudge holds the quoted RULES.md path' (Has-Text $msg ('"' + $rulesMd + '"')) $msg
     Assert-True 'hook SessionStart: nudge has 60 words or fewer' ((Get-WordCount $msg) -le 60) ("words " + (Get-WordCount $msg))
     Assert-True 'hook SessionStart: no blocking field (no permission or decision key)' (Test-Soft $r) $r.Out
     Assert-True 'hook SessionStart: output is ASCII only, no trailing newline' ((Test-Ascii $r.Out) -and $r.Out -notmatch '\s$') $r.Out
     $st = Get-State $s
     Assert-True 'hook SessionStart: state has lastNudge = now' ($st -and ([string]$st.lastNudge) -like '2026-12-13T10:00:00*') (Get-StateText $s)
 
-    # 5b. the time gate: 1 minute later quiet, 11 minutes later a nudge again
+    # 5b. the time gate: 1 minute later quiet; the no-source nudge comes once per session
     $before = Get-StateText $s
     $r = Invoke-HookScript (New-HookJson 'SessionStart') $s (Plus 1)
     Assert-Quiet 'hook gate: the same call 1 minute later is quiet' $r
     Assert-True 'hook gate: state unchanged' ((Get-StateText $s) -ceq $before) 'state changed'
     $r = Invoke-HookScript (New-HookJson 'PreInvocation') $s (Plus 11)
-    Assert-True 'hook gate: PreInvocation 11 minutes later gives a nudge' ((Test-InjectShape $r) -and (Has-Text (Get-Msg $r) 'Usage check')) $r.Out
+    Assert-Quiet 'hook gate: PreInvocation 11 minutes later, same session: quiet (said once)' $r
+    $r = Invoke-HookScript (New-HookJson 'PreInvocation' 'c2') $s (Plus 11)
+    Assert-True 'hook gate: PreInvocation 11 minutes later, a new session: the no-source nudge again' ((Test-InjectShape $r) -and (Has-Text (Get-Msg $r) 'No usage source')) $r.Out
     Assert-True 'hook gate: lastNudge moved to T0 + 11 min' (([string](Get-State $s).lastNudge) -like '2026-12-13T10:11:00*') (Get-StateText $s)
 
     # 5c. PreInvocation with no state: a nudge
     $s = New-StatePath
     $r = Invoke-HookScript (New-HookJson 'PreInvocation') $s $T0
-    Assert-True 'hook PreInvocation, no state: nudge' ($r.Code -eq 0 -and (Test-InjectShape $r) -and (Has-Text (Get-Msg $r) 'agy usage') -and (Test-Soft $r)) "exit $($r.Code) out '$($r.Out)'"
+    Assert-True 'hook PreInvocation, no state: nudge' ($r.Code -eq 0 -and (Test-InjectShape $r) -and (Has-Text (Get-Msg $r) 'status line helper') -and (Test-Soft $r)) "exit $($r.Code) out '$($r.Out)'"
 
     # 5d. 20 PreInvocation calls within 5 minutes give at most one output
     $s = New-StatePath
@@ -615,7 +616,7 @@ try {
     }
     $r = Invoke-HookScript (New-HookJson 'SessionStart') $s $T0
     $msg = Get-Msg $r
-    Assert-True 'hook resume: nudge says the reset time passed, read usage, agy usage' ((Test-InjectShape $r) -and (Has-Text $msg 'Reset time passed') -and (Has-Text $msg 'Read usage first') -and (Has-Text $msg 'agy usage')) "out '$($r.Out)' err '$($r.Err)'"
+    Assert-True 'hook resume: nudge says the reset time passed, read usage, status line helper' ((Test-InjectShape $r) -and (Has-Text $msg 'Reset time passed') -and (Has-Text $msg 'Read usage first') -and (Has-Text $msg 'status line helper')) "out '$($r.Out)' err '$($r.Err)'"
     Assert-True 'hook resume: nudge holds the -Record line with -Adapter antigravity and the RULES.md path' ((Has-Text $msg ' -Source <tool> -Adapter antigravity') -and (Has-Text $msg ('"' + $rulesMd + '"'))) $msg
     Assert-True 'hook resume: nudge has 60 words or fewer, no blocking field' ((Get-WordCount $msg) -le 60 -and (Test-Soft $r)) ("words " + (Get-WordCount $msg))
 
@@ -644,8 +645,8 @@ try {
     $r = Invoke-HookScript '{"hookEventName":"PreToolUse","conversationId":"c1","toolCall":{"id":"t1","name":"run_command","args":{}},"stepIdx":2}' $s $T0
     Assert-True 'hook PreToolUse: ignored, no output, state bytes unchanged' ($r.Code -eq 0 -and $r.Out -eq '' -and (Get-Hash $s) -ceq $before) "exit $($r.Code) out '$($r.Out)'"
 
-    # 5h. the JSON as a parameter (-HookInputJson)
-    $s = New-StatePath
+    # 5h. the JSON as a parameter (-HookInputJson). A recent reading and a due check give a check nudge.
+    $s = New-StateFile @{ lastCheck = (Iso (Plus -11)); readings = @{ weekly = (New-Reading 10 180 -11) } }
     $r = Invoke-HookScript (New-HookJson 'SessionStart') $s $T0 -ViaParam
     Assert-True 'hook -HookInputJson parameter: nudge' ($r.Code -eq 0 -and (Test-InjectShape $r) -and (Has-Text (Get-Msg $r) 'Usage check')) "exit $($r.Code) out '$($r.Out)' err '$($r.Err)'"
 
@@ -681,7 +682,7 @@ try {
     }
     [IO.File]::WriteAllText($s, '{}')
     $r = Invoke-HookScript (New-HookJson 'SessionStart') $s $T0
-    Assert-True 'hook fixed state file (valid JSON): works again' ($r.Code -eq 0 -and (Has-Text (Get-Msg $r) 'Usage check')) "out '$($r.Out)'"
+    Assert-True 'hook fixed state file (valid JSON): works again' ($r.Code -eq 0 -and (Has-Text (Get-Msg $r) 'No usage source')) "out '$($r.Out)'"
 
     # 5k. adapter folder with no files: quiet, an error line in the log, no state file
     $emptyAdapters = Join-Path $Root 'no-adapters'
@@ -708,7 +709,7 @@ try {
         $copyHook = Join-Path $copyRoot 'hooks\usage-guard\adapters\antigravity-hook.ps1'
         $copyGuard = Join-Path $copyRoot 'hooks\usage-guard\usage-guard.ps1'
         $copyRules = Join-Path $copyRoot 'hooks\usage-guard\RULES.md'
-        $s = New-StatePath
+        $s = New-StateFile @{ lastCheck = (Iso (Plus -11)); readings = @{ weekly = (New-Reading 10 180 -11) } }
         $r = Invoke-HookScript (New-HookJson 'SessionStart') $s $T0 -HookPath $copyHook
         $msg = Get-Msg $r
         $label = $folderName
@@ -737,18 +738,18 @@ try {
     Assert-True 'cli WRAPUP -Adapter cursor: no cron line' (-not ($r.Lines | Where-Object { $_ -like 'cron *' })) "out '$($r.Out)'"
     # Antigravity: a wait of 30 minutes uses the in-session timer, a wait of 3 hours is a notice.
     $s = New-StatePath
-    $r = Invoke-CliScript $s @('-Record', '-FiveHour', '90', '-FiveHourResetsAt', (Iso (Plus 30)), '-Source', 'agy usage') $T0 'antigravity'
+    $r = Invoke-CliScript $s @('-Record', '-FiveHour', '90', '-FiveHourResetsAt', (Iso (Plus 30)), '-Source', 'antigravity-statusline') $T0 'antigravity'
     $antiInSession = ([string]$anti.ResumeInSession -replace '\s+', ' ').Trim()
     Assert-True 'cli WRAPUP -Adapter antigravity, wait 30 min: in-session-timer with the schedule text and a cron line' ($r.Code -eq 0 -and $r.Lines[0] -ceq 'usage-guard: WRAPUP five-hour 90% weekly n/a' -and $r.Lines[2] -ceq 'method in-session-timer' -and $r.Lines[3] -ceq $antiInSession -and $r.Lines[4] -ceq 'cron 32 5 13 12 *') "out '$($r.Out)'"
     $s = New-StatePath
-    $r = Invoke-CliScript $s @('-Record', '-FiveHour', '90', '-FiveHourResetsAt', (Iso (Plus 180)), '-Source', 'agy usage') $T0 'antigravity'
+    $r = Invoke-CliScript $s @('-Record', '-FiveHour', '90', '-FiveHourResetsAt', (Iso (Plus 180)), '-Source', 'antigravity-statusline') $T0 'antigravity'
     $antiNotify = ([string]$anti.ResumeNotify -replace '\s+', ' ').Trim()
     Assert-True 'cli WRAPUP -Adapter antigravity, wait 3 hours: notify with the agy -c text' ($r.Code -eq 0 -and $r.Lines[2] -ceq 'method notify' -and $r.Lines[3] -ceq $antiNotify) "out '$($r.Out)'"
 
     # ------------------------------------------------------------------
     # 7. README sections
     # ------------------------------------------------------------------
-    foreach ($rd in @(@{ Name = 'antigravity'; Path = $ReadmeAnti; Needles = @('usage-guard-hooks.json', '<ARCHI_MAGIC_ROOT>', '/hooks', 'statusLine', 'stack_with_default', 'antigravity-statusline.ps1', 'agy usage', 'agy -c', 'schedule', 'ARCHI_MAGIC_NO_USAGE_GUARD=1', '-Disable', '(unconfirmed)', 'remaining_fraction') },
+    foreach ($rd in @(@{ Name = 'antigravity'; Path = $ReadmeAnti; Needles = @('usage-guard-hooks.json', '<ARCHI_MAGIC_ROOT>', '/hooks', 'statusLine', 'stack_with_default', 'antigravity-statusline.ps1', 'agy -c', 'schedule', 'ARCHI_MAGIC_NO_USAGE_GUARD=1', '-Disable', '(unconfirmed)', 'remaining_fraction') },
             @{ Name = 'cursor'; Path = $ReadmeCursor; Needles = @('sessionStart', 'postToolUse', 'beforeSubmitPrompt', 'followup_message', 'archi-magic.mdc', 'AGENTS.md', '-Adapter cursor', 'agent resume', '(unconfirmed)', '/usage') })) {
         $text = [IO.File]::ReadAllText($rd.Path)
         $count = ([regex]::Matches($text, '(?m)^## Usage guard\s*$')).Count

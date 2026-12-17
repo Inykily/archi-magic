@@ -14,7 +14,7 @@
     not JSON: no output, exit 0.
 
   Flow: load the core and the adapter "antigravity", then call Invoke-UsageGuardHook (no
-  reading: the model reads usage with `agy usage`, or the status line helper records it). The
+  reading: the status line helper records the readings, there is no other usage source). The
   core reads the state file, decides, builds the nudge, marks it and saves the state. The
   script prints the nudge as ONE compact JSON object:
     { "injectSteps": [ { "systemMessage": { "systemMessage": "<nudge>" } } ] }

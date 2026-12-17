@@ -92,14 +92,12 @@ The helper records the quota numbers with no model step. Add this `statusLine` o
 
 - `stack_with_default` keeps the default status line. The helper adds one short line, for example `5h 10% | 7d 75%`.
 - Antigravity sends the helper a JSON object on stdin (`/docs/cli/statusline/`). The helper reads only the `quota` numbers: `remaining_fraction` (the amount left), `reset_time`, `reset_in_seconds` and `disabled`. It reads no file and uses no network.
-- The ids of the quota buckets are not documented. The helper trusts only an id that names a weekly window or a 5-hour window. It skips every other id (unconfirmed). If the line shows `usage n/a`, no id matched. Then the agent reads usage with `agy usage`.
+- The ids of the quota buckets are not documented. The helper trusts only an id that names a weekly window or a 5-hour window. It skips every other id (unconfirmed). If the line shows `usage n/a`, no id matched. Then the guard has no reading.
 - The status line runs only in the terminal UI.
 
 ### Without the helper
 
-The nudge tells the agent to run `agy usage`. The command prints one row for each limit: the amount left and the reset time (`/docs/cli/commands/usage/`). It needs a plan sign-in. It does not work with a Gemini API key.
-
-A Google forum answer says that third-party software must not wrap `agy -p` (unconfirmed; the official FAQ allows a headless run). So the guard never starts `agy` by itself. The agent runs `agy usage` inside your session.
+The status line helper is the only usage source. Without it, the guard has no reading. It says so one time in each session. Then only the shared rules apply. The agent does not guess a reading.
 
 ### Resume
 

@@ -49,4 +49,4 @@ Do these steps when the result of `-Record` says WRAPUP:
 - Adapters: `claude-desktop`, `claude-cli`, `codex`, `cursor`, `antigravity`. In Codex, Cursor or Antigravity, add `-Adapter <name>` to each `usage-guard.ps1` command. The name selects the resume text. Claude Code needs no flag.
 - Codex: the hook reads the rate-limit numbers in the newest Codex session log. The log gives percent used. The `/status` screen shows percent left. When the hook finds no numbers, ask the user for the `/status` numbers.
 - Cursor: no tool, no file and no hook give usage. Ask the user for the numbers on the usage page. The resume is a notice to the user.
-- Antigravity: run `agy usage`, or use the status line helper in `hooks/usage-guard/adapters/`.
+- Antigravity: only the status line helper in `hooks/usage-guard/adapters/` gives usage. Without it, say once that there is no reading.
