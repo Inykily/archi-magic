@@ -34,11 +34,18 @@ These are the checks CI runs (see `.github/workflows/check-skills.yml`). Run the
 | Theme logic | `node design/tests/theme.test.js` | a change to `design/` |
 | 3D viewer (camera, gumball, walk, pet) | in `skills/am-model-viewer`: `npm ci`, then `npm test`, then `npm run mutate` | a change to the viewer core or template |
 | Viewer in a real browser | open a built page and run `skills/am-model-viewer/tests/browser-check.js` in the page | a change to the viewer page |
-| Python skill tests | `python3 -m pytest -q tests` in each `skills/*/tests` that has `test_*.py`. On Windows: `scripts\run-python-tests.ps1` (see below) | a change to those skills |
+| Python tests | `python3 -m pytest -q tests` in each `skills/*/tests` and `mods/*/tests` that has `test_*.py`. On Windows: `scripts\run-python-tests.ps1` (see below) | a change to those skills or mods |
 | Hooks and doctor | `.\hooks\tests\*.ps1`, `.\skills\am-doctor\tests\*.ps1` | a change to hooks or `am-doctor` |
 | Every `.ps1` parses under Windows PowerShell 5.1 | CI runs it | scripts must be ASCII-only and 5.1-compatible |
 
 If you cannot run one of them, do not skip it silently. Write it under "Not verified" in the pull request and let CI decide.
+
+Before you open a pull request, also do these checks:
+
+- Run `git grep -n` for each file, function and command that you changed. Run the tests of every user that you find. Other skills can keep their own test of a shared script (for example `skills/am-backlog/tests/test_build_skill_index.py`).
+- Keep a public function signature backward compatible, or update every caller and its tests in the same pull request.
+- A test that pads or counts the lines of a real repo file computes the numbers from that file. Never hard-code them.
+- A fake of an operating-system object must also work on Linux (see "Python skill tests on Windows" below). For a Windows-only field such as `st_file_attributes`, use a plain object (`types.SimpleNamespace`), not `os.stat_result`.
 
 ### Live Revit checks with pyRevit
 
@@ -98,7 +105,7 @@ At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-
   py -3 -m pip install --user -r requirements-dev.txt
   ```
   pip can warn that its Scripts folder is not on PATH. That is fine: always run `py -3 -m pytest`, not `pytest`.
-- **Run the tests as CI does** with the local runner. It finds `py -3`, `python` or `python3`, skips the Store alias and the pyRevit CPython, and runs pytest in each `skills/*/tests` folder:
+- **Run the tests as CI does** with the local runner. It finds `py -3`, `python` or `python3`, skips the Store alias and the pyRevit CPython, and runs pytest in each `skills/*/tests` and `mods/*/tests` folder:
   ```
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-python-tests.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-python-tests.ps1 -Skill am-doctor,am-markup-intake
@@ -116,6 +123,7 @@ At start, Revit can show "Security - Unsigned Add-In" or "Security - Signed Add-
   - **Verified**: what you ran or looked at, and what you saw.
   - **Not verified**: what you did not run, and why.
 - Link the issue (`Closes #nn`).
+- If the pull request covers issues that must stay open until acceptance, name every covered issue on one line: `Covers, keep open until acceptance: #nn, #nn`. Mark a partly covered issue as partly covered. Do not write only `Refs #nn`: in #230 that left the coverage unclear on the issue pages, and three agents repeated work the draft already covered.
 - Add a new commit when you change an open pull request. Do not rewrite its history (amend, force-push). A visible correction is more honest, and an agent session may be blocked from force-pushing anyway.
 - Skills: new skills follow the steps in the README ("Adding a skill"), including a row in both tables.
 
@@ -177,6 +185,11 @@ These tips come from sessions where an agent did most of the work.
 - **PowerShell 5.1 JSON size trap:** `ConvertFrom-Json` in Windows PowerShell 5.1 stops at about 2 MB of text. When the data can be large, read JSON with the shared helper `scripts/lib/am-json.ps1` (`Read-AmJson`, `Get-AmField`, `ConvertTo-AmScriptJson`), not `ConvertFrom-Json`. A skill uses a checked copy: list it in `scripts/lib/shared-files.ps1` and run `scripts/sync-shared-files.ps1`.
 - **PowerShell: call a quoted exe path with `&`.** `"<path>\gh.exe" auth login` fails with `Unexpected token 'auth'`. Write `& "<path>\gh.exe" auth login`. A tool that winget installed a moment ago is not on PATH in the current session, so you often need its full path.
 - **Show what you did not do.** If the agent could not test a feature live, say what it checked instead (state values, screenshots) and what it could not (sound, long motion).
+- **Several sessions, one Revit.** `HOUSE-RULES.md` ("Several sessions, one Revit") has the short rules every skill loads. The coordinator also does these things, from real sessions in #95:
+  - Say in your own reply which child session will ask the user for an approval, so the user knows where to answer. Ask for a merge approval only after the pull request is open, and name its number: an earlier "push and merge" did not count, and the user had to type it again.
+  - Treat every message to a busy session as late. A "do not open the pull request yet" message was read after the pull request was open, and a stop message arrived after the user clicked Keep. The only real stop for a running change is Discard in Revit, clicked by the user. A brief sent to an idle session can also sit unread; do not assume a session picked it up.
+  - The user's newest words in any session win. The session that hears them tells the other sessions, and the shared decisions file is updated.
+  - Expect usage limits to stop a session in the middle of a Revit step (about ten times in the sessions behind #95, once between a Keep and the sync). The one-line state note in the house rules is what lets a restarted session resume: read it, then re-read the model, before the next step.
 - **Browser pane quirks** (see the `am-model-viewer` skill for the viewer): a page outside the project folder is a static snapshot; opening the same URL again does not reload the page (use a new file name or close the tab); about nine open tabs block new ones.
 
 ## Design

@@ -359,6 +359,53 @@ def test_sheet_list_two_blocks_and_group_headers():
     assert rsl.sheet_columns(TWO_BLOCKS, header_rows=1) == [1, 8]
 
 
+TICK_BLOCKS = [
+    ("", "NUMBER", "NAME", "ISSUE 1", "ISSUE 2", "ISSUE 3", None, None,
+     "NUMBER", "NAME", "ISSUE 1", "ISSUE 2", "ISSUE 3"),
+    ("", "G-001", "Cover", None, "X", None, None, None, "A-101", "Plan 1", None, None, "X"),
+    ("", "G-002", "Notes", None, None, None, None, None, "A-102", "Plan 2", None, None, None),
+    ("", "G-003", "Index", "X", None, "X", None, None, "A-103", "Elevations", "X", "X", None),
+    ("", None, "Orphan Plan", "X", None, None, None, None, None, None, None, None, None),
+]
+
+
+def test_sheet_list_tick_cols_two_blocks(tmp_path, capsys):
+    # One tick column per issue date, in two side-by-side blocks: a sheet goes in when
+    # any tick column of its block is not empty, in list order (issue #300).
+    problems = {}
+    blocks = [(1, 2, None), (8, 9, None)]
+    got = rsl.extract_blocks(TICK_BLOCKS, blocks, header_rows=1, problems=problems,
+                             tick_cols_list=[[3, 4, 5], [10, 11, 12]])
+    assert [(g["sheet"], g["ticks"], g["block"]) for g in got] == [
+        ("G-001", ["E"], 1), ("G-003", ["D", "F"], 1),
+        ("A-101", ["M"], 2), ("A-103", ["K", "L"], 2)]
+    assert problems[1] == [("ORPHAN TITLE", 5, "Orphan Plan")] and problems[2] == []
+    assert rsl.parse_tick_cols("e, F,g") == [4, 5, 6]
+    # End to end through the CLI, with one --tick-cols per --block.
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "SET"
+    for r in TICK_BLOCKS:
+        ws.append(r)
+    p = tmp_path / "list.xlsx"
+    wb.save(p)
+    out = tmp_path / "s.json"
+    assert rsl.main([str(p), "--tab", "SET", "--block", "B:C", "--block", "I:J",
+                     "--tick-cols", "D,E,F", "--tick-cols", "K,L,M",
+                     "--header-rows", "1", "--debug", "--json", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert "TICKS  G-003  D,F" in text and "ORPHAN TITLE  5 Orphan Plan" in text
+    assert [s["sheet"] for s in json.loads(out.read_text(encoding="utf-8"))] == [
+        "G-001", "G-003", "A-101", "A-103"]
+    # One --tick-cols for two blocks, and --tick-cols with --mark-col, are bad arguments.
+    assert rsl.main([str(p), "--tab", "SET", "--block", "B:C", "--block", "I:J",
+                     "--tick-cols", "D,E,F", "--header-rows", "1", "--json", str(out)]) == 2
+    assert rsl.main([str(p), "--tab", "SET", "--number-col", "B", "--title-col", "C",
+                     "--mark-col", "D", "--tick-cols", "D,E,F",
+                     "--header-rows", "1", "--json", str(out)]) == 2
+
+
 @pytest.mark.parametrize("text,ok", [("A-101", True), ("FS1.0", True), ("TA-101M", True), ("A101", True),
                                      ("P-900.00", True), ("GENERAL", False), ("T Series", False), ("ZONING", False)])
 def test_looks_like_sheet(text, ok):
@@ -383,6 +430,97 @@ def test_sheet_list_blocks_from_xlsx(tmp_path, capsys):
     assert "GROUP HEADER  2 GENERAL" in text and "GROUP HEADER  2 ARCHITECTURAL" in text
     got = json.loads(out.read_text(encoding="utf-8"))
     assert [s["sheet"] for s in got] == ["G-001", "G-002", "Z-001", "A-101", "A-102", "A-201"]
+
+
+def test_orphan_title_and_number_are_reported():
+    # Title and mark on row N, the sheet number alone on row N+1: neither row may drop
+    # in silence (the user found the sheet only after the PDF compare said it was missing).
+    rows = [("NUMBER", "NAME", "CD"),
+            ("A-101", "Plan", "X"),
+            (None, "Equipment Plan", "X"),
+            ("A-102", None, None),
+            ("A-103", "Roof Plan", "X")]
+    problems = []
+    got = rsl.extract(rows, number_col=0, title_col=1, mark_col=2, header_rows=1, problems=problems)
+    assert [g["sheet"] for g in got] == ["A-101", "A-103"]
+    assert problems == [("ORPHAN TITLE", 3, "Equipment Plan"), ("ORPHAN NUMBER", 4, "A-102")]
+    # Same pair with --all-rows: the number row goes in, but both rows still print.
+    problems = []
+    got = rsl.extract(rows, number_col=0, title_col=1, mark_col=None, header_rows=1, problems=problems)
+    assert [g["sheet"] for g in got] == ["A-101", "A-102", "A-103"]
+    assert problems == [("ORPHAN TITLE", 3, "Equipment Plan"), ("ORPHAN NUMBER", 4, "A-102")]
+    # A title with no mark is not an orphan, and a title-less marked sheet is not one either.
+    problems = []
+    rows = [("A-101", None, "X"), (None, "Note only", None)]
+    got = rsl.extract(rows, number_col=0, title_col=1, mark_col=2, header_rows=0, problems=problems)
+    assert [g["sheet"] for g in got] == ["A-101"] and problems == []
+
+
+def test_total_and_formula_rows_are_not_sheets(tmp_path, capsys):
+    rows = [("A-101", "Plan", "X"),
+            ("XX1.0", "Equipment", "X"),
+            ("TOTAL", None, "=COUNTA(A1:A2)"),
+            ("=COUNTA(A1:A2)", None, None)]
+    problems = []
+    got = rsl.extract(rows, number_col=0, title_col=1, mark_col=2, header_rows=0, problems=problems)
+    assert [g["sheet"] for g in got] == ["A-101", "XX1.0"]
+    assert problems == [("TOTAL ROW", 3, "TOTAL"), ("FORMULA ROW", 4, "=COUNTA(A1:A2)")]
+    # A real sheet wins over both guards: a TOTAL title and a tick formula in the mark cell.
+    rows = [("A-104", "Total Demolition Plan", "X"), ("A-105", "Plan", '=IF(B1="","X","")')]
+    problems = []
+    got = rsl.extract(rows, number_col=0, title_col=1, mark_col=2, header_rows=0, problems=problems)
+    assert [g["sheet"] for g in got] == ["A-104", "A-105"] and problems == []
+    # With --all-rows the TOTAL row is not a group header either: the group stays GENERAL.
+    rows = [("GENERAL", None, None), ("A-101", "Plan", None), ("TOTAL", None, "=COUNTA(A2:A2)"),
+            ("A-102", "Roof", None)]
+    headers, problems = [], []
+    got = rsl.extract(rows, number_col=0, title_col=1, mark_col=None, header_rows=0,
+                      headers=headers, problems=problems)
+    assert [(g["sheet"], g["group"]) for g in got] == [("A-101", "GENERAL"), ("A-102", "GENERAL")]
+    assert headers == [(1, "GENERAL")] and problems == [("TOTAL ROW", 3, "TOTAL")]
+    # End to end: a real TOTAL + COUNTA row under the list. data_only reads the formula as
+    # its cached value (or None), so the script must still skip the row and say so.
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "SET"
+    for r in [("NUMBER", "NAME", "CD"), ("A-101", "Plan", "X"), (None, "Equipment Plan", "X"),
+              ("A-102", None, None), ("TOTAL", None, "=COUNTA(A2:A4)")]:
+        ws.append(r)
+    p = tmp_path / "list.xlsx"
+    wb.save(p)
+    out = tmp_path / "s.json"
+    assert rsl.main([str(p), "--tab", "SET", "--number-col", "A", "--title-col", "B",
+                     "--mark-col", "C", "--header-rows", "1", "--json", str(out)]) == 0
+    text = capsys.readouterr().out
+    assert [s["sheet"] for s in json.loads(out.read_text(encoding="utf-8"))] == ["A-101"]
+    assert "ORPHAN TITLE  3 Equipment Plan" in text
+    assert "ORPHAN NUMBER  4 A-102" in text
+    assert "TOTAL ROW  5 TOTAL" in text
+
+
+def test_dot_number_in_list_matches_dash_in_file_name(tmp_path, capsys):
+    assert rsl.looks_like_sheet("XX1.0")
+    assert cs.parse_name("XX1-0 EQUIPMENT.pdf") == ("XX1-0", "EQUIPMENT")
+    assert cs.parse_name("XX1.0 EQUIPMENT.pdf") == ("XX1.0", "EQUIPMENT")
+    sheets = [{"sheet": "XX1.0", "title": "Equipment"}, {"sheet": "A-101", "title": "Plan"}]
+    files = {"XX1-0": [(2_000_000, "XX1-0 EQUIPMENT.pdf", "EQUIPMENT")],
+             "A-101": [(1_000_000, "A-101 PLAN.pdf", "PLAN")]}
+    plan, missing, dups, excluded = cs.build_plan(sheets, files)
+    assert missing == [] and excluded == []
+    assert plan[0]["sheet"] == "XX1.0" and plan[0]["bookmark"] == "XX1.0 EQUIPMENT"
+    assert plan[0]["number_in_source"] == "XX1-0"
+    # End to end in one-folder mode: no MISSING, no NOT LISTED, one NUMBER FORMAT DIFFERS.
+    src = tmp_path / "src"
+    src.mkdir()
+    make_pdf(src / "XX1-0 EQUIPMENT.pdf")
+    make_pdf(src / "A-101 PLAN.pdf")
+    sj = tmp_path / "s.json"
+    sj.write_text(json.dumps(sheets), encoding="utf-8")
+    assert cs.main([str(src), str(sj), str(tmp_path / "set.pdf"), "--dry"]) == 0
+    text = capsys.readouterr().out
+    assert "NUMBER FORMAT DIFFERS  XX1.0: source says XX1-0" in text
+    assert "MISSING" not in text and "NOT LISTED" not in text
 
 
 def cand(path, mtime, title="T"):

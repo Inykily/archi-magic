@@ -1351,12 +1351,21 @@ for (const inp of vfInputs) {
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyValueField(inp); } if (e.key === 'Escape') { e.stopPropagation(); fillValueFields(); inp.blur(); } });
 }
 
-// Pending changes: one row per element, undo per row, Clear all, Copy for Revit.
+// Pending changes: one row per element, undo per row, Clear all, Copy for Revit (Revit sources only).
+const revitSource = isRevitSource(DATA);
+const copyRevitBtn = document.getElementById('copyrevit');
+const pendActionsEl = copyRevitBtn ? copyRevitBtn.closest('.pend-actions') : null;
+const pendNoteEl = document.querySelector('#pendsec .pend-note');
+if (!revitSource) {
+  if (copyRevitBtn) copyRevitBtn.hidden = true;
+  if (pendActionsEl) pendActionsEl.hidden = true;
+  if (pendNoteEl) pendNoteEl.textContent = 'viewer copy only; changes stay in this page';
+}
 const fx = v => (v < 0 ? '-' : '+') + Math.abs(v).toFixed(2);
 function renderPending() {
   const list = pendingEdits(edits);
   document.getElementById('pendidx').textContent = String(list.length);
-  document.getElementById('copyrevit').disabled = list.length === 0;
+  if (copyRevitBtn) copyRevitBtn.disabled = !revitSource || list.length === 0;
   document.getElementById('clearall').disabled = list.length === 0;
   fillValueFields();
   document.getElementById('pending').innerHTML = list.length === 0
@@ -1381,11 +1390,14 @@ document.getElementById('clearall').addEventListener('click', () => {
   for (const id of ids) if (meshById[id]) poseMesh(meshById[id]);
   renderPending(); requestRender();
 });
-document.getElementById('copyrevit').addEventListener('click', async () => {
-  lastCopied = JSON.stringify(exportTransforms(edits), null, 2);
-  try { await navigator.clipboard.writeText(lastCopied); toast('Copied. Paste it to Claude to preview and apply in Revit.'); }
-  catch (e) { toast('Copy failed. Select the changes again and retry.'); }
-});
+if (copyRevitBtn) {
+  copyRevitBtn.addEventListener('click', async () => {
+    if (!revitSource) return;
+    lastCopied = JSON.stringify(exportTransforms(edits), null, 2);
+    try { await navigator.clipboard.writeText(lastCopied); toast('Copied. Paste it to Claude to preview and apply in Revit.'); }
+    catch (e) { toast('Copy failed. Select the changes again and retry.'); }
+  });
+}
 renderPending();
 
 // ---------- Walk: first person at eye height (G or the walk button; Esc exits) ----------
@@ -1727,6 +1739,7 @@ document.getElementById('theme').addEventListener('click', () => { if (window.am
 const hex = c => '#' + c.getHexString(THREE.SRGBColorSpace);
 window.__bim = {
   state, setView, bounds,
+  sourceApp: () => sourceApp(DATA),
   select: id => select(meshes.find(m => String(m.userData.el.id) === String(id)) || null),
   project(x, y, z) { const p = new THREE.Vector3(x, y, z).project(activeCam); const r = canvas.getBoundingClientRect();
     return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; },

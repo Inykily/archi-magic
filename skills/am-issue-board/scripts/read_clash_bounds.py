@@ -286,6 +286,50 @@ def rollback(transaction, group):
         return False
 
 
+SUPPORT_CATEGORIES = ("OST_Cameras", "OST_SectionBox", "OST_SunPath", "OST_Viewports", "OST_IOSWorkPlaneGrid")
+
+
+def support_category_ids():
+    ids = set()
+    categories = getattr(DB, "BuiltInCategory", None)
+    for name in SUPPORT_CATEGORIES:
+        value = getattr(categories, name, None)
+        if value is not None:
+            ids.add(int(value))
+    return ids
+
+
+def view_support_only(host, view_id, change):
+    """True when a new 3D view added only itself and its own support elements.
+
+    Revit 2026 adds a camera, a section box, sun settings and a work plane grid
+    with every new 3D view, so the change set holds about ten ids, not one.
+    Any other added element, any deleted element, or any modified element that
+    has a model category fails the check.
+    """
+    if not change or change["deleted"] or view_id not in change["added"]:
+        return False
+    if len(change["added"]) > 16 or len(change["modified"]) > 16:
+        return False
+    allowed = support_category_ids()
+    for index in change["added"] + change["modified"]:
+        if index == view_id:
+            continue
+        element = host.GetElement(element_id(index))
+        if element is None:
+            return False
+        category = getattr(element, "Category", None)
+        owner = getattr(element, "OwnerViewId", None)
+        if owner is not None and str(owner.Value) == view_id:
+            continue
+        if category is None or int(category.Id.Value) in allowed:
+            continue
+        if str(getattr(category, "CategoryType", "")) in ("Internal", "Annotation"):
+            continue  # for example the work plane grid of a new view
+        return False
+    return True
+
+
 def apply_view(host, plan, display):
     plan = approved_view(host, plan, display)
     application = host.Application
@@ -293,16 +337,15 @@ def apply_view(host, plan, display):
 
     def changed(_sender, event):
         try:
-            if (events or not event.GetDocument().Equals(host)
+            if (not event.GetDocument().Equals(host)
                     or list(event.GetTransactionNames()) != [TRANSACTION_NAME]):
                 events.append(None)
                 return
-            added, modified, deleted = (event.GetAddedElementIds(), event.GetModifiedElementIds(),
-                                        event.GetDeletedElementIds())
-            if len(added) != 1 or len(modified) or len(deleted):
-                events.append(None)
-                return
-            events.append(str(next(iter(added)).Value))
+            change = {"added": [str(item.Value) for item in event.GetAddedElementIds()],
+                      "modified": [str(item.Value) for item in event.GetModifiedElementIds()],
+                      "deleted": len(event.GetDeletedElementIds())}
+            if change["added"] or change["modified"] or change["deleted"]:
+                events.append(change)  # Revit 2026 also sends an empty event after Regenerate.
         except Exception:
             events.append(None)
 
@@ -330,7 +373,7 @@ def apply_view(host, plan, display):
             application.DocumentChanged -= changed
         if state != DB.TransactionStatus.Committed:
             raise ValueError("Revit did not commit the clash view transaction.")
-        if events != [receipt["view_id"]]:
+        if len(events) != 1 or not view_support_only(host, receipt["view_id"], events[0]):
             raise ValueError("Revit did not report exactly one new view with no other model changes.")
         actual = host.GetElement(element_id(receipt["view_id"]))
         if view_receipt(host, actual, plan) != receipt:

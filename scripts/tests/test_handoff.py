@@ -15,21 +15,33 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "scripts" / "lib" / "handoff.py"
-COPIES = [ROOT / "skills" / s / "scripts" / "handoff.py"
-          for s in ("am-markup-intake", "am-model-health", "am-safe-change")]
 SCHEMA = ROOT / "providers" / "shared" / "handoff.schema.json"
 FIXTURE = ROOT / "skills" / "am-markup-intake" / "tests" / "fixtures" / "visual-records.json"
 CONSOLIDATE = ROOT / "skills" / "am-markup-intake" / "scripts" / "consolidate.py"
 
 
-def _load(path):
-    spec = importlib.util.spec_from_file_location("handoff_under_test", str(path))
+def _load(path, name="handoff_under_test"):
+    spec = importlib.util.spec_from_file_location(name, str(path))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
-H = _load(SRC)
+H = _load(SRC, "handoff_under_test")
+BSI = _load(ROOT / "scripts" / "build-skill-index.py", "build_skill_index_for_handoff")
+
+
+def _handoff_skills():
+    out = []
+    for s in BSI.find_skills(ROOT):
+        meta = s["meta"] or {}
+        if BSI.words(meta.get("produces")) or BSI.words(meta.get("consumes")):
+            out.append(s)
+    return out
+
+
+HANDOFF_SKILLS = _handoff_skills()
+COPIES = [(ROOT / s["path"]).parent / "scripts" / "handoff.py" for s in HANDOFF_SKILLS]
 
 
 def run_cli(script, args, runs):
@@ -262,11 +274,22 @@ def test_schema_kind_enum_equals_python_set():
     assert schema["properties"]["items"]["maxItems"] == H.MAX_ITEMS
 
 
-# --- copies -----------------------------------------------------------------------
+# --- copies and skill wiring ------------------------------------------------------
 
-@pytest.mark.parametrize("copy", COPIES, ids=lambda p: p.parts[-3])
-def test_copy_is_byte_identical(copy):
-    assert copy.read_bytes() == SRC.read_bytes()
+def test_handoff_skills_list_is_non_empty():
+    assert len(HANDOFF_SKILLS) >= 27
+
+
+@pytest.mark.parametrize("skill", HANDOFF_SKILLS, ids=lambda s: s["name"])
+def test_every_producing_or_consuming_skill_has_handoff_script_and_doc(skill):
+    skill_dir = (ROOT / skill["path"]).parent
+    copy = skill_dir / "scripts" / "handoff.py"
+    doc = skill_dir / "references" / "handoff.md"
+    assert copy.is_file(), "%s is missing scripts/handoff.py" % skill["name"]
+    assert copy.read_bytes() == SRC.read_bytes(), "%s scripts/handoff.py differs from source" % skill["name"]
+    assert doc.is_file(), "%s is missing references/handoff.md" % skill["name"]
+    assert doc.read_text(encoding="utf-8").strip(), "%s references/handoff.md is empty" % skill["name"]
+    assert "references/handoff.md" in skill["text"], "%s SKILL.md does not point to references/handoff.md" % skill["name"]
 
 
 # --- offline chain: tracker -> hand-off -> am-safe-change copy ------------------
@@ -281,8 +304,8 @@ def test_chain_tracker_to_safe_change(runs, tmp_path):
     tracker_data = json.loads(tracker.read_text(encoding="utf-8"))
     n_items = len(tracker_data["items"])
     assert n_items > 0
-    writer = COPIES[0]       # am-markup-intake copy writes
-    reader = COPIES[2]       # am-safe-change copy reads
+    writer = ROOT / "skills" / "am-markup-intake" / "scripts" / "handoff.py"
+    reader = ROOT / "skills" / "am-safe-change" / "scripts" / "handoff.py"
     items = work / "items.json"
     rc, _, err = run_cli(writer, ["tracker-items", tracker, "--out", items], runs)
     assert rc == 0, err

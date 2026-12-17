@@ -254,6 +254,26 @@ def test_no_f_strings_in_snippets():
         "exceeds maximum allowed tokens",
         "other_document_modified",
         "discarded_on_close",
+        "'ScheduleFieldId' object has no attribute 'Value'",
+        "rollback_incomplete",
+        "query_modified_model",
+        "decimal.Decimal",
+        "ViewFamilyType",
+        "HwndWrapper",
+        "hooks.doc-closing",
+        "Project Not Saved Recently",
+        "DeleteWarning",
+        "ProceedWithRollBack",
+        "SetForcedModalHandling",
+        "DisallowWallJoinAtEnd",
+        "DisallowJoinAtEnd",
+        "START_EXTENSION",
+        "STRUCTURAL_FRAME_CUT_LENGTH",
+        "StairsEditScope",
+        "CreateAutomaticLanding",
+        "NewModelCurve",
+        "unexpected token",
+        "Elevation Base",
     ],
 )
 def test_field_error_texts_are_searchable(error_text):
@@ -391,5 +411,17 @@ def test_rules_carry_the_file_check_lines_once_each(  # issue #453
         "check the path length first",
         "add a shortcut of the folder",
         "copy the file to a shorter path first",
+    ):
+        assert text.count(needle) == 1, needle
+
+def test_rules_name_revit_busy_noise_and_the_users_own_dialog():  # issues #24, #86
+    text = _rules_text()
+    for needle in (
+        "HwndWrapper",
+        "hooks.doc-closing",
+        "Project Not Saved Recently",
+        "own open dialog also blocks the agent",
+        "read the target again before the real run",
+        "Never close a family document that the user has open",
     ):
         assert text.count(needle) == 1, needle

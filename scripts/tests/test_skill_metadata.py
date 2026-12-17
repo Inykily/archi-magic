@@ -189,3 +189,22 @@ def test_tree_edge_without_label_when_target_does_not_consume(tmp_path):
 
 def test_build_accepts_root_path_or_skill_list(repo):
     assert bsi.build(repo) == bsi.build(str(repo)) == bsi.build(bsi.find_skills(repo))
+
+
+def test_every_producing_or_consuming_skill_has_handoff_files():
+    live_root = Path(__file__).resolve().parents[2]
+    skills = bsi.find_skills(live_root)
+    checked = 0
+    missing = []
+    for s in skills:
+        meta = s["meta"] or {}
+        if not (bsi.words(meta.get("produces")) or bsi.words(meta.get("consumes"))):
+            continue
+        checked += 1
+        skill_dir = (live_root / s["path"]).parent
+        if not (skill_dir / "scripts" / "handoff.py").is_file():
+            missing.append("%s: missing scripts/handoff.py" % s["name"])
+        if not (skill_dir / "references" / "handoff.md").is_file():
+            missing.append("%s: missing references/handoff.md" % s["name"])
+    assert checked > 0
+    assert missing == [], "\n".join(missing)

@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 
 # The new name first. am-bim-viewer/1 is the old name of the same shape; old exports stay readable.
 SCHEMAS = ("am-model-viewer/1", "am-bim-viewer/1")
+GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 MAX_MODEL_BYTES =256 * 1024 * 1024
 MAX_ELEMENTS = 5000
 MAX_TRIANGLES = 1500000
@@ -34,8 +35,16 @@ def validate_model(data, normalize=False):
         raise ValueError(error)
     source = data.get("source", {})
     if not isinstance(source, dict) or any(key in source and not isinstance(source[key], str)
-                                          for key in ("title", "view", "generator")):
+                                          for key in ("title", "view", "generator", "app")):
         raise ValueError(error)
+    is_rhino = source.get("app") == "rhino"
+    if "truncated" in data and not isinstance(data["truncated"], bool):
+        raise ValueError(error)
+    for reserved_key in ("layers", "rooms"):
+        if reserved_key in data:
+            items = data[reserved_key]
+            if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+                raise ValueError(error)
     annotations = data.get("annotations", [])
     if not isinstance(annotations, list) or any(
             not isinstance(item, dict) or not isinstance(item.get("text"), str)
@@ -48,15 +57,23 @@ def validate_model(data, normalize=False):
         if not isinstance(element, dict):
             raise ValueError(error)
         identifier = element.get("id")
-        if type(identifier) is int and normalize and abs(identifier) > 2**53 - 1:
-            identifier = element["id"] = str(identifier)
-        if not (type(identifier) is int and abs(identifier) <= 2**53 - 1
-                or isinstance(identifier, str) and re.fullmatch(r"-?[0-9]{1,19}", identifier)):
-            raise ValueError(error)
-        numeric_id = int(identifier)
-        if numeric_id in ids or not -(2**63) <= numeric_id < 2**63:
-            raise ValueError(error)
-        ids.add(numeric_id)
+        if is_rhino:
+            if not isinstance(identifier, str) or not GUID_RE.fullmatch(identifier):
+                raise ValueError(error)
+            key_id = identifier.lower()
+            if key_id in ids:
+                raise ValueError(error)
+            ids.add(key_id)
+        else:
+            if type(identifier) is int and normalize and abs(identifier) > 2**53 - 1:
+                identifier = element["id"] = str(identifier)
+            if not (type(identifier) is int and abs(identifier) <= 2**53 - 1
+                    or isinstance(identifier, str) and re.fullmatch(r"-?[0-9]{1,19}", identifier)):
+                raise ValueError(error)
+            numeric_id = int(identifier)
+            if numeric_id in ids or not -(2**63) <= numeric_id < 2**63:
+                raise ValueError(error)
+            ids.add(numeric_id)
         if any(key in element and not isinstance(element[key], str)
                for key in ("category", "name", "family", "type", "level")):
             raise ValueError(error)

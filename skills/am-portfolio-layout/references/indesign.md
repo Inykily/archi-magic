@@ -11,6 +11,7 @@ Connect and read. Write nothing.
 1. Connect through Windows COM. Use the year of the installed version:
    `New-Object -ComObject InDesign.Application.<year>`
    For example `InDesign.Application.2026`. If the connection fails, ask the user to open InDesign and a document. Do not start a second copy.
+   Do not use `GetActiveObject` to attach to a running copy. It can fail with "Operation unavailable (Exception from HRESULT: 0x800401E3 (MK_E_UNAVAILABLE))" while InDesign runs. Use `New-Object -ComObject` as above.
 2. Run JavaScript (ExtendScript) with `DoScript(<js>, 1246973031)`. The number is the constant for JavaScript.
 3. List these and show them to the user as a table:
    - the document name, its `saved` state and its page count;
@@ -31,6 +32,7 @@ Connect and read. Write nothing.
 
 - ExtendScript has no JSON object. To pass data in, put it at the top of the script as a JavaScript literal (`var data = {...};`).
 - Wrap the whole body in `try { ... } catch (e) { ... }` and return the error text. A bare error through COM gives no usable message.
+- A null-reference error at `DoScript` usually means a syntax error in the script. The error text is "Object reference not set to an instance of an object." One cause is a string with real line breaks in it. Write the script with a file tool. Return the error text from the `try`/`catch` body.
 - Return one string. Parse it on the PowerShell side.
 - Write the script to a file with a file tool, then read it into `DoScript`. Do not build a long script from many quoted pieces.
 
