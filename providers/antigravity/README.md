@@ -68,6 +68,55 @@ Facts come from the official docs at `https://antigravity.google/docs/` (read 20
 - Each hook script reads `hooks/session-rules.md`, replaces `{PLUGIN_ROOT}` with the repository path, and writes `{"injectSteps":[{"systemMessage":{"systemMessage":"..."}}]}` to stdout. On any error, it writes `{}` and exits 0 so it never blocks a session.
 - Removing the provider deletes only `archi-magic-session-rules` (and deletes `hooks.json` only if no other hooks remain).
 
+## Usage guard
+
+The usage guard watches your plan limits: the 5-hour limit and the weekly limit. Before a limit, it asks the agent to wrap up and to plan the resume. It is a soft guard. It only adds a short text. It never blocks a tool or a prompt. The rules are in `hooks/usage-guard/RULES.md`.
+
+archi-magic installs no hook for it. You copy a template by hand.
+
+### Hook (CLI only)
+
+The hook adds a short nudge at `SessionStart` and at `PreInvocation`. Antigravity keeps each injected step in the conversation history (`/docs/hooks/`). So the guard prints at most one nudge in 10 minutes.
+
+1. Copy `providers/antigravity/usage-guard-hooks.json` to the user file `~/.gemini/config/hooks.json`. For one project only, copy it to `.agents/hooks.json`. If the file exists, add the `archi-magic-usage-guard` entry to it by hand.
+2. Replace `<ARCHI_MAGIC_ROOT>` with the folder of this repository. The file is JSON, so write each backslash twice.
+3. Start `agy` and run `/hooks`. The list must show `archi-magic-usage-guard`.
+
+- Hooks work in the CLI. Forum reports say they do not run in the IDE (unconfirmed).
+- The docs do not say which shell runs a hook on Windows, or if a hook needs a trust step (unconfirmed). If `/hooks` shows the hook but no text arrives, run the command by hand in a terminal.
+
+### Status line helper (optional)
+
+The helper records the quota numbers with no model step. Add this `statusLine` object to `~/.gemini/antigravity-cli/settings.json` BY HAND. The guard never edits a settings file.
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"<ARCHI_MAGIC_ROOT>\\hooks\\usage-guard\\adapters\\antigravity-statusline.ps1\"",
+    "stack_with_default": true
+  }
+}
+```
+
+- `stack_with_default` keeps the default status line. The helper adds one short line, for example `5h 10% | 7d 75%`.
+- Antigravity sends the helper a JSON object on stdin (`/docs/cli/statusline/`). The helper reads only the `quota` numbers: `remaining_fraction` (the amount left), `reset_time`, `reset_in_seconds` and `disabled`. It reads no file and uses no network.
+- The ids of the quota buckets are not documented. The helper trusts only an id that names a weekly window or a 5-hour window. It skips every other id (unconfirmed). If the line shows `usage n/a`, no id matched. Then the guard has no reading.
+- The status line runs only in the terminal UI.
+
+### Without the helper
+
+The status line helper is the only usage source. Without it, the guard has no reading. It says so one time in each session. Then only the shared rules apply. The agent does not guess a reading.
+
+### Resume
+
+- The wait is 60 minutes or less: the agent calls the `schedule` tool with a cron time. The timer runs in the same conversation. It works only while the conversation stays open (`/docs/commands/schedule/`).
+- The wait is longer: the agent tells you the reset time and the handoff note path. After the reset, run `agy -c` in the project folder.
+
+### Opt out
+
+Set `ARCHI_MAGIC_NO_USAGE_GUARD=1`, or run `powershell -NoProfile -ExecutionPolicy Bypass -File hooks\usage-guard\usage-guard.ps1 -Disable`.
+
 ## Quick start
 
 ### Windows

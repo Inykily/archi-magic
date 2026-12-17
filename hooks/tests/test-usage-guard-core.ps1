@@ -565,6 +565,329 @@ try {
     Assert-True 'plan: no time zone uses the local zone' { $plan.FireAtLocalIso -match '^\d{4}-\d\d-\d\dT\d\d:\d\d:00[+-]\d\d:\d\d$' } $plan.FireAtLocalIso
     $plan = Get-ResumePlan (Rec $blank @{ FiveHour = 88; FiveHourResetsAt = (Iso (Plus 120)) }) $T0 $desktop $tz
     Assert-True 'plan: a recorded 88 percent reading gives a scheduled task at 07:02 local' { $plan.Method -eq 'scheduled-task' -and $plan.FireAtLocalIso -eq '2026-12-13T07:02:00-05:00' } ($plan.Method + ' ' + $plan.FireAtLocalIso)
+
+    # ---- Invoke-UsageGuardHook, ConvertTo-UsageGuardAsciiJson, Get-UsageGuardHookOutput, the -Adapter text ----
+    # Fixed clock T0. Every case has its own state file in the temp folder.
+    # Do not use the names $name, $test, $detail, $ok, $actual, $expected, $got, $err, $g or $e in a
+    # test block: the Assert functions have local variables with these names.
+    $guardTest = Join-Path $Root 'guard dir'
+    $tzHook = [TimeZoneInfo]::CreateCustomTimeZone('UG-Hook-UTC-5', [TimeSpan]::FromHours(-5), 'UG Hook', 'UG Hook')
+    $adSrc = @{ Name = 'claude-test'; HasUsageSource = $true; ReadUsage = 'Call the usage tool.'; ResumeInSession = ''; ResumeScheduled = ''; ResumeNotify = 'Tell the user.'; Hooks = @() }
+    $adNone = @{ Name = 'codex'; HasUsageSource = $false; ReadUsage = 'Ask the user for the numbers.'; ResumeInSession = ''; ResumeScheduled = ''; ResumeNotify = 'Tell the user.'; Hooks = @() }
+    $adCodexSrc = @{ Name = 'codex'; HasUsageSource = $true; ReadUsage = 'Call the usage tool.'; ResumeInSession = ''; ResumeScheduled = ''; ResumeNotify = 'Tell the user.'; Hooks = @() }
+    $script:HookSeq = 0
+    function New-HookPath { $script:HookSeq++; return (Join-Path $Root ("hook-" + $script:HookSeq + ".json")) }
+    function Invoke-TestHook([string]$path, $adapter, $now, $reading = $null, [string]$sid = 's1', [string]$ev = 'UserPromptSubmit') {
+        return (Invoke-UsageGuardHook -HookEvent $ev -SessionId $sid -Adapter $adapter -GuardDir $guardTest -StatePath $path -Now $now -Reading $reading -TimeZone $tzHook)
+    }
+    function Write-HookState([string]$path, $props) {
+        [IO.File]::WriteAllText($path, ($props | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $false))
+    }
+    function Get-HookPastProps {
+        # Paused until 5 min before T0 (the reset time passed), wrap-up announced, last nudge 60 min ago.
+        return @{
+            lastCheck = (Iso (Plus -60)); lastNudge = (Iso (Plus -60)); wrapupAnnouncedAt = (Iso (Plus -90))
+            pausedUntil = (Iso (Plus -5))
+            readings = @{ fiveHour = (New-ReadingAt 90 (Plus -7) (Plus -60)) }
+        }
+    }
+    $rdLow = @{ FiveHour = 40; FiveHourResetsAt = (Iso (Plus 200)); Weekly = 20; WeeklyResetsAt = (Iso (Plus 9000)); Source = 'test' }
+
+    # (a) fresh state and a reading of 40 and 20 percent: none, the reading is saved, no nudge mark
+    $hp = New-HookPath
+    $h1 = Invoke-TestHook $hp $adSrc $T0 $rdLow
+    Assert-Equal 'hook a: fresh state and a 40/20 reading gives none' { $h1.Action } 'none'
+    Assert-Equal 'hook a: the nudge is empty' { $h1.Nudge } ''
+    Assert-True 'hook a: the state file was written' { Test-Path -LiteralPath $hp }
+    $sv = Read-UsageGuardState $hp
+    Assert-True 'hook a: the state holds both readings and the source' { $sv.readings.fiveHour.percent -eq 40 -and $sv.readings.weekly.percent -eq 20 -and $sv.readings.fiveHour.source -eq 'test' }
+    Assert-Equal 'hook a: lastCheck is now' { $sv.lastCheck } (Iso $T0)
+    Assert-Equal 'hook a: no lastNudge' { $sv.lastNudge } $null
+    Assert-True 'hook a: the result has Action, Reason and Nudge' { ($h1.PSObject.Properties.Name -join ',') -eq 'Action,Reason,Nudge' -and $h1.Reason.Length -gt 0 }
+
+    # (b) a weekly reading of 90 percent with a future reset: wrapup, then none one minute later
+    $hp = New-HookPath
+    $rdWeekly = @{ FiveHour = 30; FiveHourResetsAt = (Iso (Plus 200)); Weekly = 90; WeeklyResetsAt = (Iso (Plus 3000)); Source = 'test' }
+    $h1 = Invoke-TestHook $hp $adSrc $T0 $rdWeekly
+    Assert-Equal 'hook b: weekly 90 percent gives wrapup' { $h1.Action } 'wrapup'
+    Assert-True 'hook b: the nudge is the wrap-up text with the new reading' { $h1.Nudge -match 'Usage limit reached' -and $h1.Nudge.Contains('weekly 90%') } $h1.Nudge
+    Assert-True 'hook b: the nudge shows the resume time in the given zone' { $h1.Nudge.Contains('2026-12-15T07:02-05:00') } $h1.Nudge
+    $sv = Read-UsageGuardState $hp
+    Assert-Equal 'hook b: wrapupAnnouncedAt is now' { $sv.wrapupAnnouncedAt } (Iso $T0)
+    Assert-Equal 'hook b: lastNudge is now' { $sv.lastNudge } (Iso $T0)
+    Assert-Equal 'hook b: pausedUntil is the reset time plus 2 minutes' { $sv.pausedUntil } (Iso (Plus 3002))
+    Assert-Equal 'hook b: the weekly reading is saved' { $sv.readings.weekly.percent } 90
+    $h2 = Invoke-TestHook $hp $adSrc (Plus 1) $rdWeekly
+    Assert-Equal 'hook b: the same call 1 minute later gives none' { $h2.Action } 'none'
+    Assert-Equal 'hook b: the second nudge is empty' { $h2.Nudge } ''
+    $sv = Read-UsageGuardState $hp
+    Assert-Equal 'hook b: the second call keeps lastNudge' { $sv.lastNudge } (Iso $T0)
+    Assert-Equal 'hook b: the second call saves its reading (lastCheck moves)' { $sv.lastCheck } (Iso (Plus 1))
+    Assert-Equal 'hook b: the pause is kept' { $sv.pausedUntil } (Iso (Plus 3002))
+
+    # (c) D6 order: the reset time passed and the reading is low. The resume nudge uses the old state.
+    $hp = New-HookPath
+    Write-HookState $hp (Get-HookPastProps)
+    $rdBack = @{ FiveHour = 10; FiveHourResetsAt = (Iso (Plus 290)); Weekly = 15; WeeklyResetsAt = (Iso (Plus 9000)); Source = 'test' }
+    $h1 = Invoke-TestHook $hp $adSrc $T0 $rdBack
+    Assert-Equal 'hook c: a due resume with a low reading gives resume (decided on the old state)' { $h1.Action } 'resume'
+    Assert-True 'hook c: the nudge says the reset time passed' { $h1.Nudge -match 'Reset time passed' -and $h1.Nudge -match 'Read usage first' } $h1.Nudge
+    $sv = Read-UsageGuardState $hp
+    Assert-True 'hook c: the saved state has the new reading' { $sv.readings.fiveHour.percent -eq 10 -and $sv.readings.weekly.percent -eq 15 }
+    Assert-Equal 'hook c: the pause is cleared' { $sv.pausedUntil } $null
+    Assert-Equal 'hook c: the wrap-up mark is cleared' { $sv.wrapupAnnouncedAt } $null
+    Assert-Equal 'hook c: lastNudge is now (the same state holds the reading and the nudge mark)' { $sv.lastNudge } (Iso $T0)
+    Assert-Equal 'hook c: lastCheck is now' { $sv.lastCheck } (Iso $T0)
+    $h2 = Invoke-TestHook $hp $adSrc (Plus 11) $rdBack
+    Assert-Equal 'hook c: the same call 11 minutes later gives none' { $h2.Action } 'none'
+    Assert-Equal 'hook c: the second nudge is empty' { $h2.Nudge } ''
+
+    # (c2) the same order, but the reading is still high: resume now, then a new pause and no second wrap-up
+    $hp = New-HookPath
+    Write-HookState $hp (Get-HookPastProps)
+    $rdHigh = @{ FiveHour = 92; FiveHourResetsAt = (Iso (Plus 120)); Weekly = 15; WeeklyResetsAt = (Iso (Plus 9000)); Source = 'test' }
+    $h1 = Invoke-TestHook $hp $adSrc $T0 $rdHigh
+    Assert-Equal 'hook c2: a due resume with a high reading still gives resume' { $h1.Action } 'resume'
+    $sv = Read-UsageGuardState $hp
+    Assert-Equal 'hook c2: the saved state has a new, later pause' { $sv.pausedUntil } (Iso (Plus 122))
+    Assert-Equal 'hook c2: the wrap-up mark is kept' { $sv.wrapupAnnouncedAt } (Iso (Plus -90))
+    Assert-Equal 'hook c2: lastNudge is now' { $sv.lastNudge } (Iso $T0)
+    $h2 = Invoke-TestHook $hp $adSrc (Plus 11) $rdHigh
+    Assert-Equal 'hook c2: 11 minutes later it is paused (no new wrap-up, no new resume)' { $h2.Action } 'paused'
+
+    # (d) resume due and no reading: the resume nudge, the pause stays, lastNudge is set
+    $hp = New-HookPath
+    Write-HookState $hp (Get-HookPastProps)
+    $h1 = Invoke-TestHook $hp $adSrc $T0
+    Assert-Equal 'hook d: a due resume with no reading gives resume' { $h1.Action } 'resume'
+    Assert-True 'hook d: the nudge says the reset time passed' { $h1.Nudge -match 'Reset time passed' } $h1.Nudge
+    $sv = Read-UsageGuardState $hp
+    Assert-Equal 'hook d: pausedUntil is unchanged' { $sv.pausedUntil } (Iso (Plus -5))
+    Assert-Equal 'hook d: lastNudge is now' { $sv.lastNudge } (Iso $T0)
+    Assert-Equal 'hook d: lastCheck is unchanged (nothing was read)' { $sv.lastCheck } (Iso (Plus -60))
+    Assert-Equal 'hook d: the old reading is unchanged' { $sv.readings.fiveHour.percent } 90
+    $h2 = Invoke-TestHook $hp $adSrc (Plus 1)
+    Assert-Equal 'hook d: 1 minute later, UserPromptSubmit gives none (nudge gate)' { $h2.Action } 'none'
+    $h3 = Invoke-TestHook $hp $adSrc (Plus 1) $null 's1' 'PreToolUse'
+    Assert-Equal 'hook d: 1 minute later, PreToolUse gives resume (the event is passed on)' { $h3.Action } 'resume'
+
+    # (e) a state file that cannot be read: skip, the file stays as it is
+    $hp = New-HookPath
+    [IO.File]::WriteAllText($hp, 'not json', (New-Object Text.UTF8Encoding $false))
+    $before = Get-Bytes $hp
+    $h1 = Invoke-TestHook $hp $adSrc $T0 $rdLow
+    Assert-Equal 'hook e: unreadable state and a reading gives skip' { $h1.Action } 'skip'
+    Assert-Equal 'hook e: the nudge is empty' { $h1.Nudge } ''
+    Assert-Equal 'hook e: the file bytes are unchanged' { Get-Bytes $hp } $before
+    $h2 = Invoke-TestHook $hp $adSrc $T0
+    Assert-Equal 'hook e: unreadable state and no reading gives skip' { $h2.Action } 'skip'
+    Assert-Equal 'hook e: the bytes are still unchanged' { Get-Bytes $hp } $before
+    Assert-Equal 'hook e: no temp file is left' { (Get-TempFiles $Root).Count } 0
+    $hp = New-HookPath
+    [IO.File]::WriteAllText($hp, "   `r`n", (New-Object Text.UTF8Encoding $false))
+    $before = Get-Bytes $hp
+    $h1 = Invoke-TestHook $hp $adSrc $T0 $rdLow
+    Assert-True 'hook e: a white-space file gives skip and stays as it is' { $h1.Action -eq 'skip' -and (Get-Bytes $hp) -ceq $before }
+    $h1 = Invoke-TestHook '' $adSrc $T0 $rdLow
+    Assert-Equal 'hook e: an empty state path gives skip' { $h1.Action } 'skip'
+    Assert-Equal 'hook e: an empty state path gives an empty nudge' { $h1.Nudge } ''
+
+    # (f) a save that cannot work: skip and no nudge
+    $hp = New-HookPath
+    New-Item -ItemType Directory -Force $hp | Out-Null
+    $h1 = Invoke-TestHook $hp $adSrc $T0
+    Assert-True 'hook f: the state path is a folder: skip and an empty nudge' { $h1.Action -eq 'skip' -and $h1.Nudge -eq '' }
+    Assert-True 'hook f: the folder is still a folder' { Test-Path -LiteralPath $hp -PathType Container }
+    $fileAsParent = Join-Path $Root 'i-am-a-file'
+    [IO.File]::WriteAllText($fileAsParent, 'x', (New-Object Text.UTF8Encoding $false))
+    $hp = Join-Path $fileAsParent 'state.json'
+    $h1 = Invoke-TestHook $hp $adSrc $T0
+    Assert-True 'hook f: the save throws (the parent is a file): skip and an empty nudge, no error' { $h1.Action -eq 'skip' -and $h1.Nudge -eq '' }
+    $h2 = Invoke-TestHook $hp $adSrc $T0 $rdLow
+    Assert-True 'hook f: the save throws and the action is none: still none, no error' { $h2.Action -eq 'none' -and $h2.Nudge -eq '' }
+
+    # (g) no usage source: nosource once per session id
+    $hp = New-HookPath
+    $h1 = Invoke-TestHook $hp $adNone $T0 $null 's1'
+    Assert-Equal 'hook g: no source, session s1: nosource' { $h1.Action } 'nosource'
+    Assert-True 'hook g: the nudge says there is no usage source' { $h1.Nudge -match 'No usage source in this session' } $h1.Nudge
+    $sv = Read-UsageGuardState $hp
+    Assert-True 'hook g: the state has noSourceSession s1 and lastNudge' { $sv.noSourceSession -eq 's1' -and $sv.lastNudge -eq (Iso $T0) }
+    $h2 = Invoke-TestHook $hp $adNone (Plus 11) $null 's1'
+    Assert-True 'hook g: 11 minutes later, session s1: none and an empty nudge' { $h2.Action -eq 'none' -and $h2.Nudge -eq '' }
+    $h3 = Invoke-TestHook $hp $adNone (Plus 11) $null 's2'
+    Assert-Equal 'hook g: 11 minutes later, session s2: nosource' { $h3.Action } 'nosource'
+    Assert-Equal 'hook g: the state has noSourceSession s2' { (Read-UsageGuardState $hp).noSourceSession } 's2'
+    $h4 = Invoke-TestHook (New-HookPath) $adNone $T0 $null ''
+    Assert-Equal 'hook g: no session id: none' { $h4.Action } 'none'
+
+    # (h) a check is due and a usage source exists
+    $hp = New-HookPath
+    $h1 = Invoke-TestHook $hp $adSrc $T0
+    Assert-Equal 'hook h: first run with a source: check' { $h1.Action } 'check'
+    Assert-True 'hook h: the nudge asks for a usage check' { $h1.Nudge -match 'Usage check is due' -and $h1.Nudge.Contains('Call the usage tool.') } $h1.Nudge
+    Assert-True 'hook h: the nudge has the -Record command line for a Claude adapter (no -Adapter)' { $h1.Nudge.Contains('-File "' + (Join-Path $guardTest 'usage-guard.ps1') + '" -Record ') -and -not $h1.Nudge.Contains('-Adapter') } $h1.Nudge
+    Assert-Equal 'hook h: lastNudge is now' { (Read-UsageGuardState $hp).lastNudge } (Iso $T0)
+    $h2 = Invoke-TestHook $hp $adSrc (Plus 3)
+    Assert-Equal 'hook h: 3 minutes later: none' { $h2.Action } 'none'
+    $h3 = Invoke-TestHook (New-HookPath) $adCodexSrc $T0
+    Assert-True 'hook h: an adapter named codex gives a check nudge with -Adapter codex' { $h3.Action -eq 'check' -and $h3.Nudge.Contains(' -Source <tool> -Adapter codex') } $h3.Nudge
+    $h5 = Invoke-TestHook (New-HookPath) $adSrc $T0 $rdWeekly
+    Assert-True 'hook h: a Claude adapter with a wrap-up has -Status and no -Adapter' { $h5.Action -eq 'wrapup' -and $h5.Nudge.Contains('" -Status ') -and -not $h5.Nudge.Contains('-Adapter') } $h5.Nudge
+    $h6 = Invoke-TestHook (New-HookPath) $adCodexSrc $T0 $rdWeekly
+    Assert-True 'hook h: an adapter named codex gives a wrap-up with -Status -Adapter codex' { $h6.Action -eq 'wrapup' -and $h6.Nudge.Contains('" -Status -Adapter codex ') } $h6.Nudge
+    $hp = New-HookPath
+    $sv0 = ConvertTo-UsageGuardState @{ lastCheck = (Iso (Plus -30)) }
+    [void](Save-UsageGuardState $hp $sv0)
+    $h7 = Invoke-TestHook $hp $adSrc $T0 @{ PlanStatus = 'not_applicable' }
+    Assert-True 'hook h: a not_applicable reading gives none and is saved' { $h7.Action -eq 'none' -and (Read-UsageGuardState $hp).planStatus -eq 'not_applicable' }
+    $h8 = Invoke-TestHook (New-HookPath) $adSrc $T0 @{}
+    Assert-Equal 'hook h: an empty reading counts as no reading (check is still due)' { $h8.Action } 'check'
+    $env:ARCHI_MAGIC_NO_USAGE_GUARD = '1'
+    $hp = New-HookPath
+    $h9 = Invoke-TestHook $hp $adSrc $T0
+    $env:ARCHI_MAGIC_NO_USAGE_GUARD = $null
+    Assert-True 'hook h: the env opt-out gives none and writes no file' { $h9.Action -eq 'none' -and $h9.Nudge -eq '' -and -not (Test-Path -LiteralPath $hp) }
+    $out = @(Invoke-TestHook (New-HookPath) $adSrc $T0)
+    Assert-True 'hook h: the call returns exactly one object and prints nothing else' { $out.Count -eq 1 }
+
+    # (i) ConvertTo-UsageGuardAsciiJson
+    $eAcute = [string][char]233
+    # $bs is one back slash. The escape text is built from it, so no file line holds a back slash and a u escape.
+    $bs = [string][char]92
+    Assert-Equal 'ascii json: an e with acute (char 233) becomes the 4-digit escape u00e9' { ConvertTo-UsageGuardAsciiJson ('{"a":"caf' + $eAcute + '"}') } ('{"a":"caf' + $bs + 'u00e9"}')
+    Assert-Equal 'ascii json: the hex digits are lower case' { ConvertTo-UsageGuardAsciiJson ([string][char]0x00C9) } ($bs + 'u00c9')
+    Assert-Equal 'ascii json: a character with 4 hex digits' { ConvertTo-UsageGuardAsciiJson ([string][char]0x4E2D) } ($bs + 'u4e2d')
+    Assert-Equal 'ascii json: a surrogate pair gives two escapes' { ConvertTo-UsageGuardAsciiJson ([string][char]0xD83D + [string][char]0xDE00) } ($bs + 'ud83d' + $bs + 'ude00')
+    Assert-Equal 'ascii json: character 127 stays' { (ConvertTo-UsageGuardAsciiJson ([string][char]127)).Length } 1
+    Assert-Equal 'ascii json: character 128 is escaped' { ConvertTo-UsageGuardAsciiJson ([string][char]128) } ($bs + 'u0080')
+    Assert-Equal 'ascii json: ASCII text, quotes and back slashes stay' { ConvertTo-UsageGuardAsciiJson '{"a":"x\\y"}' } '{"a":"x\\y"}'
+    Assert-Equal 'ascii json: an empty text gives an empty text' { ConvertTo-UsageGuardAsciiJson '' } ''
+    Assert-Equal 'ascii json: null gives an empty text' { ConvertTo-UsageGuardAsciiJson $null } ''
+
+    # (i) Get-UsageGuardHookOutput, style additionalContext
+    $userLines = @{
+        wrapup = 'archi-magic usage guard: a plan limit is over. Claude wraps up and plans the resume.'
+        paused = 'archi-magic usage guard: work is paused until the reset.'
+        resume = 'archi-magic usage guard: the reset time passed. Claude checks usage before it resumes.'
+    }
+    $hookScriptText = [IO.File]::ReadAllText((Join-Path (Split-Path -Parent $Core) 'adapters\claude-code-hook.ps1'))
+    foreach ($act in @('wrapup', 'paused', 'resume')) {
+        Assert-True "output ac: the $act user line is the same as in claude-code-hook.ps1" { $hookScriptText.Contains("'" + $userLines[$act] + "'") }
+    }
+    $nudgeText = 'Test nudge.'
+    foreach ($act in @('wrapup', 'paused', 'resume', 'check', 'nosource')) {
+        $res = [pscustomobject]@{ Action = $act; Reason = 'test'; Nudge = $nudgeText }
+        $o = Get-UsageGuardHookOutput -Result $res -HookEvent 'UserPromptSubmit' -Style 'additionalContext'
+        $oj = $null
+        try { $oj = $o | ConvertFrom-Json -ErrorAction Stop } catch { }
+        Assert-True "output ac $act : valid JSON with the event name and the nudge" { $null -ne $oj -and $oj.hookSpecificOutput.hookEventName -ceq 'UserPromptSubmit' -and $oj.hookSpecificOutput.additionalContext -ceq $nudgeText } $o
+        if ($userLines.ContainsKey($act)) {
+            Assert-True "output ac $act : has the fixed user line" { $oj.PSObject.Properties.Name -contains 'systemMessage' -and $oj.systemMessage -ceq $userLines[$act] } $o
+        }
+        else {
+            Assert-True "output ac $act : has no user line" { -not ($oj.PSObject.Properties.Name -contains 'systemMessage') } $o
+        }
+        Assert-True "output ac $act : one line, ASCII only, no trailing white space" { $o -cnotmatch '[\r\n]' -and $o -cnotmatch '\s$' -and (Test-UsageGuardAscii $o) } $o
+        Assert-True "output ac $act : no permissionDecision and no decision key" { $o -notmatch 'permissionDecision' -and $o -notmatch '"decision"' -and $o -notmatch '"block"' } $o
+    }
+    $res = [pscustomobject]@{ Action = 'check'; Reason = 'test'; Nudge = $nudgeText }
+    Assert-Equal 'output ac: exact shape for check' { Get-UsageGuardHookOutput -Result $res -HookEvent 'PreToolUse' -Style 'additionalContext' } '{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"Test nudge."}}'
+    $res = [pscustomobject]@{ Action = 'wrapup'; Reason = 'test'; Nudge = $nudgeText }
+    Assert-Equal 'output ac: exact shape for wrapup (systemMessage first)' { Get-UsageGuardHookOutput -Result $res -HookEvent 'UserPromptSubmit' -Style 'additionalContext' } ('{"systemMessage":"' + $userLines['wrapup'] + '","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"Test nudge."}}')
+    Assert-Equal 'output ac: the style is additionalContext when none is given' { Get-UsageGuardHookOutput -Result $res -HookEvent 'UserPromptSubmit' } (Get-UsageGuardHookOutput -Result $res -HookEvent 'UserPromptSubmit' -Style 'additionalContext')
+    $res = [pscustomobject]@{ Action = 'check'; Reason = 'test'; Nudge = ('Say caf' + $eAcute + '.') }
+    $o = Get-UsageGuardHookOutput -Result $res -HookEvent 'UserPromptSubmit' -Style 'additionalContext'
+    Assert-True 'output ac: a nudge with char 233 gives ASCII output with the escape u00e9' { (Test-UsageGuardAscii $o) -and $o.Contains('Say caf' + $bs + 'u00e9.') } $o
+    Assert-True 'output ac: the escaped text reads back as the original nudge' { ($o | ConvertFrom-Json).hookSpecificOutput.additionalContext -ceq ('Say caf' + $eAcute + '.') } $o
+    # A real nudge has quotes, a back slash path and angle brackets. It must survive the JSON round trip.
+    $h1 = Invoke-TestHook (New-HookPath) $adCodexSrc $T0
+    $o = Get-UsageGuardHookOutput -Result $h1 -HookEvent 'UserPromptSubmit' -Style 'additionalContext'
+    Assert-True 'output ac: a real check nudge reads back unchanged' { ($o | ConvertFrom-Json).hookSpecificOutput.additionalContext -ceq $h1.Nudge } $o
+    $h1 = Invoke-TestHook (New-HookPath) $adSrc $T0 $rdWeekly
+    $o = Get-UsageGuardHookOutput -Result $h1 -HookEvent 'UserPromptSubmit' -Style 'additionalContext'
+    Assert-True 'output ac: a real wrapup result gives the wrap-up user line and its nudge' { $oj = $o | ConvertFrom-Json; $oj.systemMessage -ceq $userLines['wrapup'] -and $oj.hookSpecificOutput.additionalContext -ceq $h1.Nudge } $o
+
+    # (i) Get-UsageGuardHookOutput, style injectSteps and the empty cases
+    foreach ($act in @('wrapup', 'paused', 'resume', 'check', 'nosource')) {
+        $res = [pscustomobject]@{ Action = $act; Reason = 'test'; Nudge = $nudgeText }
+        $o = Get-UsageGuardHookOutput -Result $res -HookEvent 'SessionStart' -Style 'injectSteps'
+        Assert-Equal "output is $act : exact shape, no user line" { $o } '{"injectSteps":[{"systemMessage":{"systemMessage":"Test nudge."}}]}'
+        Assert-True "output is $act : no permissionDecision and no decision key" { $o -notmatch 'permissionDecision' -and $o -notmatch '"decision"' -and $o -notmatch 'systemMessage":"archi-magic' } $o
+    }
+    $res = [pscustomobject]@{ Action = 'check'; Reason = 'test'; Nudge = ('Say caf' + $eAcute + '.') }
+    $o = Get-UsageGuardHookOutput -Result $res -HookEvent 'PreInvocation' -Style 'injectSteps'
+    Assert-True 'output is: a nudge with char 233 gives ASCII output with the escape u00e9' { (Test-UsageGuardAscii $o) -and $o.Contains('Say caf' + $bs + 'u00e9.') } $o
+    $oj = $o | ConvertFrom-Json
+    Assert-True 'output is: parsed, injectSteps is a list with one step that holds the nudge' { @($oj.injectSteps).Count -eq 1 -and $oj.injectSteps[0].systemMessage.systemMessage -ceq ('Say caf' + $eAcute + '.') }
+    Assert-Equal 'output is: the only top-level key is injectSteps' { ($oj.PSObject.Properties.Name -join ',') } 'injectSteps'
+    $h1 = Invoke-TestHook (New-HookPath) $adCodexSrc $T0
+    $o = Get-UsageGuardHookOutput -Result $h1 -HookEvent 'SessionStart' -Style 'injectSteps'
+    Assert-True 'output is: a real nudge reads back unchanged' { ($o | ConvertFrom-Json).injectSteps[0].systemMessage.systemMessage -ceq $h1.Nudge } $o
+    foreach ($styleName in @('additionalContext', 'injectSteps')) {
+        $skipRes = [pscustomobject]@{ Action = 'skip'; Reason = 'test'; Nudge = '' }
+        Assert-Equal "output $styleName : an empty Nudge gives an empty text" { Get-UsageGuardHookOutput -Result $skipRes -HookEvent 'SessionStart' -Style $styleName } ''
+        Assert-Equal "output $styleName : a none result gives an empty text" { Get-UsageGuardHookOutput -Result ([pscustomobject]@{ Action = 'none'; Reason = 'test'; Nudge = '' }) -HookEvent 'SessionStart' -Style $styleName } ''
+        Assert-Equal "output $styleName : a null result gives an empty text" { Get-UsageGuardHookOutput -Result $null -HookEvent 'SessionStart' -Style $styleName } ''
+    }
+    Assert-Equal 'output: an unknown style gives an empty text' { Get-UsageGuardHookOutput -Result ([pscustomobject]@{ Action = 'check'; Nudge = 'x' }) -HookEvent 'SessionStart' -Style 'other' } ''
+
+    # (j) the -Adapter text in New-UsageGuardNudge
+    # The expected nudge texts below are the texts of the PR 1 code. A Claude adapter must not change them.
+    $emptyState = ConvertTo-UsageGuardState $null
+    $rulesQ = '"' + (Join-Path $guardTest 'RULES.md') + '"'
+    $guardQ = '"' + (Join-Path $guardTest 'usage-guard.ps1') + '"'
+    $lineRecord = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ' + $guardQ + ' -Record -FiveHour <pct> -FiveHourResetsAt <iso> -Weekly <pct> -WeeklyResetsAt <iso> -Overage <pct> -Source <tool>'
+    $lineStatus = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ' + $guardQ + ' -Status'
+    $wantCheck = 'Usage check is due. Read it. Then run: ' + $lineRecord + ' Steps: ' + $rulesQ
+    $wantWrap = 'Usage limit reached: 5-hour n/a, weekly n/a. Resume time is not known. Start no new worker. Tell running workers to stop at a safe point. Write the handoff note. Tell the user. For the resume plan, run: ' + $lineStatus + ' Steps: ' + $rulesQ
+    $wantResume = 'Reset time passed. Read usage first. Read it. Then run: ' + $lineRecord + ' Resume only if both limits are below thresholds. Approved work only. Leave approvals to the user. Steps: ' + $rulesQ
+    $dCheck = [pscustomobject]@{ Action = 'check' }
+    $dWrap = [pscustomobject]@{ Action = 'wrapup' }
+    $dResume = [pscustomobject]@{ Action = 'resume' }
+    $dPaused = [pscustomobject]@{ Action = 'paused' }
+    $dNosrc = [pscustomobject]@{ Action = 'nosource' }
+    $noName = @{ ReadUsage = 'Read it.' }
+    Assert-Equal 'nudge: an adapter with no Name, check text is as before (no -Adapter)' { New-UsageGuardNudge $dCheck $emptyState $noName $guardTest $tzHook } $wantCheck
+    Assert-Equal 'nudge: an adapter with no Name, wrapup text is as before (no -Adapter)' { New-UsageGuardNudge $dWrap $emptyState $noName $guardTest $tzHook } $wantWrap
+    Assert-Equal 'nudge: an adapter with no Name, resume text is as before (no -Adapter)' { New-UsageGuardNudge $dResume $emptyState $noName $guardTest $tzHook } $wantResume
+    Assert-Equal 'nudge: a null adapter gives the text with no -Adapter' { New-UsageGuardNudge $dCheck $emptyState $null $guardTest $tzHook } ('Usage check is due. Then run: ' + $lineRecord + ' Steps: ' + $rulesQ)
+    foreach ($claudeName in @('claude-cli', 'claude-desktop', 'Claude-Desktop', 'CLAUDE-X', 'claude-')) {
+        $adC = @{ Name = $claudeName; ReadUsage = 'Read it.' }
+        Assert-True "nudge: Claude adapter name '$claudeName' keeps check, wrapup and resume byte for byte" {
+            (New-UsageGuardNudge $dCheck $emptyState $adC $guardTest $tzHook) -ceq $wantCheck -and
+            (New-UsageGuardNudge $dWrap $emptyState $adC $guardTest $tzHook) -ceq $wantWrap -and
+            (New-UsageGuardNudge $dResume $emptyState $adC $guardTest $tzHook) -ceq $wantResume
+        }
+    }
+    foreach ($badName in @('x;y', 'two words', 'a"b', '-lead', '')) {
+        $adB = @{ Name = $badName; ReadUsage = 'Read it.' }
+        Assert-True "nudge: a Name that is not a plain name ('$badName') adds no -Adapter" { (New-UsageGuardNudge $dCheck $emptyState $adB $guardTest $tzHook) -ceq $wantCheck }
+    }
+    $adX = @{ Name = 'codex'; ReadUsage = 'Read it.' }
+    Assert-Equal 'nudge: Name codex puts -Adapter codex at the end of the -Record line (check)' { New-UsageGuardNudge $dCheck $emptyState $adX $guardTest $tzHook } ('Usage check is due. Read it. Then run: ' + $lineRecord + ' -Adapter codex Steps: ' + $rulesQ)
+    Assert-Equal 'nudge: Name codex puts -Adapter codex at the end of the -Status line (wrapup)' { New-UsageGuardNudge $dWrap $emptyState $adX $guardTest $tzHook } ($wantWrap.Replace(' Steps: ', ' -Adapter codex Steps: '))
+    Assert-Equal 'nudge: Name codex puts -Adapter codex on the -Record line (resume)' { New-UsageGuardNudge $dResume $emptyState $adX $guardTest $tzHook } ($wantResume.Replace(' Resume only if', ' -Adapter codex Resume only if'))
+    Assert-True 'nudge: Name codex, paused and nosource have no command line and no -Adapter' {
+        -not (New-UsageGuardNudge $dPaused $emptyState $adX $guardTest $tzHook).Contains('-Adapter') -and
+        -not (New-UsageGuardNudge $dNosrc $emptyState $adX $guardTest $tzHook).Contains('-Adapter')
+    }
+    Assert-True 'nudge: Name antigravity and cursor get -Adapter <name>' {
+        (New-UsageGuardNudge $dCheck $emptyState @{ Name = 'antigravity'; ReadUsage = 'Read it.' } $guardTest $tzHook).Contains(' -Source <tool> -Adapter antigravity Steps:') -and
+        (New-UsageGuardNudge $dCheck $emptyState @{ Name = 'cursor'; ReadUsage = 'Read it.' } $guardTest $tzHook).Contains(' -Source <tool> -Adapter cursor Steps:')
+    }
+    Assert-True 'nudge: Name claudex (no dash after claude) is not a Claude adapter name' { (New-UsageGuardNudge $dCheck $emptyState @{ Name = 'claudex'; ReadUsage = 'Read it.' } $guardTest $tzHook).Contains(' -Adapter claudex ') }
+    $adPs = ConvertTo-UsageGuardState @{ readings = @{ fiveHour = (New-Reading 88 (Plus 120)) }; pausedUntil = (Iso (Plus 122)) }
+    Assert-True 'nudge: the -Adapter text does not change the other words of a wrapup' {
+        $plain = New-UsageGuardNudge $dWrap $adPs $noName $guardTest $tzHook
+        $coded = New-UsageGuardNudge $dWrap $adPs $adX $guardTest $tzHook
+        $coded.Replace(' -Adapter codex', '') -ceq $plain
+    }
+    Assert-True 'nudge: the word count grows by 2 for check, wrapup and resume (an adapter named codex)' {
+        $plain = New-UsageGuardNudge $dCheck $emptyState $noName $guardTest $tzHook
+        $coded = New-UsageGuardNudge $dCheck $emptyState $adX $guardTest $tzHook
+        (Get-UsageGuardWordCount $coded -QuotedAsOne) -eq ((Get-UsageGuardWordCount $plain -QuotedAsOne) + 2)
+    }
 } catch {
     $script:Asserts++; $script:Fail++
     Write-Host ("FAIL test run stopped : " + $_.Exception.Message)
