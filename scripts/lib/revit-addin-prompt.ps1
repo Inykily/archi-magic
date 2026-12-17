@@ -280,7 +280,7 @@ function Get-TestRevitPids {
             if (($Before -contains $id) -or $ids.Contains($id)) { continue }
             $cmd = [string]$c.CommandLine
             if ($CopyName -and $cmd -and $cmd.IndexOf($CopyName, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $ids.Add($id) }
-            elseif ($id -eq $Extra -and -not $cmd) { $ids.Add($id) }
+            elseif ($id -eq $Extra -and (-not $cmd -or -not $CopyName)) { $ids.Add($id) }
         }
     } catch {
         if ($Extra -gt 0 -and -not ($Before -contains $Extra) -and -not $ids.Contains($Extra)) { $ids.Add($Extra) }
